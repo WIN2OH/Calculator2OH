@@ -1,0 +1,41 @@
+# Local DevEco SDK/toolchain (install separately)
+HomoCalc/SDK/
+HomoCalc/command_line_tools/
+HomoCalc/.merkle-snapshot.json
+
+HomoCalc/.idea/
+HomoCalc/**/build/
+HomoCalc/**/oh_modules/
+HomoCalc/**/node_modules/
+HomoCalc/local.properties
+HomoCalc/**/local.properties
+HomoCalc/**/*.hap
+HomoCalc/**/*.hsp
+HomoCalc/**/*.hqf
+HomoCalc/entry/.preview/
+
+# Local signing and machine-specific configuration
+*.p12
+*.p7b
+*.cer
+*.csr
+
+# Windows Calculator build artifacts
+calculator/**/bin/
+calculator/**/obj/
+calculator/.vs/
+calculator/.idea/
+
+# Temporary files and generated previews
+*.log
+*.tmp
+*.patch
+calc-preview*.png
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Nested repository backup
+calculator/.git.nested-backup/
