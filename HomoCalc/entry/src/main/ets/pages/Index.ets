@@ -384,7 +384,7 @@ struct Index {
   }
 
   build() {
-    SideBarContainer(SideBarContainerType.Embed) {
+    SideBarContainer(SideBarContainerType.Overlay) {
       Column() {
         Text('计算器')
           .fontSize(12)
