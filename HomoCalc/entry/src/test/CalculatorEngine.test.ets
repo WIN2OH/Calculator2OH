@@ -1,0 +1,203 @@
+import { describe, it, expect } from '@ohos/hypium';
+import { CalculatorEngine } from '../main/ets/model/CalculatorEngine';
+
+export default function calculatorEngineTest() {
+  describe('CalculatorEngine', () => {
+    it('calculates hyperbolic and rounding functions', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('1');
+      engine.pressScientific('sinh');
+      expect(engine.getSnapshot().display).assertEqual('0.0174541786');
+      engine.press('3');
+      engine.pressScientific('floor');
+      expect(engine.getSnapshot().display).assertEqual('3');
+    });
+
+    it('calculates scientific power and modulo', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.pressScientific('xʸ');
+      engine.press('3');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('8');
+      engine.press('1');
+      engine.press('0');
+      engine.pressScientific('mod');
+      engine.press('3');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('1');
+    });
+
+    it('calculates random values in range', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressScientific('rand');
+      const value: number = Number(engine.getSnapshot().display);
+      expect(value >= 0 && value < 1).assertTrue();
+    });
+
+    it('calculates trigonometric functions in degree mode', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('9');
+      engine.press('0');
+      engine.pressScientific('sin');
+      expect(engine.getSnapshot().display).assertEqual('1');
+    });
+
+    it('supports radian mode and inverse trigonometry', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.setAngleMode('RAD');
+      engine.press('1');
+      engine.pressScientific('sin⁻¹');
+      expect(engine.getSnapshot().display).assertEqual('1.5707963268');
+    });
+
+    it('calculates logarithm and factorial', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('1');
+      engine.press('0');
+      engine.pressScientific('log');
+      expect(engine.getSnapshot().display).assertEqual('1');
+      engine.press('5');
+      engine.pressScientific('x!');
+      expect(engine.getSnapshot().display).assertEqual('120');
+    });
+
+    it('supports mathematical constants', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressScientific('π');
+      expect(engine.getSnapshot().display).assertEqual('3.1415926536');
+    });
+
+    it('adds operands and records history', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.press('+');
+      engine.press('3');
+      engine.press('=');
+      const state = engine.getSnapshot();
+      expect(state.display).assertEqual('5');
+      expect(state.history[0]).assertEqual('2 + 3 = 5');
+    });
+
+    it('chains operations left to right', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('8');
+      engine.press('−');
+      engine.press('3');
+      engine.press('+');
+      engine.press('2');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('7');
+    });
+
+    it('reports division by zero', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('9');
+      engine.press('÷');
+      engine.press('0');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('无法除以零');
+    });
+
+    it('formats decimal results', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('1');
+      engine.press('÷');
+      engine.press('4');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('0.25');
+    });
+
+    it('stores and recalls memory', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('4');
+      engine.memoryAdd();
+      engine.press('C');
+      engine.memoryRecall();
+      expect(engine.getSnapshot().display).assertEqual('4');
+      expect(engine.getSnapshot().hasMemory).assertTrue();
+    });
+
+    it('calculates permutations and combinations', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('5');
+      engine.pressScientific('nPr');
+      engine.press('2');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('20');
+      engine.press('5');
+      engine.pressScientific('nCr');
+      engine.press('2');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('10');
+    });
+
+    it('stores the current display in memory', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('4');
+      engine.press('2');
+      engine.memoryStore();
+      engine.press('9');
+      engine.memoryRecall();
+      expect(engine.getSnapshot().display).assertEqual('42');
+      expect(engine.getSnapshot().hasMemory).assertTrue();
+    });
+
+    it('clears history and restores a selected result', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('6');
+      engine.press('×');
+      engine.press('7');
+      engine.press('=');
+      engine.restoreHistoryItem(0);
+      expect(engine.getSnapshot().display).assertEqual('42');
+      expect(engine.getSnapshot().expression).assertEqual('6 × 7');
+      engine.clearHistory();
+      expect(engine.getSnapshot().history.length).assertEqual(0);
+    });
+
+    it('evaluates multiplication before addition', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressParenthesis(true);
+      engine.press('2');
+      engine.press('+');
+      engine.press('3');
+      engine.press('×');
+      engine.press('4');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('14');
+    });
+
+    it('parentheses override precedence', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressParenthesis(true);
+      engine.press('2');
+      engine.press('+');
+      engine.press('3');
+      engine.pressParenthesis(false);
+      engine.press('×');
+      engine.press('4');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('20');
+    });
+
+    it('evaluates nested parentheses', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressParenthesis(true);
+      engine.pressParenthesis(true);
+      engine.press('2');
+      engine.press('+');
+      engine.press('3');
+      engine.pressParenthesis(false);
+      engine.press('×');
+      engine.pressParenthesis(true);
+      engine.press('4');
+      engine.press('−');
+      engine.press('1');
+      engine.pressParenthesis(false);
+      engine.pressParenthesis(false);
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('15');
+    });
+  });
+}
