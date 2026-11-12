@@ -41,7 +41,6 @@ struct Index {
   @State unitTo: string = 'ft';
   @State unitInput: string = '0';
   @State unitOutput: string = '0';
-  @State showUnitCategoryPicker: boolean = false;
   @State showUnitFromPicker: boolean = false;
   @State showUnitToPicker: boolean = false;
   @State dateCalcType: string = 'diff';
@@ -396,6 +395,16 @@ struct Index {
         this.sideBarItem('科学', '🔬');
         this.sideBarItem('程序员', '</>');
         this.sideBarItem('转换器', '📐');
+        if (this.converterMode) {
+          Text('转换器')
+            .fontSize(12)
+            .fontColor('#999999')
+            .width('100%')
+            .padding({ left: 20, top: 14, bottom: 4 });
+          ForEach(UNIT_CATEGORIES, (cat: UnitCategory) => {
+            this.unitCategoryItem(cat);
+          }, (cat: UnitCategory) => cat.key)
+        }
         this.sideBarItem('日期计算', '📅');
         Blank();
         this.sideBarItem('设置', '⚙️');
@@ -798,6 +807,26 @@ struct Index {
         this.selectMode(label);
       }
       this.showSideBar = false;
+    });
+  }
+
+  @Builder
+  unitCategoryItem(cat: UnitCategory) {
+    Row({ space: 14 }) {
+      if (this.unitCategory === cat.key) {
+        Divider().color(this.blue).strokeWidth(3).width(3).height(24);
+      }
+      Text(cat.label)
+        .fontSize(15)
+        .fontColor(this.unitCategory === cat.key ? this.blue : '#1A1A1A')
+        .fontWeight(this.unitCategory === cat.key ? FontWeight.Medium : FontWeight.Regular);
+      Blank();
+    }
+    .width('100%')
+    .height(44)
+    .padding({ left: 18, right: 16 })
+    .onClick(() => {
+      this.setUnitCategory(cat.key);
     });
   }
 
@@ -1244,38 +1273,11 @@ struct Index {
     if (this.isDocked) {
       Row({ space: 24 }) {
         Column({ space: 16 }) {
-          Row({ space: 8 }) {
-            Text('单位类型')
-              .fontSize(14)
-              .fontColor('#666666');
-            Text(this.unitCategory)
-              .fontSize(15)
-              .fontColor(this.blue)
-              .fontWeight(FontWeight.Medium)
-              .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-              .backgroundColor('#FFFFFF')
-              .borderRadius(6)
-              .onClick(() => { this.showUnitCategoryPicker = !this.showUnitCategoryPicker; });
-            if (this.showUnitCategoryPicker) {
-              Column() {
-                ForEach(UNIT_CATEGORIES, (cat: UnitCategory) => {
-                  Text(cat.label)
-                    .fontSize(14)
-                    .fontColor(cat.label === this.unitCategory ? this.blue : '#1A1A1A')
-                    .width('100%')
-                    .height(36)
-                    .padding({ left: 14, right: 14 })
-                    .onClick(() => this.setUnitCategory(cat.key));
-                }, (cat: UnitCategory) => cat.key)
-              }
-              .width(120)
-              .backgroundColor('#FFFFFF')
-              .borderRadius(8)
-              .shadow({ radius: 8, color: 'rgba(0,0,0,0.15)' })
-              .position({ x: 90, y: 40 });
-            }
-          }
-          .width('100%');
+          Text(this.unitCategory)
+            .fontSize(20)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#1A1A1A')
+            .width('100%');
 
           Column({ space: 8 }) {
             Text(this.unitInput)
@@ -1350,40 +1352,12 @@ struct Index {
       .layoutWeight(1);
     } else {
       Column({ space: 8 }) {
-        Row({ space: 8 }) {
-          Text('单位类型')
-            .fontSize(14)
-            .fontColor('#666666');
-          Text(this.unitCategory)
-            .fontSize(15)
-            .fontColor(this.blue)
-            .fontWeight(FontWeight.Medium)
-            .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-            .backgroundColor('#FFFFFF')
-            .borderRadius(6)
-            .onClick(() => { this.showUnitCategoryPicker = !this.showUnitCategoryPicker; });
-          Blank();
-          if (this.showUnitCategoryPicker) {
-            Column() {
-              ForEach(UNIT_CATEGORIES, (cat: UnitCategory) => {
-                Text(cat.label)
-                  .fontSize(14)
-                  .fontColor(cat.label === this.unitCategory ? this.blue : '#1A1A1A')
-                  .width('100%')
-                  .height(36)
-                  .padding({ left: 14, right: 14 })
-                  .onClick(() => this.setUnitCategory(cat.key));
-              }, (cat: UnitCategory) => cat.key)
-            }
-            .width(120)
-            .backgroundColor('#FFFFFF')
-            .borderRadius(8)
-            .shadow({ radius: 8, color: 'rgba(0,0,0,0.15)' })
-            .position({ x: 90, y: 40 });
-          }
-        }
-        .width('100%')
-        .padding({ left: 20, right: 20 });
+        Text(this.unitCategory)
+          .fontSize(20)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#1A1A1A')
+          .width('100%')
+          .padding({ left: 20, right: 20 });
 
         Column({ space: 4 }) {
           Text(this.unitInput)
@@ -1739,7 +1713,6 @@ struct Index {
   private setUnitCategory(key: string): void {
     this.unitEngine.selectCategory(key);
     this.syncUnitState();
-    this.showUnitCategoryPicker = false;
   }
 
   private setUnitFrom(key: string): void {
