@@ -585,7 +585,7 @@ struct Index {
       }
     }
     .backgroundColor(this.pageBackground)
-    .width(this.isDocked ? (this.isUltraWide ? '68%' : '60%') : '100%')
+    .width(this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode ? (this.isUltraWide ? '68%' : '60%') : '100%')
     .height('100%')
     .padding({ top: 8 });
       if (this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode) {
@@ -1339,16 +1339,19 @@ struct Index {
           .layoutWeight(1)
           .width('100%');
           Row({ space: 4 }) {
+            Blank()
+              .layoutWeight(1);
             this.unitKey('0', 'number');
             this.unitKey('.', 'number');
           }
           .layoutWeight(1)
           .width('100%');
         }
-        .width('55%')
+        .width(280)
         .padding({ left: 12, right: 12, bottom: 8 });
       }
       .width('100%')
+      .justifyContent(FlexAlign.End)
       .layoutWeight(1);
     } else {
       Column({ space: 8 }) {
@@ -1444,8 +1447,7 @@ struct Index {
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
       .backgroundColor(kind === 'equals' ? this.blue : this.functionBackground)
       .borderRadius(5)
-      .layoutWeight(1)
-      .height('100%')
+      .height(56)
       .onClick(() => this.handleUnitKey(label, kind));
   }
 
