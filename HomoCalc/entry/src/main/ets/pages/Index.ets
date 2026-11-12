@@ -1,5 +1,7 @@
 import { CalculatorEngine } from '../model/CalculatorEngine';
 import { ProgrammerEngine } from '../model/ProgrammerEngine';
+import { UnitConverterEngine, UNIT_CATEGORIES, UnitDefinition, UnitCategory } from '../model/UnitConverterEngine';
+import { DateCalcEngine } from '../model/DateCalcEngine';
 
 @Entry
 @Component
@@ -25,6 +27,8 @@ struct Index {
   @State showFuncFlyout: boolean = false;
   @State showModeMenu: boolean = false;
   @State programmerMode: boolean = false;
+  @State converterMode: boolean = false;
+  @State dateMode: boolean = false;
   @State progDisplay: string = '0';
   @State progExpression: string = '';
   @State progHistory: string[] = [];
@@ -32,9 +36,30 @@ struct Index {
   @State progBitWidth: number = 64;
   @State progHexEnabled: boolean = false;
   @State progBits: number[] = [];
+  @State unitCategory: string = 'length';
+  @State unitFrom: string = 'm';
+  @State unitTo: string = 'ft';
+  @State unitInput: string = '0';
+  @State unitOutput: string = '0';
+  @State showUnitCategoryPicker: boolean = false;
+  @State showUnitFromPicker: boolean = false;
+  @State showUnitToPicker: boolean = false;
+  @State dateCalcType: string = 'diff';
+  @State dateFrom: Date = new Date();
+  @State dateTo: Date = new Date();
+  @State dateOffsetFrom: Date = new Date();
+  @State dateYearOffset: number = 0;
+  @State dateMonthOffset: number = 0;
+  @State dateDayOffset: number = 0;
+  @State dateIsAdd: boolean = true;
+  @State dateDiffDisplay: string = '';
+  @State dateOffsetDisplay: string = '';
+  @State showDatePicker: number = 0;
 
   private engine: CalculatorEngine = new CalculatorEngine();
   private programmerEngine: ProgrammerEngine = new ProgrammerEngine();
+  private unitEngine: UnitConverterEngine = new UnitConverterEngine();
+  private dateEngine: DateCalcEngine = new DateCalcEngine();
 
   private readonly blue: string = '#0067C0';
   private readonly pageBackground: string = '#F7F7F7';
@@ -372,7 +397,7 @@ struct Index {
             autoCancel: true,
             popupColor: '#F7F7F7'
           });
-        Text(this.scientificMode ? '科学' : (this.programmerMode ? '程序员' : '标准'))
+        Text(this.currentModeLabel())
           .fontSize(20)
           .fontWeight(FontWeight.Medium)
           .fontColor('#1A1A1A')
@@ -454,6 +479,10 @@ struct Index {
 
       if (this.programmerMode) {
         this.programmerBody();
+      } else if (this.converterMode) {
+        this.converterBody();
+      } else if (this.dateMode) {
+        this.dateCalculatorBody();
       } else {
       Column() {
         Text(this.expression)
@@ -725,6 +754,8 @@ struct Index {
       this.modeMenuItem('标准');
       this.modeMenuItem('科学');
       this.modeMenuItem('程序员');
+      this.modeMenuItem('转换器');
+      this.modeMenuItem('日期计算');
     }
     .width(180)
     .padding({ bottom: 8 });
@@ -756,17 +787,21 @@ struct Index {
   private currentModeLabel(): string {
     if (this.programmerMode) return '程序员';
     if (this.scientificMode) return '科学';
+    if (this.converterMode) return '转换器';
+    if (this.dateMode) return '日期计算';
     return '标准';
   }
 
   private selectMode(mode: string): void {
-    if (mode === '程序员') {
-      this.programmerMode = true;
-      this.scientificMode = false;
-      this.syncProgrammerState();
-    } else {
-      this.programmerMode = false;
-      this.scientificMode = mode === '科学';
+    this.programmerMode = mode === '程序员';
+    this.scientificMode = mode === '科学';
+    this.converterMode = mode === '转换器';
+    this.dateMode = mode === '日期计算';
+    if (this.converterMode) {
+      this.syncUnitState();
+    }
+    if (this.dateMode) {
+      this.syncDateState();
     }
     this.showModeMenu = false;
     this.showHistoryPanel = false;
@@ -1069,5 +1104,428 @@ struct Index {
   private toggleProgBit(bitPos: number): void {
     this.programmerEngine.toggleBit(bitPos);
     this.syncProgrammerState();
+  }
+
+  @Builder
+  converterBody() {
+    Column({ space: 8 }) {
+      Row({ space: 8 }) {
+        Text('单位类型')
+          .fontSize(14)
+          .fontColor('#666666');
+        Text(this.unitCategory)
+          .fontSize(15)
+          .fontColor(this.blue)
+          .fontWeight(FontWeight.Medium)
+          .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+          .backgroundColor('#FFFFFF')
+          .borderRadius(6)
+          .onClick(() => { this.showUnitCategoryPicker = !this.showUnitCategoryPicker; });
+        Blank();
+        if (this.showUnitCategoryPicker) {
+          Column() {
+            ForEach(UNIT_CATEGORIES, (cat: UnitCategory) => {
+              Text(cat.label)
+                .fontSize(14)
+                .fontColor(cat.label === this.unitCategory ? this.blue : '#1A1A1A')
+                .width('100%')
+                .height(36)
+                .padding({ left: 14, right: 14 })
+                .onClick(() => this.setUnitCategory(cat.key));
+            }, (cat: UnitCategory) => cat.key)
+          }
+          .width(120)
+          .backgroundColor('#FFFFFF')
+          .borderRadius(8)
+          .shadow({ radius: 8, color: 'rgba(0,0,0,0.15)' })
+          .position({ x: 90, y: 40 });
+        }
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20 });
+
+      Column({ space: 4 }) {
+        Text(this.unitInput)
+          .fontSize(34)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#1A1A1A')
+          .textAlign(TextAlign.End)
+          .width('100%');
+        Text(this.unitFrom)
+          .fontSize(14)
+          .fontColor('#666666')
+          .width('100%')
+          .textAlign(TextAlign.End);
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20, top: 4, bottom: 4 });
+
+      Column({ space: 4 }) {
+        Text(this.unitOutput)
+          .fontSize(34)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.blue)
+          .textAlign(TextAlign.End)
+          .width('100%');
+        Text(this.unitTo)
+          .fontSize(14)
+          .fontColor('#666666')
+          .width('100%')
+          .textAlign(TextAlign.End);
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20, top: 4, bottom: 4 });
+
+      Row({ space: 4 }) {
+        ForEach(this.currentCategoryUnits().slice(0, 3), (u: UnitDefinition) => {
+          Text(u.label)
+            .fontSize(12)
+            .fontColor('#555555')
+            .layoutWeight(1)
+            .height(30)
+            .textAlign(TextAlign.Center);
+        }, (u: UnitDefinition) => u.key)
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20 });
+
+      Column({ space: 4 }) {
+        Row({ space: 4 }) {
+          this.unitKey('7', 'number');
+          this.unitKey('8', 'number');
+          this.unitKey('9', 'number');
+          this.unitKey('⌫', 'operator');
+        }
+        .layoutWeight(1)
+        .width('100%');
+        Row({ space: 4 }) {
+          this.unitKey('4', 'number');
+          this.unitKey('5', 'number');
+          this.unitKey('6', 'number');
+          this.unitKey('C', 'operator');
+        }
+        .layoutWeight(1)
+        .width('100%');
+        Row({ space: 4 }) {
+          this.unitKey('1', 'number');
+          this.unitKey('2', 'number');
+          this.unitKey('3', 'number');
+          this.unitKey('±', 'operator');
+        }
+        .layoutWeight(1)
+        .width('100%');
+        Row({ space: 4 }) {
+          this.unitKey('0', 'number');
+          this.unitKey('.', 'number');
+          this.unitKey('00', 'number');
+          this.unitKey('=', 'equals');
+        }
+        .layoutWeight(1)
+        .width('100%');
+      }
+      .layoutWeight(1)
+      .width('100%')
+      .padding({ left: 12, right: 12, bottom: 8 });
+    }
+    .width('100%')
+    .layoutWeight(1);
+  }
+
+  @Builder
+  unitKey(label: string, kind: string) {
+    Button(label)
+      .layoutWeight(1)
+      .fontSize(kind === 'equals' ? 22 : 18)
+      .fontColor(kind === 'equals' ? '#FFFFFF' : '#1A1A1A')
+      .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
+      .backgroundColor(kind === 'equals' ? this.blue : this.functionBackground)
+      .borderRadius(5)
+      .layoutWeight(1)
+      .height('100%')
+      .onClick(() => this.handleUnitKey(label, kind));
+  }
+
+  private handleUnitKey(label: string, kind: string): void {
+    if (label === '⌫') {
+      this.unitEngine.backspace();
+    } else if (label === 'C') {
+      this.unitEngine.clearInput();
+    } else if (label === '±') {
+      this.unitEngine.negate();
+    } else if (kind === 'number') {
+      this.unitEngine.pressDigit(label);
+    }
+    this.syncUnitState();
+  }
+
+  @Builder
+  dateCalculatorBody() {
+    Column({ space: 8 }) {
+      Row({ space: 8 }) {
+        Text('计算类型')
+          .fontSize(14)
+          .fontColor('#666666');
+        Text(this.dateCalcType === 'diff' ? '日期差值' : '日期加减')
+          .fontSize(15)
+          .fontColor(this.blue)
+          .fontWeight(FontWeight.Medium)
+          .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+          .backgroundColor('#FFFFFF')
+          .borderRadius(6)
+          .onClick(() => {
+            this.dateCalcType = this.dateCalcType === 'diff' ? 'offset' : 'diff';
+            this.syncDateState();
+          });
+        Blank();
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20 });
+
+      if (this.dateCalcType === 'diff') {
+        Column({ space: 8 }) {
+          Row({ space: 8 }) {
+            Text('从')
+              .fontSize(16)
+              .fontColor('#333333');
+            Text(this.formatDate(this.dateFrom))
+              .fontSize(16)
+              .fontColor(this.blue)
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .backgroundColor('#FFFFFF')
+              .borderRadius(6)
+              .layoutWeight(1)
+              .textAlign(TextAlign.Center)
+              .onClick(() => { this.showDatePicker = 1; });
+          }
+          .width('100%');
+          Row({ space: 8 }) {
+            Text('到')
+              .fontSize(16)
+              .fontColor('#333333');
+            Text(this.formatDate(this.dateTo))
+              .fontSize(16)
+              .fontColor(this.blue)
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .backgroundColor('#FFFFFF')
+              .borderRadius(6)
+              .layoutWeight(1)
+              .textAlign(TextAlign.Center)
+              .onClick(() => { this.showDatePicker = 2; });
+          }
+          .width('100%');
+          Column({ space: 6 }) {
+            Text('相差')
+              .fontSize(14)
+              .fontColor('#666666')
+              .width('100%');
+            Text(this.dateDiffDisplay)
+              .fontSize(22)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#1A1A1A')
+              .width('100%')
+              .textAlign(TextAlign.Center);
+          }
+          .width('100%')
+          .padding({ top: 12, bottom: 12 })
+          .backgroundColor('#FFFFFF')
+          .borderRadius(8);
+          if (this.showDatePicker > 0) {
+            DatePicker({
+              start: new Date(1, 0, 1),
+              end: new Date(9999, 11, 31),
+              selected: this.showDatePicker === 1 ? this.dateFrom : this.dateTo
+            })
+              .width('100%')
+              .onDateChange((value: Date) => {
+                if (this.showDatePicker === 1) {
+                  this.dateEngine.setFromDate(value);
+                  this.dateFrom = value;
+                } else {
+                  this.dateEngine.setToDate(value);
+                  this.dateTo = value;
+                }
+                this.syncDateState();
+              });
+            Button('确定')
+              .width('100%')
+              .fontSize(16)
+              .backgroundColor(this.blue)
+              .onClick(() => { this.showDatePicker = 0; });
+          }
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, bottom: 12 });
+      } else {
+        Column({ space: 8 }) {
+          Row({ space: 8 }) {
+            Text('起始日期')
+              .fontSize(16)
+              .fontColor('#333333');
+            Text(this.formatDate(this.dateOffsetFrom))
+              .fontSize(16)
+              .fontColor(this.blue)
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .backgroundColor('#FFFFFF')
+              .borderRadius(6)
+              .layoutWeight(1)
+              .textAlign(TextAlign.Center)
+              .onClick(() => { this.showDatePicker = 3; });
+          }
+          .width('100%');
+          Row({ space: 8 }) {
+            Text(this.dateIsAdd ? '加' : '减')
+              .fontSize(16)
+              .fontColor('#333333');
+            Text(this.dateYearOffset.toString() + ' 年')
+              .fontSize(15)
+              .fontColor('#555555')
+              .layoutWeight(1);
+            Text(this.dateMonthOffset.toString() + ' 月')
+              .fontSize(15)
+              .fontColor('#555555')
+              .layoutWeight(1);
+            Text(this.dateDayOffset.toString() + ' 天')
+              .fontSize(15)
+              .fontColor('#555555')
+              .layoutWeight(1);
+          }
+          .width('100%');
+          Row({ space: 4 }) {
+            this.dateOffsetKey('Y+', this.dateYearOffset, (v) => this.dateEngine.setYearOffset(v));
+            this.dateOffsetKey('M+', this.dateMonthOffset, (v) => this.dateEngine.setMonthOffset(v));
+            this.dateOffsetKey('D+', this.dateDayOffset, (v) => this.dateEngine.setDayOffset(v));
+          }
+          .width('100%');
+          Row({ space: 4 }) {
+            Button('加')
+              .fontSize(14)
+              .fontColor(this.dateIsAdd ? '#FFFFFF' : '#333333')
+              .backgroundColor(this.dateIsAdd ? this.blue : '#E9E9E9')
+              .borderRadius(6)
+              .layoutWeight(1)
+              .height(34)
+              .onClick(() => { this.dateEngine.setAddDirection(true); this.dateIsAdd = true; this.syncDateState(); });
+            Button('减')
+              .fontSize(14)
+              .fontColor(!this.dateIsAdd ? '#FFFFFF' : '#333333')
+              .backgroundColor(!this.dateIsAdd ? this.blue : '#E9E9E9')
+              .borderRadius(6)
+              .layoutWeight(1)
+              .height(34)
+              .onClick(() => { this.dateEngine.setAddDirection(false); this.dateIsAdd = false; this.syncDateState(); });
+          }
+          .width('100%');
+          Column({ space: 6 }) {
+            Text('结果')
+              .fontSize(14)
+              .fontColor('#666666')
+              .width('100%');
+            Text(this.dateOffsetDisplay)
+              .fontSize(20)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#1A1A1A')
+              .width('100%')
+              .textAlign(TextAlign.Center);
+          }
+          .width('100%')
+          .padding({ top: 12, bottom: 12 })
+          .backgroundColor('#FFFFFF')
+          .borderRadius(8);
+          if (this.showDatePicker === 3) {
+            DatePicker({
+              start: new Date(1, 0, 1),
+              end: new Date(9999, 11, 31),
+              selected: this.dateOffsetFrom
+            })
+              .width('100%')
+              .onDateChange((value: Date) => {
+                this.dateEngine.setOffsetFromDate(value);
+                this.dateOffsetFrom = value;
+                this.syncDateState();
+              });
+            Button('确定')
+              .width('100%')
+              .fontSize(16)
+              .backgroundColor(this.blue)
+              .onClick(() => { this.showDatePicker = 0; });
+          }
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, bottom: 12 });
+      }
+    }
+    .width('100%')
+    .layoutWeight(1);
+  }
+
+  @Builder
+  dateOffsetKey(label: string, value: number, setter: (v: number) => void) {
+    Row({ space: 6 }) {
+      Button('-')
+        .fontSize(16)
+        .backgroundColor('#E9E9E9')
+        .fontColor('#1A1A1A')
+        .width(40)
+        .height(34)
+        .onClick(() => { setter(Math.max(0, value - 1)); this.syncDateState(); });
+      Text(label + ': ' + value)
+        .fontSize(14)
+        .fontColor('#1A1A1A')
+        .layoutWeight(1)
+        .textAlign(TextAlign.Center);
+      Button('+')
+        .fontSize(16)
+        .backgroundColor('#E9E9E9')
+        .fontColor('#1A1A1A')
+        .width(40)
+        .height(34)
+        .onClick(() => { setter(Math.min(999, value + 1)); this.syncDateState(); });
+    }
+    .layoutWeight(1)
+    .width('100%');
+  }
+
+  private formatDate(date: Date): string {
+    const y = date.getFullYear();
+    const m = date.getMonth() + 1;
+    const d = date.getDate();
+    return `${y}-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
+  }
+
+  private syncUnitState(): void {
+    const snapshot = this.unitEngine.getSnapshot();
+    this.unitCategory = snapshot.category;
+    this.unitFrom = snapshot.fromUnit;
+    this.unitTo = snapshot.toUnit;
+    this.unitInput = snapshot.input;
+    this.unitOutput = snapshot.output;
+  }
+
+  private syncDateState(): void {
+    this.dateDiffDisplay = this.dateEngine.getDiffResult().display;
+    this.dateOffsetDisplay = this.dateEngine.getOffsetResult().display;
+  }
+
+  private setUnitCategory(key: string): void {
+    this.unitEngine.selectCategory(key);
+    this.syncUnitState();
+    this.showUnitCategoryPicker = false;
+  }
+
+  private setUnitFrom(key: string): void {
+    this.unitEngine.selectFromUnit(key);
+    this.syncUnitState();
+    this.showUnitFromPicker = false;
+  }
+
+  private setUnitTo(key: string): void {
+    this.unitEngine.selectToUnit(key);
+    this.syncUnitState();
+    this.showUnitToPicker = false;
+  }
+
+  private currentCategoryUnits(): UnitDefinition[] {
+    const category = UNIT_CATEGORIES.find((c) => c.key === this.unitCategory);
+    return category ? category.units : [];
   }
 }
