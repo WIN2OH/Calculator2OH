@@ -185,12 +185,15 @@ export class CalculatorEngine {
       if (this.isNumberToken(last)) this.exprTokens.push('×');
       this.exprTokens.push('(');
       this.openGroups++;
+      this.expressionValue = this.exprTokens.join(' ');
       return;
     }
     if (this.displayValue !== '0' && this.displayValue !== '' && !this.waitingForOperandValue) {
       this.exprTokens = [this.displayValue, '×', '('];
+      this.expressionValue = this.displayValue + ' × (';
     } else {
       this.exprTokens = ['('];
+      this.expressionValue = '(';
     }
     this.openGroups = 1;
     this.exprMode = true;
@@ -202,6 +205,7 @@ export class CalculatorEngine {
     if (!this.exprMode || this.openGroups <= 0) return;
     this.exprTokens.push(')');
     this.openGroups--;
+    this.expressionValue = this.exprTokens.join(' ');
   }
 
   private handleExprPress(label: string): void {
@@ -259,7 +263,7 @@ export class CalculatorEngine {
     }
     if (label === '÷' || label === '×' || label === '−' || label === '+' || label === 'xʸ' || label === 'mod') {
       this.exprTokens.push(label);
-      this.expressionValue += ' ' + label;
+      this.expressionValue = this.exprTokens.join(' ');
       this.waitingForOperandValue = false;
       return;
     }
@@ -283,6 +287,7 @@ export class CalculatorEngine {
       }
     }
     this.displayValue = this.currentExprToken();
+    this.expressionValue = this.exprTokens.join(' ');
     this.waitingForOperandValue = false;
   }
 
@@ -298,6 +303,7 @@ export class CalculatorEngine {
       this.exprTokens.pop();
     }
     this.displayValue = this.currentExprToken();
+    this.expressionValue = this.exprTokens.join(' ');
   }
 
   private currentExprToken(): string {
@@ -323,6 +329,7 @@ export class CalculatorEngine {
     if (label === '√x') result = value < 0 ? NaN : Math.sqrt(value);
     this.exprTokens.push(this.format(result));
     this.displayValue = this.currentExprToken();
+    this.expressionValue = this.exprTokens.join(' ');
     this.waitingForOperandValue = true;
   }
 
@@ -346,6 +353,7 @@ export class CalculatorEngine {
     }
     this.exprTokens.push(this.format(result));
     this.displayValue = this.currentExprToken();
+    this.expressionValue = this.exprTokens.join(' ');
     this.waitingForOperandValue = true;
   }
 

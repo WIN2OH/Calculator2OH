@@ -156,6 +156,20 @@ export default function calculatorEngineTest() {
       expect(engine.getSnapshot().history.length).assertEqual(0);
     });
 
+    it('shows the typed expression in the expression field', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressParenthesis(true);
+      expect(engine.getSnapshot().expression).assertEqual('(');
+      engine.press('2');
+      engine.press('+');
+      expect(engine.getSnapshot().expression).assertEqual('( 2 +');
+      engine.press('3');
+      engine.pressParenthesis(false);
+      expect(engine.getSnapshot().expression).assertEqual('( 2 + 3 )');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('5');
+    });
+
     it('evaluates multiplication before addition', 0, () => {
       const engine = new CalculatorEngine();
       engine.pressParenthesis(true);
