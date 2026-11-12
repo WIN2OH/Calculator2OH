@@ -1241,127 +1241,224 @@ struct Index {
 
   @Builder
   converterBody() {
-    Column({ space: 8 }) {
-      Row({ space: 8 }) {
-        Text('单位类型')
-          .fontSize(14)
-          .fontColor('#666666');
-        Text(this.unitCategory)
-          .fontSize(15)
-          .fontColor(this.blue)
-          .fontWeight(FontWeight.Medium)
-          .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-          .backgroundColor('#FFFFFF')
-          .borderRadius(6)
-          .onClick(() => { this.showUnitCategoryPicker = !this.showUnitCategoryPicker; });
-        Blank();
-        if (this.showUnitCategoryPicker) {
-          Column() {
-            ForEach(UNIT_CATEGORIES, (cat: UnitCategory) => {
-              Text(cat.label)
-                .fontSize(14)
-                .fontColor(cat.label === this.unitCategory ? this.blue : '#1A1A1A')
-                .width('100%')
-                .height(36)
-                .padding({ left: 14, right: 14 })
-                .onClick(() => this.setUnitCategory(cat.key));
-            }, (cat: UnitCategory) => cat.key)
+    if (this.isDocked) {
+      Row({ space: 24 }) {
+        Column({ space: 16 }) {
+          Row({ space: 8 }) {
+            Text('单位类型')
+              .fontSize(14)
+              .fontColor('#666666');
+            Text(this.unitCategory)
+              .fontSize(15)
+              .fontColor(this.blue)
+              .fontWeight(FontWeight.Medium)
+              .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+              .backgroundColor('#FFFFFF')
+              .borderRadius(6)
+              .onClick(() => { this.showUnitCategoryPicker = !this.showUnitCategoryPicker; });
+            if (this.showUnitCategoryPicker) {
+              Column() {
+                ForEach(UNIT_CATEGORIES, (cat: UnitCategory) => {
+                  Text(cat.label)
+                    .fontSize(14)
+                    .fontColor(cat.label === this.unitCategory ? this.blue : '#1A1A1A')
+                    .width('100%')
+                    .height(36)
+                    .padding({ left: 14, right: 14 })
+                    .onClick(() => this.setUnitCategory(cat.key));
+                }, (cat: UnitCategory) => cat.key)
+              }
+              .width(120)
+              .backgroundColor('#FFFFFF')
+              .borderRadius(8)
+              .shadow({ radius: 8, color: 'rgba(0,0,0,0.15)' })
+              .position({ x: 90, y: 40 });
+            }
           }
-          .width(120)
-          .backgroundColor('#FFFFFF')
-          .borderRadius(8)
-          .shadow({ radius: 8, color: 'rgba(0,0,0,0.15)' })
-          .position({ x: 90, y: 40 });
-        }
-      }
-      .width('100%')
-      .padding({ left: 20, right: 20 });
-
-      Column({ space: 4 }) {
-        Text(this.unitInput)
-          .fontSize(34)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#1A1A1A')
-          .textAlign(TextAlign.End)
           .width('100%');
-        Text(this.unitFrom)
-          .fontSize(14)
-          .fontColor('#666666')
-          .width('100%')
-          .textAlign(TextAlign.End);
-      }
-      .width('100%')
-      .padding({ left: 20, right: 20, top: 4, bottom: 4 });
 
-      Column({ space: 4 }) {
-        Text(this.unitOutput)
-          .fontSize(34)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.blue)
-          .textAlign(TextAlign.End)
+          Column({ space: 8 }) {
+            Text(this.unitInput)
+              .fontSize(56)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#1A1A1A')
+              .textAlign(TextAlign.Start)
+              .width('100%');
+            Text(this.unitFrom + ' ▾')
+              .fontSize(20)
+              .fontColor('#333333')
+              .onClick(() => { this.showUnitFromPicker = !this.showUnitFromPicker; });
+          }
           .width('100%');
-        Text(this.unitTo)
-          .fontSize(14)
-          .fontColor('#666666')
-          .width('100%')
-          .textAlign(TextAlign.End);
-      }
-      .width('100%')
-      .padding({ left: 20, right: 20, top: 4, bottom: 4 });
 
-      Row({ space: 4 }) {
-        ForEach(this.currentCategoryUnits().slice(0, 3), (u: UnitDefinition) => {
-          Text(u.label)
-            .fontSize(12)
-            .fontColor('#555555')
-            .layoutWeight(1)
-            .height(30)
-            .textAlign(TextAlign.Center);
-        }, (u: UnitDefinition) => u.key)
-      }
-      .width('100%')
-      .padding({ left: 20, right: 20 });
+          Column({ space: 8 }) {
+            Text(this.unitOutput)
+              .fontSize(56)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.blue)
+              .textAlign(TextAlign.Start)
+              .width('100%');
+            Text(this.unitTo + ' ▾')
+              .fontSize(20)
+              .fontColor('#333333')
+              .onClick(() => { this.showUnitToPicker = !this.showUnitToPicker; });
+          }
+          .width('100%');
+        }
+        .width('45%')
+        .padding({ left: 20, right: 20, top: 16, bottom: 16 });
 
-      Column({ space: 4 }) {
-        Row({ space: 4 }) {
-          this.unitKey('7', 'number');
-          this.unitKey('8', 'number');
-          this.unitKey('9', 'number');
-          this.unitKey('⌫', 'operator');
+        Column({ space: 8 }) {
+          Row({ space: 4 }) {
+            this.unitKey('CE', 'operator');
+            this.unitKey('⌫', 'operator');
+          }
+          .layoutWeight(1)
+          .width('100%');
+          Row({ space: 4 }) {
+            this.unitKey('7', 'number');
+            this.unitKey('8', 'number');
+            this.unitKey('9', 'number');
+          }
+          .layoutWeight(1)
+          .width('100%');
+          Row({ space: 4 }) {
+            this.unitKey('4', 'number');
+            this.unitKey('5', 'number');
+            this.unitKey('6', 'number');
+          }
+          .layoutWeight(1)
+          .width('100%');
+          Row({ space: 4 }) {
+            this.unitKey('1', 'number');
+            this.unitKey('2', 'number');
+            this.unitKey('3', 'number');
+          }
+          .layoutWeight(1)
+          .width('100%');
+          Row({ space: 4 }) {
+            this.unitKey('0', 'number');
+            this.unitKey('.', 'number');
+          }
+          .layoutWeight(1)
+          .width('100%');
         }
-        .layoutWeight(1)
-        .width('100%');
-        Row({ space: 4 }) {
-          this.unitKey('4', 'number');
-          this.unitKey('5', 'number');
-          this.unitKey('6', 'number');
-          this.unitKey('C', 'operator');
-        }
-        .layoutWeight(1)
-        .width('100%');
-        Row({ space: 4 }) {
-          this.unitKey('1', 'number');
-          this.unitKey('2', 'number');
-          this.unitKey('3', 'number');
-          this.unitKey('±', 'operator');
-        }
-        .layoutWeight(1)
-        .width('100%');
-        Row({ space: 4 }) {
-          this.unitKey('0', 'number');
-          this.unitKey('.', 'number');
-          this.unitKey('00', 'number');
-          this.unitKey('=', 'equals');
-        }
-        .layoutWeight(1)
-        .width('100%');
+        .width('55%')
+        .padding({ left: 12, right: 12, bottom: 8 });
       }
-      .layoutWeight(1)
       .width('100%')
-      .padding({ left: 12, right: 12, bottom: 8 });
+      .layoutWeight(1);
+    } else {
+      Column({ space: 8 }) {
+        Row({ space: 8 }) {
+          Text('单位类型')
+            .fontSize(14)
+            .fontColor('#666666');
+          Text(this.unitCategory)
+            .fontSize(15)
+            .fontColor(this.blue)
+            .fontWeight(FontWeight.Medium)
+            .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+            .backgroundColor('#FFFFFF')
+            .borderRadius(6)
+            .onClick(() => { this.showUnitCategoryPicker = !this.showUnitCategoryPicker; });
+          Blank();
+          if (this.showUnitCategoryPicker) {
+            Column() {
+              ForEach(UNIT_CATEGORIES, (cat: UnitCategory) => {
+                Text(cat.label)
+                  .fontSize(14)
+                  .fontColor(cat.label === this.unitCategory ? this.blue : '#1A1A1A')
+                  .width('100%')
+                  .height(36)
+                  .padding({ left: 14, right: 14 })
+                  .onClick(() => this.setUnitCategory(cat.key));
+              }, (cat: UnitCategory) => cat.key)
+            }
+            .width(120)
+            .backgroundColor('#FFFFFF')
+            .borderRadius(8)
+            .shadow({ radius: 8, color: 'rgba(0,0,0,0.15)' })
+            .position({ x: 90, y: 40 });
+          }
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20 });
+
+        Column({ space: 4 }) {
+          Text(this.unitInput)
+            .fontSize(34)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#1A1A1A')
+            .textAlign(TextAlign.End)
+            .width('100%');
+          Text(this.unitFrom)
+            .fontSize(14)
+            .fontColor('#666666')
+            .width('100%')
+            .textAlign(TextAlign.End);
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, top: 4, bottom: 4 });
+
+        Column({ space: 4 }) {
+          Text(this.unitOutput)
+            .fontSize(34)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.blue)
+            .textAlign(TextAlign.End)
+            .width('100%');
+          Text(this.unitTo)
+            .fontSize(14)
+            .fontColor('#666666')
+            .width('100%')
+            .textAlign(TextAlign.End);
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, top: 4, bottom: 4 });
+
+        Column({ space: 4 }) {
+          Row({ space: 4 }) {
+            this.unitKey('CE', 'operator');
+            this.unitKey('⌫', 'operator');
+          }
+          .layoutWeight(1)
+          .width('100%');
+          Row({ space: 4 }) {
+            this.unitKey('7', 'number');
+            this.unitKey('8', 'number');
+            this.unitKey('9', 'number');
+          }
+          .layoutWeight(1)
+          .width('100%');
+          Row({ space: 4 }) {
+            this.unitKey('4', 'number');
+            this.unitKey('5', 'number');
+            this.unitKey('6', 'number');
+          }
+          .layoutWeight(1)
+          .width('100%');
+          Row({ space: 4 }) {
+            this.unitKey('1', 'number');
+            this.unitKey('2', 'number');
+            this.unitKey('3', 'number');
+          }
+          .layoutWeight(1)
+          .width('100%');
+          Row({ space: 4 }) {
+            this.unitKey('0', 'number');
+            this.unitKey('.', 'number');
+          }
+          .layoutWeight(1)
+          .width('100%');
+        }
+        .layoutWeight(1)
+        .width('100%')
+        .padding({ left: 12, right: 12, bottom: 8 });
+      }
+      .width('100%')
+      .layoutWeight(1);
     }
-    .width('100%')
-    .layoutWeight(1);
   }
 
   @Builder
@@ -1658,7 +1755,7 @@ struct Index {
   }
 
   private currentCategoryUnits(): UnitDefinition[] {
-    const category = UNIT_CATEGORIES.find((c) => c.key === this.unitCategory);
+    const category = UNIT_CATEGORIES.find((c):boolean => c.key === this.unitCategory);
     return category ? category.units : [];
   }
 }
