@@ -123,17 +123,26 @@ export class CalculatorEngine {
       this.waitingForOperandValue = true;
       return;
     }
+    if (label === 'ʸ√x') {
+      this.storedValueValue = value;
+      this.pendingOperatorValue = 'ʸ√x';
+      this.expressionValue = this.displayValue + ' ʸ√x';
+      this.waitingForOperandValue = true;
+      return;
+    }
+    if (label === 'logᵧ') {
+      this.storedValueValue = value;
+      this.pendingOperatorValue = 'logᵧ';
+      this.expressionValue = this.displayValue + ' logᵧ';
+      this.waitingForOperandValue = true;
+      return;
+    }
     if (label === 'sin' || label === 'cos' || label === 'tan' || label === 'sin⁻¹' || label === 'cos⁻¹' || label === 'tan⁻¹') {
       this.displayValue = this.format(this.trigonometric(label, value));
       this.waitingForOperandValue = true;
       return;
     }
     if (label === 'ln') {
-      this.displayValue = value > 0 ? this.format(Math.log(value)) : '无效输入';
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'log') {
       this.displayValue = value > 0 ? this.format(Math.log10(value)) : '无效输入';
       this.waitingForOperandValue = true;
       return;
@@ -541,6 +550,8 @@ export class CalculatorEngine {
     if (this.pendingOperatorValue === 'mod') result = right === 0 ? NaN : this.storedValueValue % right;
     if (this.pendingOperatorValue === 'nPr') result = right > this.storedValueValue ? NaN : this.permutation(this.storedValueValue, right);
     if (this.pendingOperatorValue === 'nCr') result = right > this.storedValueValue ? NaN : this.combination(this.storedValueValue, right);
+    if (this.pendingOperatorValue === 'ʸ√x') result = right === 0 ? NaN : Math.pow(this.storedValueValue, 1 / right);
+    if (this.pendingOperatorValue === 'logᵧ') result = this.storedValueValue <= 0 || right <= 0 || this.storedValueValue === 1 ? NaN : Math.log(this.storedValueValue) / Math.log(right);
     if (this.pendingOperatorValue === '÷') result = right === 0 ? NaN : this.storedValueValue / right;
     this.displayValue = isNaN(result) ? '无法除以零' : this.format(result);
     this.historyValues = [this.expressionValue + ' ' + this.format(right) + ' = ' + this.displayValue, ...this.historyValues].slice(0, 20);

@@ -213,5 +213,24 @@ export default function calculatorEngineTest() {
       engine.press('=');
       expect(engine.getSnapshot().display).assertEqual('15');
     });
+
+    it('calculates y-root of x', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.press('7');
+      engine.pressScientific('ʸ√x');
+      engine.press('3');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('3');
+    });
+
+    it('calculates log base y', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('8');
+      engine.pressScientific('logᵧ');
+      engine.press('2');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('3');
+    });
   });
 }
