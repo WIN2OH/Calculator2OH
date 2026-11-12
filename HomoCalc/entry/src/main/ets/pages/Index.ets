@@ -114,7 +114,16 @@ struct Index {
           .fontSize(12)
           .fontColor('#666666');
       }
-      .onClick(() => this.toggleTrigFlyout());
+      .onClick(() => {
+        this.showTrigFlyout = !this.showTrigFlyout;
+        this.showFuncFlyout = false;
+      })
+      .bindPopup(this.showTrigFlyout, {
+        builder: () => { this.trigFlyoutContent(); },
+        placement: Placement.Bottom,
+        autoCancel: true,
+        popupColor: '#F1F1F1'
+      });
 
       Row({ space: 6 }) {
         Text('ƒ')
@@ -127,29 +136,31 @@ struct Index {
           .fontSize(12)
           .fontColor('#666666');
       }
-      .onClick(() => this.toggleFuncFlyout());
+      .onClick(() => {
+        this.showFuncFlyout = !this.showFuncFlyout;
+        this.showTrigFlyout = false;
+      })
+      .bindPopup(this.showFuncFlyout, {
+        builder: () => { this.funcFlyoutContent(); },
+        placement: Placement.Bottom,
+        autoCancel: true,
+        popupColor: '#F1F1F1'
+      });
       Blank();
     }
     .height(32)
     .width('100%')
     .padding({ left: 12, right: 12 });
-
-    if (this.showTrigFlyout) {
-      this.trigFlyout();
-    }
-    if (this.showFuncFlyout) {
-      this.funcFlyout();
-    }
   }
 
   @Builder
-  trigFlyout() {
+  trigFlyoutContent() {
     Row({ space: 8 }) {
       Column({ space: 6 }) {
         Button(this.trigShift ? '2ⁿᵈ' : '⁻¹')
           .fontSize(14)
           .fontColor('#1A1A1A')
-          .backgroundColor(this.trigShift ? '#CFE8FF' : this.functionBackground)
+          .backgroundColor(this.trigShift ? '#CFE8FF' : '#FFFFFF')
           .borderRadius(5)
           .layoutWeight(1)
           .width('100%')
@@ -159,7 +170,7 @@ struct Index {
         Button('hyp')
           .fontSize(14)
           .fontColor('#1A1A1A')
-          .backgroundColor(this.trigHyp ? '#CFE8FF' : this.functionBackground)
+          .backgroundColor(this.trigHyp ? '#CFE8FF' : '#FFFFFF')
           .borderRadius(5)
           .layoutWeight(1)
           .width('100%')
@@ -175,7 +186,7 @@ struct Index {
           Button(this.trigFunctionLabel(col))
             .fontSize(14)
             .fontColor('#1A1A1A')
-            .backgroundColor(this.keyBackground)
+            .backgroundColor('#FFFFFF')
             .borderRadius(5)
             .layoutWeight(1)
             .width('100%')
@@ -183,7 +194,7 @@ struct Index {
           Button(this.trigFunctionLabel(col + 3))
             .fontSize(14)
             .fontColor('#1A1A1A')
-            .backgroundColor(this.keyBackground)
+            .backgroundColor('#FFFFFF')
             .borderRadius(5)
             .layoutWeight(1)
             .width('100%')
@@ -194,21 +205,18 @@ struct Index {
       }, (col: number) => 'trigcol' + col.toString());
     }
     .padding(8)
-    .backgroundColor('#F1F1F1')
-    .borderRadius(8)
-    .width('100%')
-    .height(96)
-    .shadow({ radius: 8, color: '#33000000', offsetY: 2 });
+    .width(300)
+    .height(96);
   }
 
   @Builder
-  funcFlyout() {
+  funcFlyoutContent() {
     Row({ space: 6 }) {
       ForEach(['abs', 'floor', 'ceil', 'rand', 'DMS', 'DEG'], (label: string) => {
         Button(label)
           .fontSize(14)
           .fontColor('#1A1A1A')
-          .backgroundColor(this.keyBackground)
+          .backgroundColor('#FFFFFF')
           .borderRadius(5)
           .layoutWeight(1)
           .height('100%')
@@ -216,11 +224,8 @@ struct Index {
       }, (label: string) => 'func' + label);
     }
     .padding(8)
-    .backgroundColor('#F1F1F1')
-    .borderRadius(8)
-    .width('100%')
-    .height(64)
-    .shadow({ radius: 8, color: '#33000000', offsetY: 2 });
+    .width(260)
+    .height(64);
   }
 
   @Builder
