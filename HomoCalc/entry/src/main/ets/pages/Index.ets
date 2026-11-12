@@ -18,6 +18,8 @@ struct Index {
   @State scientificMode: boolean = false;
   @State scientificCategory: string = 'functions';
   @State angleMode: string = 'DEG';
+  @State showTrigMenu: boolean = false;
+  @State showFuncMenu: boolean = false;
 
   private engine: CalculatorEngine = new CalculatorEngine();
 
@@ -43,16 +45,44 @@ struct Index {
   scientificKeypad() {
     Column({ space: 4 }) {
       Row({ space: 6 }) {
-        Text('△  三角学')
+        Text('△  三角学  ∨')
           .layoutWeight(1)
           .fontSize(14)
-          .fontColor(this.scientificCategory === 'trig' ? this.blue : '#333333')
-          .onClick(() => this.scientificCategory = 'trig');
-        Text('ƒ  函数')
+          .fontColor('#333333')
+          .onClick(() => {
+            this.showTrigMenu = !this.showTrigMenu;
+            this.showFuncMenu = false;
+          })
+          .bindMenu(this.showTrigMenu, [
+            { value: 'sin', action: () => this.handleScientificRowKey('sin', 'scientific') },
+            { value: 'cos', action: () => this.handleScientificRowKey('cos', 'scientific') },
+            { value: 'tan', action: () => this.handleScientificRowKey('tan', 'scientific') },
+            { value: 'sin⁻¹', action: () => this.handleScientificRowKey('sin⁻¹', 'scientific') },
+            { value: 'cos⁻¹', action: () => this.handleScientificRowKey('cos⁻¹', 'scientific') },
+            { value: 'tan⁻¹', action: () => this.handleScientificRowKey('tan⁻¹', 'scientific') },
+            { value: 'sinh', action: () => this.handleScientificRowKey('sinh', 'scientific') },
+            { value: 'cosh', action: () => this.handleScientificRowKey('cosh', 'scientific') },
+            { value: 'tanh', action: () => this.handleScientificRowKey('tanh', 'scientific') },
+          ]);
+        Text('ƒ  函数  ∨')
           .layoutWeight(1)
           .fontSize(14)
-          .fontColor(this.scientificCategory === 'functions' ? this.blue : '#333333')
-          .onClick(() => this.scientificCategory = 'functions');
+          .fontColor('#333333')
+          .onClick(() => {
+            this.showFuncMenu = !this.showFuncMenu;
+            this.showTrigMenu = false;
+          })
+          .bindMenu(this.showFuncMenu, [
+            { value: 'x²', action: () => this.handleScientificRowKey('x²', 'scientific') },
+            { value: 'x³', action: () => this.handleScientificRowKey('x³', 'scientific') },
+            { value: 'x!', action: () => this.handleScientificRowKey('x!', 'scientific') },
+            { value: '∛x', action: () => this.handleScientificRowKey('∛x', 'scientific') },
+            { value: 'floor', action: () => this.handleScientificRowKey('floor', 'scientific') },
+            { value: 'ceil', action: () => this.handleScientificRowKey('ceil', 'scientific') },
+            { value: 'rand', action: () => this.handleScientificRowKey('rand', 'scientific') },
+            { value: 'nPr', action: () => this.handleScientificRowKey('nPr', 'scientific') },
+            { value: 'nCr', action: () => this.handleScientificRowKey('nCr', 'scientific') },
+          ]);
       }
       .height(32)
       .width('100%')
