@@ -1,7 +1,11 @@
 import abilityTest from './Ability.test';
 import calculatorEngineTest from '../../../test/CalculatorEngine.test';
+import unitConverterEngineTest from '../../../test/UnitConverterEngine.test';
+import dateCalcEngineTest from '../../../test/DateCalcEngine.test';
 
 export default function testsuite() {
   abilityTest();
   calculatorEngineTest();
+  unitConverterEngineTest();
+  dateCalcEngineTest();
 }
