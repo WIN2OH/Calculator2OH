@@ -16,10 +16,12 @@ struct Index {
   @State isUltraWide: boolean = false;
   @State sidePaneTab: string = '历史记录';
   @State scientificMode: boolean = false;
-  @State scientificCategory: string = 'functions';
   @State angleMode: string = 'DEG';
-  @State showTrigMenu: boolean = false;
-  @State showFuncMenu: boolean = false;
+  @State scientificShift: boolean = false;
+  @State trigShift: boolean = false;
+  @State trigHyp: boolean = false;
+  @State showTrigFlyout: boolean = false;
+  @State showFuncFlyout: boolean = false;
 
   private engine: CalculatorEngine = new CalculatorEngine();
 
@@ -44,57 +46,54 @@ struct Index {
   @Builder
   scientificKeypad() {
     Column({ space: 4 }) {
-      Row({ space: 6 }) {
-        Text('△  三角学  ∨')
+      this.operatorPanelRow();
+      this.functionRow(['2nd', 'π', 'e', 'C', '⌫'], ['toggle', 'scientific', 'scientific', 'operator', 'operator']);
+      Row({ space: 4 }) {
+        this.scientificFunctionColumn();
+        Column({ space: 4 }) {
+          Row({ space: 4 }) {
+            this.scientificKey('1/x', 'scientific');
+            this.scientificKey('abs', 'scientific');
+            this.scientificKey('exp', 'scientific');
+            this.scientificKey('mod', 'scientific');
+          }
           .layoutWeight(1)
-          .fontSize(14)
-          .fontColor('#333333')
-          .onClick(() => {
-            this.showTrigMenu = !this.showTrigMenu;
-            this.showFuncMenu = false;
-          })
-          .bindMenu(this.showTrigMenu, [
-            { value: 'sin', action: () => this.handleScientificRowKey('sin', 'scientific') },
-            { value: 'cos', action: () => this.handleScientificRowKey('cos', 'scientific') },
-            { value: 'tan', action: () => this.handleScientificRowKey('tan', 'scientific') },
-            { value: 'sin⁻¹', action: () => this.handleScientificRowKey('sin⁻¹', 'scientific') },
-            { value: 'cos⁻¹', action: () => this.handleScientificRowKey('cos⁻¹', 'scientific') },
-            { value: 'tan⁻¹', action: () => this.handleScientificRowKey('tan⁻¹', 'scientific') },
-            { value: 'sinh', action: () => this.handleScientificRowKey('sinh', 'scientific') },
-            { value: 'cosh', action: () => this.handleScientificRowKey('cosh', 'scientific') },
-            { value: 'tanh', action: () => this.handleScientificRowKey('tanh', 'scientific') },
-          ]);
-        Text('ƒ  函数  ∨')
+          .width('100%');
+          Row({ space: 4 }) {
+            this.scientificKey('(', 'operator');
+            this.scientificKey(')', 'operator');
+            this.scientificKey('x!', 'scientific');
+            Blank().layoutWeight(1);
+          }
           .layoutWeight(1)
-          .fontSize(14)
-          .fontColor('#333333')
-          .onClick(() => {
-            this.showFuncMenu = !this.showFuncMenu;
-            this.showTrigMenu = false;
-          })
-          .bindMenu(this.showFuncMenu, [
-            { value: 'x²', action: () => this.handleScientificRowKey('x²', 'scientific') },
-            { value: 'x³', action: () => this.handleScientificRowKey('x³', 'scientific') },
-            { value: 'x!', action: () => this.handleScientificRowKey('x!', 'scientific') },
-            { value: '∛x', action: () => this.handleScientificRowKey('∛x', 'scientific') },
-            { value: 'floor', action: () => this.handleScientificRowKey('floor', 'scientific') },
-            { value: 'ceil', action: () => this.handleScientificRowKey('ceil', 'scientific') },
-            { value: 'rand', action: () => this.handleScientificRowKey('rand', 'scientific') },
-            { value: 'nPr', action: () => this.handleScientificRowKey('nPr', 'scientific') },
-            { value: 'nCr', action: () => this.handleScientificRowKey('nCr', 'scientific') },
-          ]);
+          .width('100%');
+          this.keypadRow(['7', '8', '9'], 'number');
+          this.keypadRow(['4', '5', '6'], 'number');
+          this.keypadRow(['1', '2', '3'], 'number');
+          Row({ space: 4 }) {
+            this.scientificKey('±', 'operator');
+            this.scientificKey('0', 'number');
+            this.scientificKey('.', 'number');
+            Blank().layoutWeight(1);
+          }
+          .layoutWeight(1)
+          .width('100%');
+        }
+        .layoutWeight(3)
+        .height('100%');
+        Column({ space: 4 }) {
+          Blank().layoutWeight(1);
+          this.scientificKey('÷', 'operator');
+          this.scientificKey('×', 'operator');
+          this.scientificKey('−', 'operator');
+          this.scientificKey('+', 'operator');
+          this.scientificKey('=', 'equals');
+        }
+        .layoutWeight(1)
+        .height('100%');
       }
-      .height(32)
-      .width('100%')
-      .padding({ left: 12, right: 12 });
-
-      this.scientificRow(['2nd', 'π', 'e', 'C', '⌫'], ['operator', 'scientific', 'scientific', 'operator', 'operator']);
-      this.scientificRow([this.scientificFunctionLabel(0), '1/x', 'abs', 'eˣ', 'mod'], ['scientific', 'scientific', 'scientific', 'scientific', 'scientific']);
-      this.scientificRow([this.scientificFunctionLabel(1), '√x', '(', ')', '÷'], ['scientific', 'scientific', 'operator', 'operator', 'operator']);
-      this.scientificRow(['xʸ', '7', '8', '9', '×'], ['scientific', 'number', 'number', 'number', 'operator']);
-      this.scientificRow(['10ˣ', '4', '5', '6', '−'], ['scientific', 'number', 'number', 'number', 'operator']);
-      this.scientificRow(['log', '1', '2', '3', '+'], ['scientific', 'number', 'number', 'number', 'operator']);
-      this.scientificRow(['ln', '±', '0', '.', '='], ['scientific', 'operator', 'number', 'number', 'equals']);
+      .layoutWeight(6)
+      .width('100%');
     }
     .padding({ left: 6, right: 6, top: 2, bottom: 8 })
     .layoutWeight(4)
@@ -102,40 +101,232 @@ struct Index {
   }
 
   @Builder
-  scientificRow(labels: string[], kinds: string[]) {
-    Row({ space: 4 }) {
-      ForEach(labels, (label: string, index: number) => {
-        Button(label)
-          .layoutWeight(1)
-          .fontSize(kinds[index] === 'equals' ? 20 : 16)
-          .fontColor(kinds[index] === 'equals' ? '#FFFFFF' : '#222222')
-          .backgroundColor(kinds[index] === 'equals' ? this.blue : (kinds[index] === 'number' ? '#FFFFFF' : this.functionBackground))
+  operatorPanelRow() {
+    Row({ space: 18 }) {
+      Row({ space: 6 }) {
+        Text('△')
+          .fontSize(16)
+          .fontColor('#333333');
+        Text('三角学')
+          .fontSize(15)
+          .fontColor('#333333');
+        Text('∨')
+          .fontSize(12)
+          .fontColor('#666666');
+      }
+      .onClick(() => this.toggleTrigFlyout());
+
+      Row({ space: 6 }) {
+        Text('ƒ')
+          .fontSize(16)
+          .fontColor('#333333');
+        Text('函数')
+          .fontSize(15)
+          .fontColor('#333333');
+        Text('∨')
+          .fontSize(12)
+          .fontColor('#666666');
+      }
+      .onClick(() => this.toggleFuncFlyout());
+      Blank();
+    }
+    .height(32)
+    .width('100%')
+    .padding({ left: 12, right: 12 });
+
+    if (this.showTrigFlyout) {
+      this.trigFlyout();
+    }
+    if (this.showFuncFlyout) {
+      this.funcFlyout();
+    }
+  }
+
+  @Builder
+  trigFlyout() {
+    Row({ space: 8 }) {
+      Column({ space: 6 }) {
+        Button(this.trigShift ? '2ⁿᵈ' : '⁻¹')
+          .fontSize(14)
+          .fontColor('#1A1A1A')
+          .backgroundColor(this.trigShift ? '#CFE8FF' : this.functionBackground)
           .borderRadius(5)
+          .layoutWeight(1)
+          .width('100%')
+          .onClick(() => {
+            this.trigShift = !this.trigShift;
+          });
+        Button('hyp')
+          .fontSize(14)
+          .fontColor('#1A1A1A')
+          .backgroundColor(this.trigHyp ? '#CFE8FF' : this.functionBackground)
+          .borderRadius(5)
+          .layoutWeight(1)
+          .width('100%')
+          .onClick(() => {
+            this.trigHyp = !this.trigHyp;
+          });
+      }
+      .layoutWeight(1)
+      .height('100%');
+
+      ForEach([0, 1, 2], (col: number) => {
+        Column({ space: 6 }) {
+          Button(this.trigFunctionLabel(col))
+            .fontSize(14)
+            .fontColor('#1A1A1A')
+            .backgroundColor(this.keyBackground)
+            .borderRadius(5)
+            .layoutWeight(1)
+            .width('100%')
+            .onClick(() => this.handleScientificRowKey(this.trigFunctionLabel(col), 'scientific'));
+          Button(this.trigFunctionLabel(col + 3))
+            .fontSize(14)
+            .fontColor('#1A1A1A')
+            .backgroundColor(this.keyBackground)
+            .borderRadius(5)
+            .layoutWeight(1)
+            .width('100%')
+            .onClick(() => this.handleScientificRowKey(this.trigFunctionLabel(col + 3), 'scientific'));
+        }
+        .layoutWeight(1)
+        .height('100%');
+      }, (col: number) => 'trigcol' + col.toString());
+    }
+    .padding(8)
+    .backgroundColor('#F1F1F1')
+    .borderRadius(8)
+    .width('100%')
+    .height(96)
+    .shadow({ radius: 8, color: '#33000000', offsetY: 2 });
+  }
+
+  @Builder
+  funcFlyout() {
+    Row({ space: 6 }) {
+      ForEach(['abs', 'floor', 'ceil', 'rand', 'DMS', 'DEG'], (label: string) => {
+        Button(label)
+          .fontSize(14)
+          .fontColor('#1A1A1A')
+          .backgroundColor(this.keyBackground)
+          .borderRadius(5)
+          .layoutWeight(1)
           .height('100%')
-          .onClick(() => this.handleScientificRowKey(label, kinds[index]));
-      }, (label: string) => label);
+          .onClick(() => this.handleFuncFlyoutKey(label));
+      }, (label: string) => 'func' + label);
+    }
+    .padding(8)
+    .backgroundColor('#F1F1F1')
+    .borderRadius(8)
+    .width('100%')
+    .height(64)
+    .shadow({ radius: 8, color: '#33000000', offsetY: 2 });
+  }
+
+  @Builder
+  scientificFunctionColumn() {
+    Column({ space: 4 }) {
+      this.scientificKey(this.scientificFunctionLabel(0), 'scientific');
+      this.scientificKey(this.scientificFunctionLabel(1), 'scientific');
+      this.scientificKey(this.scientificFunctionLabel(2), 'scientific');
+      this.scientificKey(this.scientificFunctionLabel(3), 'scientific');
+      this.scientificKey(this.scientificFunctionLabel(4), 'scientific');
+      this.scientificKey(this.scientificFunctionLabel(5), 'scientific');
+    }
+    .layoutWeight(1)
+    .width('100%')
+    .height('100%');
+  }
+
+  @Builder
+  keypadRow(labels: string[], kind: string) {
+    Row({ space: 4 }) {
+      ForEach(labels, (label: string) => {
+        this.scientificKey(label, kind);
+      }, (label: string) => kind + label);
     }
     .layoutWeight(1)
     .width('100%');
   }
 
-  private scientificFunctionLabel(index: number): string {
-    const trigLabels: string[] = ['sin', 'cos', 'tan', 'sin⁻¹', 'cos⁻¹', 'tan⁻¹'];
-    const functionLabels: string[] = ['x²', 'x³', 'x!', '∛x', 'sinh', 'cosh'];
-    return this.scientificCategory === 'trig' ? trigLabels[index] : functionLabels[index];
+  @Builder
+  functionRow(labels: string[], kinds: string[]) {
+    Row({ space: 4 }) {
+      ForEach(labels, (label: string, index: number) => {
+        if (label === '2nd') {
+          Button(this.scientificShift ? '2ⁿᵈ' : '2nd')
+            .fontSize(14)
+            .fontColor('#1A1A1A')
+            .backgroundColor(this.scientificShift ? '#CFE8FF' : this.functionBackground)
+            .borderRadius(5)
+            .layoutWeight(1)
+            .height('100%')
+            .onClick(() => {
+              this.scientificShift = !this.scientificShift;
+            });
+        } else {
+          Button(label)
+            .fontSize(kinds[index] === 'operator' ? 18 : 14)
+            .fontColor('#1A1A1A')
+            .backgroundColor(this.angleMode === label ? '#CFE8FF' : this.functionBackground)
+            .borderRadius(5)
+            .layoutWeight(1)
+            .height('100%')
+            .onClick(() => this.handleScientificRowKey(label, kinds[index]));
+        }
+      }, (label: string) => label);
+    }
+    .layoutWeight(1)
+    .height(44)
+    .width('100%');
   }
 
   @Builder
   scientificKey(label: string, kind: string = 'operator') {
     Button(label)
       .layoutWeight(1)
-      .fontSize(15)
-      .fontColor('#1A1A1A')
-      .backgroundColor(this.angleMode === label ? '#CFE8FF' : this.functionBackground)
-      .borderRadius(6)
+      .fontSize(kind === 'equals' ? 22 : (kind === 'operator' ? 18 : 18))
+      .fontColor(kind === 'equals' ? '#FFFFFF' : '#1A1A1A')
+      .backgroundColor(kind === 'equals' ? this.blue : (kind === 'number' ? this.keyBackground : this.functionBackground))
+      .borderRadius(5)
       .height('100%')
-      .onClick(() => this.handleScientificKey(label));
+      .onClick(() => this.handleScientificRowKey(label, kind));
   }
+
+  private scientificFunctionLabel(index: number): string {
+    const defaultLabels: string[] = ['x²', '√x', 'xʸ', '10ˣ', 'log', 'ln'];
+    const shiftLabels: string[] = ['x³', '∛x', 'ʸ√x', '2ˣ', 'logᵧ', 'eˣ'];
+    return this.scientificShift ? shiftLabels[index] : defaultLabels[index];
+  }
+
+  private trigFunctionLabel(index: number): string {
+    const base: string[] = this.trigHyp
+      ? ['sinh', 'cosh', 'tanh', 'sech', 'csch', 'coth']
+      : ['sin', 'cos', 'tan', 'sec', 'csc', 'cot'];
+    if (!this.trigShift) return base[index];
+    const inverses: string[] = ['⁻¹'];
+    return base[index] + inverses[0];
+  }
+
+  private handleFuncFlyoutKey(label: string): void {
+    if (label === 'DMS' || label === 'DEG') {
+      this.showFuncFlyout = false;
+      return;
+    }
+    this.handleScientificRowKey(label, 'scientific');
+    this.showFuncFlyout = false;
+  }
+
+  private toggleTrigFlyout(): void {
+    this.showTrigFlyout = !this.showTrigFlyout;
+    this.showFuncFlyout = false;
+  }
+
+  private toggleFuncFlyout(): void {
+    this.showFuncFlyout = !this.showFuncFlyout;
+    this.showTrigFlyout = false;
+  }
+
   @Builder
   keyRow(labels: string[], kinds: string[]) {
     Row({ space: 8 }) {
@@ -432,26 +623,6 @@ struct Index {
 
   private toggleScientificNotation(): void {
     this.engine.toggleScientificNotation();
-    this.syncEngineState();
-  }
-
-  private handleScientificKey(label: string): void {
-    if (label === 'F-E') {
-      this.toggleScientificNotation();
-      return;
-    }
-    if (label === '(') {
-      this.engine.pressParenthesis(true);
-      this.syncEngineState();
-      return;
-    }
-    if (label === ')') {
-      this.engine.pressParenthesis(false);
-      this.syncEngineState();
-      return;
-    }
-    this.engine.pressScientific(label);
-    this.angleMode = this.engine.angleMode;
     this.syncEngineState();
   }
 
