@@ -143,6 +143,11 @@ export class CalculatorEngine {
       return;
     }
     if (label === 'ln') {
+      this.displayValue = value > 0 ? this.format(Math.log(value)) : '无效输入';
+      this.waitingForOperandValue = true;
+      return;
+    }
+    if (label === 'log') {
       this.displayValue = value > 0 ? this.format(Math.log10(value)) : '无效输入';
       this.waitingForOperandValue = true;
       return;
