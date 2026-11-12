@@ -211,21 +211,39 @@ struct Index {
 
   @Builder
   funcFlyoutContent() {
-    Row({ space: 6 }) {
-      ForEach(['abs', 'floor', 'ceil', 'rand', 'DMS', 'DEG'], (label: string) => {
-        Button(label)
-          .fontSize(14)
-          .fontColor('#1A1A1A')
-          .backgroundColor('#FFFFFF')
-          .borderRadius(5)
-          .layoutWeight(1)
-          .height('100%')
-          .onClick(() => this.handleFuncFlyoutKey(label));
-      }, (label: string) => 'func' + label);
+    Column({ space: 6 }) {
+      Row({ space: 6 }) {
+        ForEach(['abs', 'floor', 'ceil'], (label: string) => {
+          Button(label)
+            .fontSize(14)
+            .fontColor('#1A1A1A')
+            .backgroundColor('#FFFFFF')
+            .borderRadius(5)
+            .layoutWeight(1)
+            .height('100%')
+            .onClick(() => this.handleFuncFlyoutKey(label));
+        }, (label: string) => 'func' + label);
+      }
+      .layoutWeight(1)
+      .width('100%');
+      Row({ space: 6 }) {
+        ForEach(['rand', 'DMS', 'DEG'], (label: string) => {
+          Button(label)
+            .fontSize(14)
+            .fontColor('#1A1A1A')
+            .backgroundColor('#FFFFFF')
+            .borderRadius(5)
+            .layoutWeight(1)
+            .height('100%')
+            .onClick(() => this.handleFuncFlyoutKey(label));
+        }, (label: string) => 'funcrow2' + label);
+      }
+      .layoutWeight(1)
+      .width('100%');
     }
     .padding(8)
-    .width(260)
-    .height(64);
+    .width(280)
+    .height(96);
   }
 
   @Builder
