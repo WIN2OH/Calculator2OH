@@ -55,6 +55,9 @@ struct Index {
   @State dateDiffDisplay: string = '';
   @State dateOffsetDisplay: string = '';
   @State showDatePicker: number = 0;
+  @State showSideBar: boolean = false;
+  @State settingsMode: boolean = false;
+  @State appTheme: string = '系统';
 
   private engine: CalculatorEngine = new CalculatorEngine();
   private programmerEngine: ProgrammerEngine = new ProgrammerEngine();
@@ -382,40 +385,58 @@ struct Index {
   }
 
   build() {
-    Row() {
+    SideBarContainer(SideBarContainerType.Embed) {
       Column() {
-      Row() {
-        Text('☰')
-          .fontSize(24)
-          .fontColor('#333333')
-          .width(36)
-          .textAlign(TextAlign.Center)
-          .onClick(() => { this.showModeMenu = !this.showModeMenu; })
-          .bindPopup(this.showModeMenu, {
-            builder: () => { this.modeMenuContent(); },
-            placement: Placement.Bottom,
-            autoCancel: true,
-            popupColor: '#F7F7F7'
-          });
-        Text(this.currentModeLabel())
-          .fontSize(20)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#1A1A1A')
-          .margin({ left: 8 })
-          .onClick(() => this.toggleScientificMode());
+        Text('计算器')
+          .fontSize(12)
+          .fontColor('#999999')
+          .width('100%')
+          .padding({ left: 20, top: 16, bottom: 8 });
+        this.sideBarItem('标准', '🧮');
+        this.sideBarItem('科学', '🔬');
+        this.sideBarItem('程序员', '</>');
+        this.sideBarItem('转换器', '📐');
+        this.sideBarItem('日期计算', '📅');
         Blank();
-        Text('▱')
-          .fontSize(23)
-          .fontColor('#555555')
-          .width(40)
-          .textAlign(TextAlign.Center)
-          .onClick(() => this.toggleHistoryPanel());
+        this.sideBarItem('设置', '⚙️');
       }
-      .height(54)
-      .width('100%')
-      .padding({ left: 12, right: 8 });
+      .width(280)
+      .height('100%')
+      .backgroundColor('#F7F7F7')
+      .padding({ bottom: 16 });
 
-      if (this.showHistoryPanel && !this.isDocked) {
+      Row() {
+      Column() {
+        Row() {
+          Text('☰')
+            .fontSize(24)
+            .fontColor('#333333')
+            .width(36)
+            .textAlign(TextAlign.Center)
+            .onClick(() => { this.showSideBar = !this.showSideBar; });
+          Text(this.settingsMode ? '设置' : this.currentModeLabel())
+            .fontSize(20)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#1A1A1A')
+            .margin({ left: 8 })
+            .onClick(() => this.toggleScientificMode());
+          Blank();
+          if (!this.settingsMode) {
+            Text('▱')
+              .fontSize(23)
+              .fontColor('#555555')
+              .width(40)
+              .textAlign(TextAlign.Center)
+              .onClick(() => this.toggleHistoryPanel());
+          }
+        }
+        .height(54)
+        .width('100%')
+        .padding({ left: 12, right: 8 });
+
+        if (this.settingsMode) {
+          this.settingsBody();
+        } else if (this.showHistoryPanel && !this.isDocked) {
         Column() {
           Row() {
             Text(this.sidePaneTab)
@@ -635,9 +656,16 @@ struct Index {
         .backgroundColor('#F1F1F8');
       }
     }
+    .backgroundColor(this.pageBackground)
     .width('100%')
     .height('100%')
-    .justifyContent(FlexAlign.Start)
+    .alignItems(VerticalAlign.Top);
+    }
+    .showSideBar(this.showSideBar)
+    .showControlButton(false)
+    .sideBarWidth(280)
+    .width('100%')
+    .height('100%')
     .onAreaChange((_oldValue: Area, _newValue: Area) => {
       const widthBreakpoint = this.getUIContext().getWindowWidthBreakpoint();
       this.isDocked = widthBreakpoint === WidthBreakpoint.WIDTH_MD ||
@@ -647,7 +675,6 @@ struct Index {
         widthBreakpoint === WidthBreakpoint.WIDTH_XL;
     });
   }
-
   private handleKey(label: string): void {
     this.engine.press(label);
     this.syncEngineState();
@@ -744,44 +771,148 @@ struct Index {
   }
 
   @Builder
-  modeMenuContent() {
-    Column() {
-      Text('计算器')
-        .fontSize(12)
-        .fontColor('#999999')
-        .width('100%')
-        .padding({ left: 16, top: 10, bottom: 4 });
-      this.modeMenuItem('标准');
-      this.modeMenuItem('科学');
-      this.modeMenuItem('程序员');
-      this.modeMenuItem('转换器');
-      this.modeMenuItem('日期计算');
+  sideBarItem(label: string, icon: string) {
+    Row({ space: 14 }) {
+      if (this.currentSideBarLabel() === label) {
+        Divider().color(this.blue).strokeWidth(3).width(3).height(24);
+      }
+      Text(icon)
+        .fontSize(18)
+        .fontColor(this.currentSideBarLabel() === label ? this.blue : '#1A1A1A')
+        .width(24)
+        .textAlign(TextAlign.Center);
+      Text(label)
+        .fontSize(15)
+        .fontColor(this.currentSideBarLabel() === label ? this.blue : '#1A1A1A')
+        .fontWeight(this.currentSideBarLabel() === label ? FontWeight.Medium : FontWeight.Regular);
+      Blank();
     }
-    .width(180)
-    .padding({ bottom: 8 });
+    .width('100%')
+    .height(44)
+    .padding({ left: 18, right: 16 })
+    .onClick(() => {
+      if (label === '设置') {
+        this.settingsMode = true;
+      } else {
+        this.settingsMode = false;
+        this.selectMode(label);
+      }
+      this.showSideBar = false;
+    });
+  }
+
+  private currentSideBarLabel(): string {
+    if (this.settingsMode) return '设置';
+    return this.currentModeLabel();
   }
 
   @Builder
-  modeMenuItem(mode: string) {
-    Row() {
-      Text(mode)
-        .fontSize(16)
-        .fontColor(this.currentModeLabel() === mode ? this.blue : '#1A1A1A')
-        .fontWeight(this.currentModeLabel() === mode ? FontWeight.Medium : FontWeight.Regular);
-      Blank();
-      if (this.currentModeLabel() === mode) {
-        Text('✓')
-          .fontSize(14)
-          .fontColor(this.blue);
+  settingsBody() {
+    Column() {
+      Text('设置')
+        .fontSize(24)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#1A1A1A')
+        .width('100%')
+        .padding({ left: 20, top: 20, bottom: 16 });
+
+      Scroll() {
+        Column() {
+          Text('外观')
+            .fontSize(14)
+            .fontColor('#999999')
+            .width('100%')
+            .padding({ left: 20, top: 8, bottom: 8 });
+
+          Column() {
+            Row() {
+              Text('应用程序主题')
+                .fontSize(16)
+                .fontColor('#1A1A1A');
+              Blank();
+              Text(this.appTheme + ' ▾')
+                .fontSize(14)
+                .fontColor('#666666');
+            }
+            .width('100%')
+            .height(48)
+            .padding({ left: 16, right: 16 });
+
+            Divider().color('#E5E5E5').strokeWidth(1);
+
+            Column({ space: 12 }) {
+              this.themeRadioButton('浅色', '浅色');
+              this.themeRadioButton('深色', '深色');
+              this.themeRadioButton('系统', '系统');
+            }
+            .width('100%')
+            .padding({ left: 16, top: 12, bottom: 12 });
+          }
+          .backgroundColor('#FFFFFF')
+          .borderRadius(8)
+          .margin({ left: 16, right: 16 });
+
+          Text('关于')
+            .fontSize(14)
+            .fontColor('#999999')
+            .width('100%')
+            .padding({ left: 20, top: 24, bottom: 8 });
+
+          Column() {
+            Row() {
+              Text('计算器')
+                .fontSize(16)
+                .fontColor('#1A1A1A');
+              Blank();
+              Text('版本 11.2607.0.0')
+                .fontSize(14)
+                .fontColor('#666666');
+            }
+            .width('100%')
+            .height(48)
+            .padding({ left: 16, right: 16 });
+          }
+          .backgroundColor('#FFFFFF')
+          .borderRadius(8)
+          .margin({ left: 16, right: 16 });
+
+          Text('发送反馈')
+            .fontSize(15)
+            .fontColor(this.blue)
+            .width('100%')
+            .padding({ left: 20, top: 24, bottom: 8 });
+
+          Text('若要了解如何参与 Windows 计算器，请在 GitHub 上查看该项目。')
+            .fontSize(14)
+            .fontColor('#666666')
+            .width('100%')
+            .padding({ left: 20, top: 12, bottom: 16 });
+        }
+        .width('100%');
       }
+      .layoutWeight(1)
+      .width('100%');
     }
     .width('100%')
-    .height(42)
-    .padding({ left: 16, right: 16 })
-    .onClick(() => {
-      this.selectMode(mode);
-      this.showModeMenu = false;
-    });
+    .height('100%');
+  }
+
+  @Builder
+  themeRadioButton(label: string, value: string) {
+    Row({ space: 12 }) {
+      Radio({ value: label, group: 'theme' })
+        .checked(this.appTheme === value)
+        .onChange((isChecked: boolean) => {
+          if (isChecked) {
+            this.appTheme = value;
+          }
+        });
+      Text(label)
+        .fontSize(15)
+        .fontColor('#1A1A1A');
+      Blank();
+    }
+    .width('100%');
   }
 
   private currentModeLabel(): string {
