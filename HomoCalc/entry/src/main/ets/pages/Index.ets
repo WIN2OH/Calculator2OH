@@ -436,7 +436,7 @@ struct Index {
 
         if (this.settingsMode) {
           this.settingsBody();
-        } else if (this.showHistoryPanel && !this.isDocked) {
+        } else if (!this.converterMode && !this.dateMode && !this.settingsMode && this.showHistoryPanel && !this.isDocked) {
         Column() {
           Row() {
             Text(this.sidePaneTab)
@@ -579,7 +579,7 @@ struct Index {
     .width(this.isDocked ? (this.isUltraWide ? '68%' : '60%') : '100%')
     .height('100%')
     .padding({ top: 8 });
-      if (this.isDocked) {
+      if (this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode) {
         Column() {
           Row({ space: 24 }) {
             Column() {
