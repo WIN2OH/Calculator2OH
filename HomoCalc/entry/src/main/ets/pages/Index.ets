@@ -1,4 +1,5 @@
 import { CalculatorEngine } from '../model/CalculatorEngine';
+import { ProgrammerEngine } from '../model/ProgrammerEngine';
 
 @Entry
 @Component
@@ -22,8 +23,18 @@ struct Index {
   @State trigHyp: boolean = false;
   @State showTrigFlyout: boolean = false;
   @State showFuncFlyout: boolean = false;
+  @State showModeMenu: boolean = false;
+  @State programmerMode: boolean = false;
+  @State progDisplay: string = '0';
+  @State progExpression: string = '';
+  @State progHistory: string[] = [];
+  @State progRadix: number = 10;
+  @State progBitWidth: number = 64;
+  @State progHexEnabled: boolean = false;
+  @State progBits: number[] = [];
 
   private engine: CalculatorEngine = new CalculatorEngine();
+  private programmerEngine: ProgrammerEngine = new ProgrammerEngine();
 
   private readonly blue: string = '#0067C0';
   private readonly pageBackground: string = '#F7F7F7';
@@ -369,8 +380,15 @@ struct Index {
           .fontSize(24)
           .fontColor('#333333')
           .width(36)
-          .textAlign(TextAlign.Center);
-        Text(this.scientificMode ? '科学' : '标准')
+          .textAlign(TextAlign.Center)
+          .onClick(() => { this.showModeMenu = !this.showModeMenu; })
+          .bindPopup(this.showModeMenu, {
+            builder: () => { this.modeMenuContent(); },
+            placement: Placement.Bottom,
+            autoCancel: true,
+            popupColor: '#F7F7F7'
+          });
+        Text(this.scientificMode ? '科学' : (this.programmerMode ? '程序员' : '标准'))
           .fontSize(20)
           .fontWeight(FontWeight.Medium)
           .fontColor('#1A1A1A')
@@ -450,6 +468,9 @@ struct Index {
         .margin({ left: 12, right: 12, top: 6, bottom: 6 });
       }
 
+      if (this.programmerMode) {
+        this.programmerBody();
+      } else {
       Column() {
         Text(this.expression)
           .fontSize(16)
@@ -517,6 +538,7 @@ struct Index {
         .padding({ left: 12, right: 12, top: 8, bottom: 14 })
         .layoutWeight(4)
         .width('100%');
+      }
       }
     }
     .backgroundColor(this.pageBackground)
@@ -706,5 +728,362 @@ struct Index {
     this.engine.restoreHistoryItem(index);
     this.syncEngineState();
     this.showHistoryPanel = false;
+  }
+
+  @Builder
+  modeMenuContent() {
+    Column() {
+      Text('计算器')
+        .fontSize(12)
+        .fontColor('#999999')
+        .width('100%')
+        .padding({ left: 16, top: 10, bottom: 4 });
+      this.modeMenuItem('标准');
+      this.modeMenuItem('科学');
+      this.modeMenuItem('程序员');
+    }
+    .width(180)
+    .padding({ bottom: 8 });
+  }
+
+  @Builder
+  modeMenuItem(mode: string) {
+    Row() {
+      Text(mode)
+        .fontSize(16)
+        .fontColor(this.currentModeLabel() === mode ? this.blue : '#1A1A1A')
+        .fontWeight(this.currentModeLabel() === mode ? FontWeight.Medium : FontWeight.Regular);
+      Blank();
+      if (this.currentModeLabel() === mode) {
+        Text('✓')
+          .fontSize(14)
+          .fontColor(this.blue);
+      }
+    }
+    .width('100%')
+    .height(42)
+    .padding({ left: 16, right: 16 })
+    .onClick(() => {
+      this.selectMode(mode);
+      this.showModeMenu = false;
+    });
+  }
+
+  private currentModeLabel(): string {
+    if (this.programmerMode) return '程序员';
+    if (this.scientificMode) return '科学';
+    return '标准';
+  }
+
+  private selectMode(mode: string): void {
+    if (mode === '程序员') {
+      this.programmerMode = true;
+      this.scientificMode = false;
+      this.syncProgrammerState();
+    } else {
+      this.programmerMode = false;
+      this.scientificMode = mode === '科学';
+    }
+    this.showModeMenu = false;
+    this.showHistoryPanel = false;
+  }
+
+  @Builder
+  programmerBody() {
+    Column({ space: 6 }) {
+      Row({ space: 4 }) {
+        this.radixButton('HEX', 16);
+        this.radixButton('DEC', 10);
+        this.radixButton('OCT', 8);
+        this.radixButton('BIN', 2);
+      }
+      .width('100%')
+      .padding({ left: 12, right: 12 });
+
+      Row({ space: 4 }) {
+        this.bitWidthButton('QWORD', 64);
+        this.bitWidthButton('DWORD', 32);
+        this.bitWidthButton('WORD', 16);
+        this.bitWidthButton('BYTE', 8);
+      }
+      .width('100%')
+      .padding({ left: 12, right: 12 });
+
+      Column() {
+        Text(this.progExpression)
+          .fontSize(14)
+          .fontColor('#888888')
+          .textAlign(TextAlign.End)
+          .width('100%')
+          .height(20);
+        Text(this.progDisplay)
+          .fontSize(34)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#1A1A1A')
+          .textAlign(TextAlign.End)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+          .height(48);
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20, top: 2, bottom: 2 });
+
+      this.bitFlipPanel();
+
+      Column({ space: 4 }) {
+        Row({ space: 4 }) {
+          this.programmerKey('And', 'bitwise');
+          this.programmerKey('Or', 'bitwise');
+          this.programmerKey('Xor', 'bitwise');
+          this.programmerKey('Not', 'bitwise');
+          this.programmerKey('Nand', 'bitwise');
+          this.programmerKey('Nor', 'bitwise');
+        }
+        .layoutWeight(1)
+        .width('100%');
+
+        Row({ space: 4 }) {
+          this.programmerKey('Rol', 'bitwise');
+          this.programmerKey('Ror', 'bitwise');
+          this.programmerKey('Lsh', 'bitwise');
+          this.programmerKey('Rsh', 'bitwise');
+          this.programmerKey('CE', 'operator');
+          this.programmerKey('C', 'operator');
+        }
+        .layoutWeight(1)
+        .width('100%');
+
+        Row({ space: 4 }) {
+          this.programmerKey('A', 'number');
+          this.programmerKey('B', 'number');
+          this.programmerKey('(', 'operator');
+          this.programmerKey(')', 'operator');
+          this.programmerKey('mod', 'operator');
+          this.programmerKey('⌫', 'operator');
+        }
+        .layoutWeight(1)
+        .width('100%');
+
+        Row({ space: 4 }) {
+          this.programmerKey('C', 'number');
+          this.programmerKey('D', 'number');
+          this.programmerKey('7', 'number');
+          this.programmerKey('8', 'number');
+          this.programmerKey('9', 'number');
+          this.programmerKey('÷', 'operator');
+        }
+        .layoutWeight(1)
+        .width('100%');
+
+        Row({ space: 4 }) {
+          this.programmerKey('E', 'number');
+          this.programmerKey('F', 'number');
+          this.programmerKey('4', 'number');
+          this.programmerKey('5', 'number');
+          this.programmerKey('6', 'number');
+          this.programmerKey('×', 'operator');
+        }
+        .layoutWeight(1)
+        .width('100%');
+
+        Row({ space: 4 }) {
+          this.programmerKey('1', 'number');
+          this.programmerKey('2', 'number');
+          this.programmerKey('3', 'number');
+          this.programmerKey('±', 'operator');
+          this.programmerKey('.', 'operator');
+          this.programmerKey('−', 'operator');
+        }
+        .layoutWeight(1)
+        .width('100%');
+
+        Row({ space: 4 }) {
+          Button('0')
+            .fontSize(20)
+            .fontColor('#1A1A1A')
+            .fontWeight(FontWeight.Medium)
+            .backgroundColor(this.keyBackground)
+            .borderRadius(5)
+            .layoutWeight(2)
+            .height('100%')
+            .onClick(() => this.handleProgrammerKey('0', 'number'));
+          this.programmerKey('+', 'operator');
+          this.programmerKey('=', 'equals');
+        }
+        .layoutWeight(1)
+        .width('100%');
+      }
+      .layoutWeight(1)
+      .width('100%')
+      .padding({ left: 12, right: 12, bottom: 8 });
+    }
+    .width('100%')
+    .layoutWeight(1);
+  }
+
+  @Builder
+  radixButton(label: string, radix: number) {
+    Button(label)
+      .fontSize(13)
+      .fontColor(this.progRadix === radix ? '#FFFFFF' : '#333333')
+      .fontWeight(this.progRadix === radix ? FontWeight.Medium : FontWeight.Regular)
+      .backgroundColor(this.progRadix === radix ? this.blue : this.keyBackground)
+      .borderRadius(6)
+      .layoutWeight(1)
+      .height(34)
+      .onClick(() => this.setProgRadix(radix));
+  }
+
+  @Builder
+  bitWidthButton(label: string, width: number) {
+    Button(label)
+      .fontSize(12)
+      .fontColor(this.progBitWidth === width ? '#FFFFFF' : '#555555')
+      .fontWeight(this.progBitWidth === width ? FontWeight.Medium : FontWeight.Regular)
+      .backgroundColor(this.progBitWidth === width ? '#0067C0' : this.functionBackground)
+      .borderRadius(6)
+      .layoutWeight(1)
+      .height(30)
+      .onClick(() => this.setProgBitWidth(width));
+  }
+
+  @Builder
+  bitFlipPanel() {
+    Column({ space: 3 }) {
+      ForEach(this.getBitFlipRows(), (row: number[], rowIndex: number) => {
+        Row({ space: 2 }) {
+          ForEach(row, (bitArrayIndex: number) => {
+            Text(this.progBits[bitArrayIndex] === 1 ? '1' : '0')
+              .fontSize(12)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.progBits[bitArrayIndex] === 1 ? '#FFFFFF' : '#999999')
+              .textAlign(TextAlign.Center)
+              .width(26)
+              .height(22)
+              .borderRadius(3)
+              .backgroundColor(this.progBits[bitArrayIndex] === 1 ? '#0067C0' : '#EEEEEE')
+              .onClick(() => {
+                const bitPos: number = this.progBitWidth - 1 - bitArrayIndex;
+                this.toggleProgBit(bitPos);
+              });
+          }, (bitArrayIndex: number) => 'bit' + bitArrayIndex.toString());
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.Center);
+      }, (row: number[], rowIndex: number) => 'bitrow' + rowIndex.toString());
+    }
+    .width('100%')
+    .padding({ left: 8, right: 8, top: 2, bottom: 2 });
+  }
+
+  private getBitFlipRows(): number[][] {
+    const rows: number[][] = [];
+    const rowCount: number = this.progBitWidth / 8;
+    for (let r = 0; r < rowCount; r++) {
+      const row: number[] = [];
+      const start: number = r * 8;
+      for (let i = start; i < start + 8; i++) {
+        row.push(i);
+      }
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  @Builder
+  programmerKey(label: string, kind: string) {
+    Button(label)
+      .layoutWeight(1)
+      .fontSize(kind === 'equals' ? 22 : (kind === 'bitwise' ? 13 : 18))
+      .fontColor(
+        (kind === 'number' && !this.isHexDigitEnabled(label)) ? '#BBBBBB' :
+        kind === 'equals' ? '#FFFFFF' : '#1A1A1A'
+      )
+      .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
+      .backgroundColor(
+        (kind === 'number' && !this.isHexDigitEnabled(label)) ? '#F0F0F0' :
+        kind === 'equals' ? this.blue :
+        kind === 'operator' ? this.functionBackground :
+        kind === 'bitwise' ? '#D6E8FA' : this.keyBackground
+      )
+      .borderRadius(5)
+      .height('100%')
+      .enabled(this.isHexDigitEnabled(label))
+      .onClick(() => this.handleProgrammerKey(label, kind));
+  }
+
+  private isHexDigitEnabled(label: string): boolean {
+    if (label === 'A' || label === 'B' || label === 'C' || label === 'D' || label === 'E' || label === 'F') {
+      return this.progHexEnabled;
+    }
+    return true;
+  }
+
+  private handleProgrammerKey(label: string, kind: string): void {
+    if (kind === 'bitwise') {
+      if (label === 'Not') {
+        this.programmerEngine.pressNot();
+      } else {
+        this.programmerEngine.pressOperator(label);
+      }
+      this.syncProgrammerState();
+      return;
+    }
+    if (kind === 'operator') {
+      if (label === 'C') {
+        this.programmerEngine.clear();
+      } else if (label === 'CE') {
+        this.programmerEngine.clearEntry();
+      } else if (label === '⌫') {
+        this.programmerEngine.backspace();
+      } else if (label === '±') {
+        this.programmerEngine.negate();
+      } else if (label === '(' || label === ')') {
+        // parenthesis not yet implemented in ProgrammerEngine
+      } else if (label === '.') {
+        return;
+      } else {
+        this.programmerEngine.pressOperator(label);
+      }
+      this.syncProgrammerState();
+      return;
+    }
+    if (kind === 'equals') {
+      this.programmerEngine.pressEquals();
+      this.syncProgrammerState();
+      return;
+    }
+    if (kind === 'number') {
+      if (label === '.') return;
+      this.programmerEngine.inputDigit(label);
+      this.syncProgrammerState();
+    }
+  }
+
+  private syncProgrammerState(): void {
+    const snapshot = this.programmerEngine.getSnapshot();
+    this.progDisplay = snapshot.display;
+    this.progExpression = snapshot.expression;
+    this.progHistory = snapshot.history;
+    this.progRadix = snapshot.radix;
+    this.progBitWidth = snapshot.bitWidth;
+    this.progHexEnabled = snapshot.hexEnabled;
+    this.progBits = snapshot.bits;
+  }
+
+  private setProgRadix(radix: number): void {
+    this.programmerEngine.setRadix(radix);
+    this.syncProgrammerState();
+  }
+
+  private setProgBitWidth(width: number): void {
+    this.programmerEngine.setBitWidth(width);
+    this.syncProgrammerState();
+  }
+
+  private toggleProgBit(bitPos: number): void {
+    this.programmerEngine.toggleBit(bitPos);
+    this.syncProgrammerState();
   }
 }
