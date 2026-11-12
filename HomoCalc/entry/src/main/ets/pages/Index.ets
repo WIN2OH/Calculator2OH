@@ -1058,8 +1058,10 @@ struct Index {
         this.programmerEngine.backspace();
       } else if (label === '±') {
         this.programmerEngine.negate();
-      } else if (label === '(' || label === ')') {
-        // parenthesis not yet implemented in ProgrammerEngine
+      } else if (label === '(') {
+        this.programmerEngine.pressParenthesis(true);
+      } else if (label === ')') {
+        this.programmerEngine.pressParenthesis(false);
       } else if (label === '.') {
         return;
       } else {

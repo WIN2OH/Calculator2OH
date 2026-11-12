@@ -8,6 +8,12 @@ export interface ProgrammerSnapshot {
   bits: number[];
 }
 
+interface ProgToken {
+  kind: string;
+  num: bigint;
+  op: string;
+}
+
 export class ProgrammerEngine {
   private currentValue: bigint = 0n;
   private storedValue: bigint = 0n;
@@ -20,6 +26,11 @@ export class ProgrammerEngine {
   private inputBuffer: string = '';
   private lastOperator: string = '';
   private lastOperand: bigint = 0n;
+  private exprTokens: string[] = [];
+  private exprMode: boolean = false;
+  private openGroups: number = 0;
+  private exprPos: number = 0;
+  private waitingForExprOperand: boolean = false;
 
   getSnapshot(): ProgrammerSnapshot {
     return {
@@ -98,7 +109,56 @@ export class ProgrammerEngine {
     return this.currentValue & this.mask();
   }
 
+  private digitValue(ch: string): number {
+    let value: number = -1;
+    if (ch >= '0' && ch <= '9') {
+      value = ch.charCodeAt(0) - 48;
+    } else if (ch >= 'a' && ch <= 'f') {
+      value = ch.charCodeAt(0) - 87;
+    } else if (ch >= 'A' && ch <= 'F') {
+      value = ch.charCodeAt(0) - 55;
+    }
+    if (value >= this.radixValue) return -1;
+    return value;
+  }
+
+  private parseRadixToken(token: string): bigint {
+    const negative: boolean = token.startsWith('-');
+    const digits: string = negative ? token.slice(1) : token;
+    if (digits === '') return 0n;
+    let result: bigint = 0n;
+    const base: bigint = BigInt(this.radixValue);
+    for (let i = 0; i < digits.length; i++) {
+      const value: number = this.digitValue(digits[i]);
+      if (value < 0) continue;
+      result = result * base + BigInt(value);
+    }
+    if (negative) result = -result;
+    return result;
+  }
+
+  private isNumberToken(token: string): boolean {
+    if (token === '') return false;
+    const body: string = token.startsWith('-') ? token.slice(1) : token;
+    if (body === '') return false;
+    for (let i = 0; i < body.length; i++) {
+      if (this.digitValue(body[i]) < 0) return false;
+    }
+    return true;
+  }
+
+  private isProgOperator(token: string): boolean {
+    return token === '+' || token === '−' || token === '×' || token === '÷' ||
+      token === 'mod' || token === 'And' || token === 'Or' || token === 'Xor' ||
+      token === 'Nand' || token === 'Nor' || token === 'Lsh' || token === 'Rsh' ||
+      token === 'Rol' || token === 'Ror';
+  }
+
   inputDigit(digit: string): void {
+    if (this.exprMode) {
+      this.appendExprChar(digit);
+      return;
+    }
     if (this.waitingForOperand) {
       this.inputBuffer = digit;
       this.waitingForOperand = false;
@@ -138,6 +198,10 @@ export class ProgrammerEngine {
   }
 
   pressOperator(op: string): void {
+    if (this.exprMode) {
+      this.handleExprOperator(op);
+      return;
+    }
     if (this.inputBuffer !== '') {
       this.currentValue = this.parseInput();
       this.inputBuffer = '';
@@ -152,6 +216,10 @@ export class ProgrammerEngine {
   }
 
   pressEquals(): void {
+    if (this.exprMode) {
+      this.evaluateExprEquals();
+      return;
+    }
     if (this.pendingOperatorValue === '') return;
     const right: bigint = this.currentDisplayValue();
     this.expressionValue = this.formatRadix(this.storedValue, this.radixValue) + ' ' +
@@ -162,6 +230,251 @@ export class ProgrammerEngine {
     this.pendingOperatorValue = '';
     this.inputBuffer = '';
     this.waitingForOperand = true;
+  }
+
+  pressParenthesis(open: boolean): void {
+    if (open) {
+      this.openParenthesis();
+    } else {
+      this.closeParenthesis();
+    }
+  }
+
+  private openParenthesis(): void {
+    if (this.exprMode) {
+      const last: string = this.exprTokens.length > 0 ? this.exprTokens[this.exprTokens.length - 1] : '';
+      if (this.isNumberToken(last) || last === ')') this.exprTokens.push('×');
+      this.exprTokens.push('(');
+      this.openGroups++;
+      this.waitingForExprOperand = true;
+      this.expressionValue = this.exprTokens.join(' ');
+      return;
+    }
+    this.exprTokens = ['('];
+    this.expressionValue = '(';
+    this.openGroups = 1;
+    this.exprMode = true;
+    this.currentValue = 0n;
+    this.storedValue = 0n;
+    this.pendingOperatorValue = '';
+    this.inputBuffer = '';
+    this.waitingForOperand = true;
+  }
+
+  private closeParenthesis(): void {
+    if (!this.exprMode || this.openGroups <= 0) return;
+    this.exprTokens.push(')');
+    this.openGroups--;
+    this.waitingForExprOperand = true;
+    this.expressionValue = this.exprTokens.join(' ');
+  }
+
+  private appendExprChar(ch: string): void {
+    if (this.exprTokens.length === 0 || this.waitingForExprOperand) {
+      this.exprTokens.push(ch);
+      this.waitingForExprOperand = false;
+    } else {
+      const last: string = this.exprTokens[this.exprTokens.length - 1];
+      if (this.isNumberToken(last)) {
+        this.exprTokens[this.exprTokens.length - 1] = last + ch;
+      } else {
+        this.exprTokens.push(ch);
+      }
+    }
+    this.inputBuffer = this.currentExprNumberToken();
+    this.waitingForOperand = false;
+    this.expressionValue = this.exprTokens.join(' ');
+  }
+
+  private currentExprNumberToken(): string {
+    if (this.exprTokens.length === 0) return '';
+    const last: string = this.exprTokens[this.exprTokens.length - 1];
+    if (this.isNumberToken(last)) return last;
+    return '';
+  }
+
+  private commitExprOperand(): void {
+    const last: string = this.exprTokens.length > 0 ? this.exprTokens[this.exprTokens.length - 1] : '';
+    if (this.isNumberToken(last) || last === ')') return;
+    if (this.inputBuffer !== '') {
+      this.exprTokens.push(this.inputBuffer);
+      this.inputBuffer = '';
+    }
+  }
+
+  private handleExprOperator(op: string): void {
+    this.commitExprOperand();
+    const last: string = this.exprTokens.length > 0 ? this.exprTokens[this.exprTokens.length - 1] : '';
+    if (this.isProgOperator(last)) {
+      this.exprTokens[this.exprTokens.length - 1] = op;
+    } else if (last === '(' && op === '−') {
+      this.exprTokens.push('−');
+    } else if (last !== '(' && last !== '') {
+      this.exprTokens.push(op);
+    }
+    this.waitingForOperand = false;
+    this.waitingForExprOperand = true;
+    this.expressionValue = this.exprTokens.join(' ');
+  }
+
+  private evaluateExprEquals(): void {
+    const last: string = this.exprTokens.length > 0 ? this.exprTokens[this.exprTokens.length - 1] : '';
+    if (!this.isNumberToken(last) && last !== ')' && this.inputBuffer !== '') {
+      this.exprTokens.push(this.inputBuffer);
+      this.inputBuffer = '';
+    }
+    while (this.openGroups > 0) {
+      this.exprTokens.push(')');
+      this.openGroups--;
+    }
+    const rawTokens: string[] = this.exprTokens.slice();
+    const expressionText: string = rawTokens.join(' ');
+    const parsed: ProgToken[] = this.tokenizeExpr(rawTokens);
+    this.exprPos = 0;
+    let result: bigint = 0n;
+    if (parsed.length > 0) {
+      result = this.evalExprOr(parsed);
+    }
+    result = this.applyMask(result);
+    const formatted: string = this.formatRadix(result, this.radixValue);
+    this.historyValues.unshift(expressionText + ' = ' + formatted);
+    if (this.historyValues.length > 50) this.historyValues.pop();
+    this.currentValue = result;
+    this.inputBuffer = '';
+    this.exprTokens = [];
+    this.exprMode = false;
+    this.openGroups = 0;
+    this.exprPos = 0;
+    this.waitingForExprOperand = false;
+    this.expressionValue = '';
+    this.pendingOperatorValue = '';
+    this.storedValue = 0n;
+    this.waitingForOperand = true;
+  }
+
+  private tokenizeExpr(raw: string[]): ProgToken[] {
+    const tokens: ProgToken[] = [];
+    for (let i = 0; i < raw.length; i++) {
+      const token: string = raw[i];
+      if (token === '') continue;
+      if (token === '(') {
+        tokens.push(this.makeToken('lparen', 0n, ''));
+      } else if (token === ')') {
+        tokens.push(this.makeToken('rparen', 0n, ''));
+      } else if (this.isProgOperator(token)) {
+        tokens.push(this.makeToken('op', 0n, token));
+      } else if (this.isNumberToken(token)) {
+        let combined: string = token;
+        while (i + 1 < raw.length && this.isNumberToken(raw[i + 1])) {
+          combined += raw[i + 1];
+          i++;
+        }
+        tokens.push(this.makeToken('num', this.parseRadixToken(combined), ''));
+      }
+    }
+    return tokens;
+  }
+
+  private makeToken(kind: string, num: bigint, op: string): ProgToken {
+    const token: ProgToken = { kind: kind, num: num, op: op };
+    return token;
+  }
+
+  private peekExpr(tokens: ProgToken[]): string {
+    if (this.exprPos >= tokens.length) return '';
+    return tokens[this.exprPos].kind === 'op' ? tokens[this.exprPos].op : tokens[this.exprPos].kind;
+  }
+
+  private evalExprOr(tokens: ProgToken[]): bigint {
+    let left: bigint = this.evalExprXor(tokens);
+    while (this.peekExpr(tokens) === 'Or' || this.peekExpr(tokens) === 'Nor') {
+      const op: string = tokens[this.exprPos].op;
+      this.exprPos++;
+      const right: bigint = this.evalExprXor(tokens);
+      left = this.computeBinary(left, right, op);
+    }
+    return left;
+  }
+
+  private evalExprXor(tokens: ProgToken[]): bigint {
+    let left: bigint = this.evalExprAnd(tokens);
+    while (this.peekExpr(tokens) === 'Xor') {
+      this.exprPos++;
+      const right: bigint = this.evalExprAnd(tokens);
+      left = this.computeBinary(left, right, 'Xor');
+    }
+    return left;
+  }
+
+  private evalExprAnd(tokens: ProgToken[]): bigint {
+    let left: bigint = this.evalExprAddSub(tokens);
+    while (this.peekExpr(tokens) === 'And' || this.peekExpr(tokens) === 'Nand') {
+      const op: string = tokens[this.exprPos].op;
+      this.exprPos++;
+      const right: bigint = this.evalExprAddSub(tokens);
+      left = this.computeBinary(left, right, op);
+    }
+    return left;
+  }
+
+  private evalExprAddSub(tokens: ProgToken[]): bigint {
+    let left: bigint = this.evalExprShift(tokens);
+    while (this.peekExpr(tokens) === '+' || this.peekExpr(tokens) === '−') {
+      const op: string = tokens[this.exprPos].op;
+      this.exprPos++;
+      const right: bigint = this.evalExprShift(tokens);
+      left = this.computeBinary(left, right, op);
+    }
+    return left;
+  }
+
+  private evalExprShift(tokens: ProgToken[]): bigint {
+    let left: bigint = this.evalExprMulDiv(tokens);
+    while (this.peekExpr(tokens) === 'Lsh' || this.peekExpr(tokens) === 'Rsh' ||
+      this.peekExpr(tokens) === 'Rol' || this.peekExpr(tokens) === 'Ror') {
+      const op: string = tokens[this.exprPos].op;
+      this.exprPos++;
+      const right: bigint = this.evalExprMulDiv(tokens);
+      left = this.computeBinary(left, right, op);
+    }
+    return left;
+  }
+
+  private evalExprMulDiv(tokens: ProgToken[]): bigint {
+    let left: bigint = this.evalExprUnary(tokens);
+    while (this.peekExpr(tokens) === '×' || this.peekExpr(tokens) === '÷' || this.peekExpr(tokens) === 'mod') {
+      const op: string = tokens[this.exprPos].op;
+      this.exprPos++;
+      const right: bigint = this.evalExprUnary(tokens);
+      left = this.computeBinary(left, right, op);
+    }
+    return left;
+  }
+
+  private evalExprUnary(tokens: ProgToken[]): bigint {
+    if (this.exprPos >= tokens.length) return 0n;
+    if (tokens[this.exprPos].kind === 'op' && tokens[this.exprPos].op === '−') {
+      this.exprPos++;
+      return this.applyMask(-this.evalExprUnary(tokens));
+    }
+    return this.evalExprAtom(tokens);
+  }
+
+  private evalExprAtom(tokens: ProgToken[]): bigint {
+    if (this.exprPos >= tokens.length) return 0n;
+    const token: ProgToken = tokens[this.exprPos];
+    if (token.kind === 'lparen') {
+      this.exprPos++;
+      const value: bigint = this.evalExprOr(tokens);
+      if (this.exprPos < tokens.length && tokens[this.exprPos].kind === 'rparen') this.exprPos++;
+      return value;
+    }
+    if (token.kind === 'num') {
+      this.exprPos++;
+      return this.applyMask(token.num);
+    }
+    this.exprPos++;
+    return 0n;
   }
 
   private compute(): void {
@@ -215,6 +528,10 @@ export class ProgrammerEngine {
   }
 
   pressNot(): void {
+    if (this.exprMode) {
+      this.commitExprOperand();
+      return;
+    }
     if (this.inputBuffer !== '') {
       this.currentValue = this.parseInput();
       this.inputBuffer = '';
@@ -224,6 +541,16 @@ export class ProgrammerEngine {
   }
 
   negate(): void {
+    if (this.exprMode) {
+      this.commitExprOperand();
+      const last: string = this.exprTokens.length > 0 ? this.exprTokens[this.exprTokens.length - 1] : '';
+      if (this.isNumberToken(last)) {
+        this.exprTokens[this.exprTokens.length - 1] = last.startsWith('-') ? last.slice(1) : '-' + last;
+        this.inputBuffer = this.exprTokens[this.exprTokens.length - 1];
+      }
+      this.expressionValue = this.exprTokens.join(' ');
+      return;
+    }
     if (this.inputBuffer !== '') {
       if (this.inputBuffer.startsWith('-')) {
         this.inputBuffer = this.inputBuffer.slice(1);
@@ -279,6 +606,11 @@ export class ProgrammerEngine {
     this.waitingForOperand = true;
     this.lastOperator = '';
     this.lastOperand = 0n;
+    this.exprTokens = [];
+    this.exprMode = false;
+    this.openGroups = 0;
+    this.exprPos = 0;
+    this.waitingForExprOperand = false;
   }
 
   clearHistory(): void {
