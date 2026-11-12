@@ -58,56 +58,40 @@ struct Index {
   scientificKeypad() {
     Column({ space: 4 }) {
       this.operatorPanelRow();
-      this.functionRow(['2nd', 'π', 'e', 'C', '⌫'], ['toggle', 'scientific', 'scientific', 'operator', 'operator']);
-      Row({ space: 4 }) {
-        this.scientificFunctionColumn();
-        Column({ space: 4 }) {
-          Row({ space: 4 }) {
-            this.scientificKey('1/x', 'scientific');
-            this.scientificKey('abs', 'scientific');
-            this.scientificKey('exp', 'scientific');
-            this.scientificKey('mod', 'scientific');
-          }
-          .layoutWeight(1)
-          .width('100%');
-          Row({ space: 4 }) {
-            this.scientificKey('(', 'operator');
-            this.scientificKey(')', 'operator');
-            this.scientificKey('x!', 'scientific');
-            Blank().layoutWeight(1);
-          }
-          .layoutWeight(1)
-          .width('100%');
-          this.keypadRow(['7', '8', '9'], 'number');
-          this.keypadRow(['4', '5', '6'], 'number');
-          this.keypadRow(['1', '2', '3'], 'number');
-          Row({ space: 4 }) {
-            this.scientificKey('±', 'operator');
-            this.scientificKey('0', 'number');
-            this.scientificKey('.', 'number');
-            Blank().layoutWeight(1);
-          }
-          .layoutWeight(1)
-          .width('100%');
-        }
-        .layoutWeight(3)
-        .height('100%');
-        Column({ space: 4 }) {
-          Blank().layoutWeight(1);
-          this.scientificKey('÷', 'operator');
-          this.scientificKey('×', 'operator');
-          this.scientificKey('−', 'operator');
-          this.scientificKey('+', 'operator');
-          this.scientificKey('=', 'equals');
-        }
-        .layoutWeight(1)
-        .height('100%');
-      }
-      .layoutWeight(6)
-      .width('100%');
+      this.scientificGridRow(['2nd', 'π', 'e', 'C', '⌫'], ['toggle', 'scientific', 'scientific', 'operator', 'operator']);
+      this.scientificGridRow([this.scientificFunctionLabel(0), '1/x', 'abs', 'exp', 'mod'], ['scientific', 'scientific', 'scientific', 'scientific', 'scientific']);
+      this.scientificGridRow([this.scientificFunctionLabel(1), '(', ')', 'x!', '÷'], ['scientific', 'operator', 'operator', 'scientific', 'operator']);
+      this.scientificGridRow([this.scientificFunctionLabel(2), '7', '8', '9', '×'], ['scientific', 'number', 'number', 'number', 'operator']);
+      this.scientificGridRow([this.scientificFunctionLabel(3), '4', '5', '6', '−'], ['scientific', 'number', 'number', 'number', 'operator']);
+      this.scientificGridRow([this.scientificFunctionLabel(4), '1', '2', '3', '+'], ['scientific', 'number', 'number', 'number', 'operator']);
+      this.scientificGridRow([this.scientificFunctionLabel(5), '±', '0', '.', '='], ['scientific', 'operator', 'number', 'number', 'equals']);
     }
     .padding({ left: 6, right: 6, top: 2, bottom: 8 })
     .layoutWeight(4)
+    .width('100%');
+  }
+
+  @Builder
+  scientificGridRow(labels: string[], kinds: string[]) {
+    Row({ space: 4 }) {
+      ForEach(labels, (label: string, index: number) => {
+        if (label === '2nd') {
+          Button(this.scientificShift ? '2ⁿᵈ' : '2nd')
+            .fontSize(14)
+            .fontColor('#1A1A1A')
+            .backgroundColor(this.scientificShift ? '#CFE8FF' : this.functionBackground)
+            .borderRadius(5)
+            .layoutWeight(1)
+            .height('100%')
+            .onClick(() => {
+              this.scientificShift = !this.scientificShift;
+            });
+        } else {
+          this.scientificKey(label, kinds[index]);
+        }
+      }, (label: string) => label);
+    }
+    .layoutWeight(1)
     .width('100%');
   }
 
