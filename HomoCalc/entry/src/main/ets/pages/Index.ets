@@ -58,6 +58,16 @@ struct Index {
   @State showSideBar: boolean = false;
   @State settingsMode: boolean = false;
   @State appTheme: string = '系统';
+  @State pageBackground: string = '#F7F7F7';
+  @State keyBackground: string = '#FFFFFF';
+  @State functionBackground: string = '#E9E9E9';
+  @State sidebarBackground: string = '#F7F7F7';
+  @State cardBackground: string = '#FFFFFF';
+  @State dividerColor: string = '#E5E5E5';
+  @State primaryText: string = '#1A1A1A';
+  @State secondaryText: string = '#333333';
+  @State mutedText: string = '#999999';
+  @State historyPaneBackground: string = '#F1F1F8';
 
   private engine: CalculatorEngine = new CalculatorEngine();
   private programmerEngine: ProgrammerEngine = new ProgrammerEngine();
@@ -65,9 +75,32 @@ struct Index {
   private dateEngine: DateCalcEngine = new DateCalcEngine();
 
   private readonly blue: string = '#0067C0';
-  private readonly pageBackground: string = '#F7F7F7';
-  private readonly keyBackground: string = '#FFFFFF';
-  private readonly functionBackground: string = '#E9E9E9';
+
+  private applyTheme(theme: string): void {
+    if (theme === '深色') {
+      this.pageBackground = '#1C1C1E';
+      this.keyBackground = '#2C2C2E';
+      this.functionBackground = '#3A3A3C';
+      this.sidebarBackground = '#252528';
+      this.cardBackground = '#2C2C2E';
+      this.dividerColor = '#48484A';
+      this.primaryText = '#FFFFFF';
+      this.secondaryText = '#D1D1D6';
+      this.mutedText = '#8E8E93';
+      this.historyPaneBackground = '#1C1C1E';
+    } else {
+      this.pageBackground = '#F7F7F7';
+      this.keyBackground = '#FFFFFF';
+      this.functionBackground = '#E9E9E9';
+      this.sidebarBackground = '#F7F7F7';
+      this.cardBackground = '#FFFFFF';
+      this.dividerColor = '#E5E5E5';
+      this.primaryText = '#1A1A1A';
+      this.secondaryText = '#333333';
+      this.mutedText = '#999999';
+      this.historyPaneBackground = '#F1F1F8';
+    }
+  }
 
   @Builder
   calculatorKey(label: string, kind: string = 'number') {
@@ -106,7 +139,7 @@ struct Index {
         if (label === '2nd') {
           Button(this.scientificShift ? '2ⁿᵈ' : '2nd')
             .fontSize(14)
-            .fontColor('#1A1A1A')
+            .fontColor(this.primaryText)
             .backgroundColor(this.scientificShift ? '#CFE8FF' : this.functionBackground)
             .borderRadius(5)
             .layoutWeight(1)
@@ -129,13 +162,13 @@ struct Index {
       Row({ space: 6 }) {
         Text('△')
           .fontSize(16)
-          .fontColor('#333333');
+          .fontColor(this.secondaryText);
         Text('三角学')
           .fontSize(15)
-          .fontColor('#333333');
+          .fontColor(this.secondaryText);
         Text('∨')
           .fontSize(12)
-          .fontColor('#666666');
+          .fontColor(this.mutedText);
       }
       .onClick(() => {
         this.showTrigFlyout = !this.showTrigFlyout;
@@ -151,13 +184,13 @@ struct Index {
       Row({ space: 6 }) {
         Text('ƒ')
           .fontSize(16)
-          .fontColor('#333333');
+          .fontColor(this.secondaryText);
         Text('函数')
           .fontSize(15)
-          .fontColor('#333333');
+          .fontColor(this.secondaryText);
         Text('∨')
           .fontSize(12)
-          .fontColor('#666666');
+          .fontColor(this.mutedText);
       }
       .onClick(() => {
         this.showFuncFlyout = !this.showFuncFlyout;
@@ -182,7 +215,7 @@ struct Index {
       Column({ space: 6 }) {
         Button(this.trigShift ? '2ⁿᵈ' : '⁻¹')
           .fontSize(14)
-          .fontColor('#1A1A1A')
+          .fontColor(this.primaryText)
           .backgroundColor(this.trigShift ? '#CFE8FF' : '#FFFFFF')
           .borderRadius(5)
           .layoutWeight(1)
@@ -192,7 +225,7 @@ struct Index {
           });
         Button('hyp')
           .fontSize(14)
-          .fontColor('#1A1A1A')
+          .fontColor(this.primaryText)
           .backgroundColor(this.trigHyp ? '#CFE8FF' : '#FFFFFF')
           .borderRadius(5)
           .layoutWeight(1)
@@ -208,16 +241,16 @@ struct Index {
         Column({ space: 6 }) {
           Button(this.trigFunctionLabel(col))
             .fontSize(14)
-            .fontColor('#1A1A1A')
-            .backgroundColor('#FFFFFF')
+            .fontColor(this.primaryText)
+            .backgroundColor(this.cardBackground)
             .borderRadius(5)
             .layoutWeight(1)
             .width('100%')
             .onClick(() => this.handleScientificRowKey(this.trigFunctionLabel(col), 'scientific'));
           Button(this.trigFunctionLabel(col + 3))
             .fontSize(14)
-            .fontColor('#1A1A1A')
-            .backgroundColor('#FFFFFF')
+            .fontColor(this.primaryText)
+            .backgroundColor(this.cardBackground)
             .borderRadius(5)
             .layoutWeight(1)
             .width('100%')
@@ -239,8 +272,8 @@ struct Index {
         ForEach(['abs', 'floor', 'ceil'], (label: string) => {
           Button(label)
             .fontSize(14)
-            .fontColor('#1A1A1A')
-            .backgroundColor('#FFFFFF')
+            .fontColor(this.primaryText)
+            .backgroundColor(this.cardBackground)
             .borderRadius(5)
             .layoutWeight(1)
             .height('100%')
@@ -253,8 +286,8 @@ struct Index {
         ForEach(['rand', 'DMS', 'DEG'], (label: string) => {
           Button(label)
             .fontSize(14)
-            .fontColor('#1A1A1A')
-            .backgroundColor('#FFFFFF')
+            .fontColor(this.primaryText)
+            .backgroundColor(this.cardBackground)
             .borderRadius(5)
             .layoutWeight(1)
             .height('100%')
@@ -302,7 +335,7 @@ struct Index {
         if (label === '2nd') {
           Button(this.scientificShift ? '2ⁿᵈ' : '2nd')
             .fontSize(14)
-            .fontColor('#1A1A1A')
+            .fontColor(this.primaryText)
             .backgroundColor(this.scientificShift ? '#CFE8FF' : this.functionBackground)
             .borderRadius(5)
             .layoutWeight(1)
@@ -313,7 +346,7 @@ struct Index {
         } else {
           Button(label)
             .fontSize(kinds[index] === 'operator' ? 18 : 14)
-            .fontColor('#1A1A1A')
+            .fontColor(this.primaryText)
             .backgroundColor(this.angleMode === label ? '#CFE8FF' : this.functionBackground)
             .borderRadius(5)
             .layoutWeight(1)
@@ -391,7 +424,7 @@ struct Index {
           Column() {
             Text('计算器')
               .fontSize(12)
-              .fontColor('#999999')
+              .fontColor(this.mutedText)
               .width('100%')
               .padding({ left: 20, top: 16, bottom: 8 });
             this.sideBarItem('标准', 'calculator');
@@ -400,7 +433,7 @@ struct Index {
             this.sideBarItem('日期计算', 'date');
             Text('转换器')
               .fontSize(12)
-              .fontColor('#999999')
+              .fontColor(this.mutedText)
               .width('100%')
               .padding({ left: 20, top: 14, bottom: 4 });
             ForEach(UNIT_CATEGORIES, (cat: UnitCategory) => {
@@ -419,7 +452,7 @@ struct Index {
       }
       .width(280)
       .height('100%')
-      .backgroundColor('#F7F7F7')
+      .backgroundColor(this.sidebarBackground)
       .padding({ bottom: 16 });
 
       Stack() {
@@ -428,20 +461,20 @@ struct Index {
         Row() {
           Text('☰')
             .fontSize(24)
-            .fontColor('#333333')
+            .fontColor(this.secondaryText)
             .width(36)
             .textAlign(TextAlign.Center)
             .onClick(() => { this.showSideBar = !this.showSideBar; });
           Text(this.settingsMode ? '设置' : (this.converterMode ? this.unitCategory : this.currentModeLabel()))
             .fontSize(20)
             .fontWeight(FontWeight.Medium)
-            .fontColor('#1A1A1A')
+            .fontColor(this.primaryText)
             .margin({ left: 8 });
           Blank();
           if (!this.settingsMode && !this.converterMode && !this.dateMode) {
             Text('▱')
               .fontSize(23)
-              .fontColor('#555555')
+              .fontColor(this.mutedText)
               .width(40)
               .textAlign(TextAlign.Center)
               .onClick(() => this.toggleHistoryPanel());
@@ -459,7 +492,7 @@ struct Index {
             Text(this.sidePaneTab)
               .fontSize(18)
               .fontWeight(FontWeight.Medium)
-              .fontColor('#1A1A1A');
+              .fontColor(this.primaryText);
             Blank();
             Text('清空')
               .fontSize(15)
@@ -472,7 +505,7 @@ struct Index {
           if (this.sidePaneTab === '历史记录' && this.history.length === 0) {
             Text('尚无历史记录')
               .fontSize(15)
-              .fontColor('#777777')
+              .fontColor(this.mutedText)
               .width('100%')
               .textAlign(TextAlign.Center)
               .layoutWeight(1);
@@ -482,7 +515,7 @@ struct Index {
                 ListItem() {
                   Text(item)
                     .fontSize(17)
-                    .fontColor('#333333')
+                    .fontColor(this.secondaryText)
                     .textAlign(TextAlign.End)
                     .width('100%')
                     .padding({ left: 16, right: 16, top: 16, bottom: 16 })
@@ -495,14 +528,14 @@ struct Index {
           } else if (this.hasMemory) {
             Text(groupDecimalDigits(this.memory.toString()))
               .fontSize(24)
-              .fontColor('#333333')
+              .fontColor(this.secondaryText)
               .textAlign(TextAlign.End)
               .width('100%')
               .padding({ left: 16, right: 16, top: 16 });
           } else {
             Text('尚无记忆')
               .fontSize(15)
-              .fontColor('#777777')
+              .fontColor(this.mutedText)
               .width('100%')
               .textAlign(TextAlign.Center)
               .layoutWeight(1);
@@ -510,7 +543,7 @@ struct Index {
         }
         .height(300)
         .width('100%')
-        .backgroundColor('#FFFFFF')
+        .backgroundColor(this.cardBackground)
         .borderRadius(12)
         .margin({ left: 12, right: 12, top: 6, bottom: 6 });
       }
@@ -525,14 +558,14 @@ struct Index {
       Column() {
         Text(this.expression)
           .fontSize(16)
-          .fontColor('#666666')
+          .fontColor(this.mutedText)
           .textAlign(TextAlign.End)
           .width('100%')
           .height(26);
         Text(groupDecimalDigits(this.display))
           .fontSize(42)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#1A1A1A')
+          .fontColor(this.primaryText)
           .textAlign(TextAlign.End)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -549,12 +582,12 @@ struct Index {
         Row({ space: 14 }) {
           Text(this.angleMode)
             .fontSize(13)
-            .fontColor('#555555')
+            .fontColor(this.mutedText)
             .padding({ left: 14, right: 8 })
             .onClick(() => this.toggleAngleMode());
           Text('F-E')
             .fontSize(13)
-            .fontColor('#555555')
+            .fontColor(this.mutedText)
             .padding({ left: 8, right: 8 })
             .onClick(() => this.toggleScientificNotation());
           Blank();
@@ -566,9 +599,9 @@ struct Index {
       Row({ space: 4 }) {
         Text('MC').fontSize(14).fontColor(this.hasMemory ? '#333333' : '#A9A9A9').layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.clearMemory());
         Text('MR').fontSize(14).fontColor(this.hasMemory ? '#333333' : '#A9A9A9').layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.recallMemory());
-        Text('M+').fontSize(14).fontColor('#333333').layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memoryAdd());
-        Text('M−').fontSize(14).fontColor('#333333').layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memorySubtract());
-        Text('MS').fontSize(14).fontColor('#333333').layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memoryStore());
+        Text('M+').fontSize(14).fontColor(this.secondaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memoryAdd());
+        Text('M−').fontSize(14).fontColor(this.secondaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memorySubtract());
+        Text('MS').fontSize(14).fontColor(this.secondaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memoryStore());
         Text('M▾').fontSize(14).fontColor(this.hasMemory ? '#333333' : '#A9A9A9').layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.openMemoryPanel());
       }
       .height(34)
@@ -627,7 +660,7 @@ struct Index {
             if (this.history.length === 0) {
               Text('尚无历史记录。')
                 .fontSize(16)
-                .fontColor('#555555')
+                .fontColor(this.mutedText)
                 .width('100%')
                 .padding({ left: 20, top: 24 });
             } else {
@@ -636,7 +669,7 @@ struct Index {
                   ListItem() {
                     Text(item)
                       .fontSize(17)
-                      .fontColor('#333333')
+                      .fontColor(this.secondaryText)
                       .textAlign(TextAlign.End)
                       .width('100%')
                       .padding({ left: 16, right: 16, top: 14, bottom: 14 })
@@ -656,21 +689,21 @@ struct Index {
           } else if (this.hasMemory) {
             Text(groupDecimalDigits(this.memory.toString()))
               .fontSize(18)
-              .fontColor('#333333')
+              .fontColor(this.secondaryText)
               .textAlign(TextAlign.End)
               .width('100%')
               .padding({ left: 20, right: 20, top: 18 });
           } else {
             Text('尚无记忆。')
               .fontSize(16)
-              .fontColor('#555555')
+              .fontColor(this.mutedText)
               .width('100%')
               .padding({ left: 20, top: 24 });
           }
         }
         .height('100%')
         .width(this.isUltraWide ? '32%' : '40%')
-        .backgroundColor('#F1F1F8');
+        .backgroundColor(this.historyPaneBackground);
       }
     }
     .backgroundColor(this.pageBackground)
@@ -810,7 +843,7 @@ struct Index {
       this.sideBarSymbol(icon, '#1A1A1A');
       Text(label)
         .fontSize(15)
-        .fontColor('#1A1A1A')
+        .fontColor(this.primaryText)
         .fontWeight(FontWeight.Regular)
         .margin({ left: 12 });
       Blank();
@@ -901,7 +934,7 @@ struct Index {
       this.unitCategorySymbol(cat.key, '#1A1A1A');
       Text(cat.label)
         .fontSize(15)
-        .fontColor('#1A1A1A')
+        .fontColor(this.primaryText)
         .fontWeight(FontWeight.Regular)
         .margin({ left: 12 });
       Blank();
@@ -935,7 +968,7 @@ struct Index {
       Text('设置')
         .fontSize(24)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#1A1A1A')
+        .fontColor(this.primaryText)
         .width('100%')
         .padding({ left: 20, top: 20, bottom: 16 });
 
@@ -943,7 +976,7 @@ struct Index {
         Column() {
           Text('外观')
             .fontSize(14)
-            .fontColor('#999999')
+            .fontColor(this.mutedText)
             .width('100%')
             .padding({ left: 20, top: 8, bottom: 8 });
 
@@ -951,33 +984,33 @@ struct Index {
             Row() {
               Text('应用程序主题')
                 .fontSize(16)
-                .fontColor('#1A1A1A');
+                .fontColor(this.primaryText);
               Blank();
-              Text(this.appTheme + ' ▾')
+              Text(this.appTheme)
                 .fontSize(14)
-                .fontColor('#666666');
+                .fontColor(this.mutedText);
             }
             .width('100%')
             .height(48)
             .padding({ left: 16, right: 16 });
 
-            Divider().color('#E5E5E5').strokeWidth(1);
+            Divider().color(this.dividerColor).strokeWidth(1);
 
-            Column({ space: 12 }) {
+            Column({ space: 4 }) {
               this.themeRadioButton('浅色', '浅色');
               this.themeRadioButton('深色', '深色');
               this.themeRadioButton('系统', '系统');
             }
             .width('100%')
-            .padding({ left: 16, top: 12, bottom: 12 });
+            .padding({ left: 16, top: 8, bottom: 8 });
           }
-          .backgroundColor('#FFFFFF')
+          .backgroundColor(this.cardBackground)
           .borderRadius(8)
           .margin({ left: 16, right: 16 });
 
           Text('关于')
             .fontSize(14)
-            .fontColor('#999999')
+            .fontColor(this.mutedText)
             .width('100%')
             .padding({ left: 20, top: 24, bottom: 8 });
 
@@ -985,17 +1018,17 @@ struct Index {
             Row() {
               Text('计算器')
                 .fontSize(16)
-                .fontColor('#1A1A1A');
+                .fontColor(this.primaryText);
               Blank();
               Text('版本 11.2607.0.0')
                 .fontSize(14)
-                .fontColor('#666666');
+                .fontColor(this.mutedText);
             }
             .width('100%')
             .height(48)
             .padding({ left: 16, right: 16 });
           }
-          .backgroundColor('#FFFFFF')
+          .backgroundColor(this.cardBackground)
           .borderRadius(8)
           .margin({ left: 16, right: 16 });
 
@@ -1007,7 +1040,7 @@ struct Index {
 
           Text('若要了解如何参与 Windows 计算器，请在 GitHub 上查看该项目。')
             .fontSize(14)
-            .fontColor('#666666')
+            .fontColor(this.mutedText)
             .width('100%')
             .padding({ left: 20, top: 12, bottom: 16 });
         }
@@ -1028,11 +1061,12 @@ struct Index {
         .onChange((isChecked: boolean) => {
           if (isChecked) {
             this.appTheme = value;
+            this.applyTheme(value);
           }
         });
       Text(label)
         .fontSize(15)
-        .fontColor('#1A1A1A');
+        .fontColor(this.primaryText);
       Blank();
     }
     .width('100%');
@@ -1085,14 +1119,14 @@ struct Index {
       Column() {
         Text(this.progExpression)
           .fontSize(14)
-          .fontColor('#888888')
+          .fontColor(this.mutedText)
           .textAlign(TextAlign.End)
           .width('100%')
           .height(20);
         Text(this.progRadix === 10 ? groupDecimalDigits(this.progDisplay) : this.progDisplay)
           .fontSize(34)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#1A1A1A')
+          .fontColor(this.primaryText)
           .textAlign(TextAlign.End)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -1174,7 +1208,7 @@ struct Index {
         Row({ space: 4 }) {
           Button('0')
             .fontSize(20)
-            .fontColor('#1A1A1A')
+            .fontColor(this.primaryText)
             .fontWeight(FontWeight.Medium)
             .backgroundColor(this.keyBackground)
             .borderRadius(5)
@@ -1402,14 +1436,14 @@ struct Index {
       Text(groupDecimalDigits(isFrom ? this.unitInput : this.unitOutput))
         .fontSize(40)
         .fontWeight(isFrom ? FontWeight.Bold : FontWeight.Regular)
-        .fontColor('#1A1A1A')
+        .fontColor(this.primaryText)
         .textAlign(TextAlign.Start)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%');
       Text((isFrom ? this.unitFrom : this.unitTo) + ' ▾')
         .fontSize(18)
-        .fontColor('#333333')
+        .fontColor(this.secondaryText)
         .onClick(() => {
           if (isFrom) {
             this.showUnitToPicker = false;
@@ -1449,7 +1483,7 @@ struct Index {
         ForEach(this.unitEngine.category.units, (unit: UnitDefinition) => {
           Text(unit.label)
             .fontSize(16)
-            .fontColor('#1A1A1A')
+            .fontColor(this.primaryText)
             .width('100%')
             .padding({ left: 16, right: 16, top: 10, bottom: 10 })
             .onClick(() => {
@@ -1527,7 +1561,7 @@ struct Index {
     Button(label)
       .layoutWeight(1)
       .fontSize(20)
-      .fontColor('#1A1A1A')
+      .fontColor(this.primaryText)
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
       .backgroundColor(kind === 'number' ? '#FFFFFF' : this.functionBackground)
       .borderRadius(5)
@@ -1554,13 +1588,13 @@ struct Index {
       Row({ space: 8 }) {
         Text('计算类型')
           .fontSize(14)
-          .fontColor('#666666');
+          .fontColor(this.mutedText);
         Text(this.dateCalcType === 'diff' ? '日期差值' : '日期加减')
           .fontSize(15)
           .fontColor(this.blue)
           .fontWeight(FontWeight.Medium)
           .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-          .backgroundColor('#FFFFFF')
+          .backgroundColor(this.cardBackground)
           .borderRadius(6)
           .onClick(() => {
             this.dateCalcType = this.dateCalcType === 'diff' ? 'offset' : 'diff';
@@ -1576,12 +1610,12 @@ struct Index {
           Row({ space: 8 }) {
             Text('从')
               .fontSize(16)
-              .fontColor('#333333');
+              .fontColor(this.secondaryText);
             Text(this.formatDate(this.dateFrom))
               .fontSize(16)
               .fontColor(this.blue)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor('#FFFFFF')
+              .backgroundColor(this.cardBackground)
               .borderRadius(6)
               .layoutWeight(1)
               .textAlign(TextAlign.Center)
@@ -1591,12 +1625,12 @@ struct Index {
           Row({ space: 8 }) {
             Text('到')
               .fontSize(16)
-              .fontColor('#333333');
+              .fontColor(this.secondaryText);
             Text(this.formatDate(this.dateTo))
               .fontSize(16)
               .fontColor(this.blue)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor('#FFFFFF')
+              .backgroundColor(this.cardBackground)
               .borderRadius(6)
               .layoutWeight(1)
               .textAlign(TextAlign.Center)
@@ -1606,18 +1640,18 @@ struct Index {
           Column({ space: 6 }) {
             Text('相差')
               .fontSize(14)
-              .fontColor('#666666')
+              .fontColor(this.mutedText)
               .width('100%');
             Text(this.dateDiffDisplay)
               .fontSize(22)
               .fontWeight(FontWeight.Medium)
-              .fontColor('#1A1A1A')
+              .fontColor(this.primaryText)
               .width('100%')
               .textAlign(TextAlign.Center);
           }
           .width('100%')
           .padding({ top: 12, bottom: 12 })
-          .backgroundColor('#FFFFFF')
+          .backgroundColor(this.cardBackground)
           .borderRadius(8);
           if (this.showDatePicker > 0) {
             DatePicker({
@@ -1650,12 +1684,12 @@ struct Index {
           Row({ space: 8 }) {
             Text('起始日期')
               .fontSize(16)
-              .fontColor('#333333');
+              .fontColor(this.secondaryText);
             Text(this.formatDate(this.dateOffsetFrom))
               .fontSize(16)
               .fontColor(this.blue)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor('#FFFFFF')
+              .backgroundColor(this.cardBackground)
               .borderRadius(6)
               .layoutWeight(1)
               .textAlign(TextAlign.Center)
@@ -1665,18 +1699,18 @@ struct Index {
           Row({ space: 8 }) {
             Text(this.dateIsAdd ? '加' : '减')
               .fontSize(16)
-              .fontColor('#333333');
+              .fontColor(this.secondaryText);
             Text(this.dateYearOffset.toString() + ' 年')
               .fontSize(15)
-              .fontColor('#555555')
+              .fontColor(this.mutedText)
               .layoutWeight(1);
             Text(this.dateMonthOffset.toString() + ' 月')
               .fontSize(15)
-              .fontColor('#555555')
+              .fontColor(this.mutedText)
               .layoutWeight(1);
             Text(this.dateDayOffset.toString() + ' 天')
               .fontSize(15)
-              .fontColor('#555555')
+              .fontColor(this.mutedText)
               .layoutWeight(1);
           }
           .width('100%');
@@ -1708,18 +1742,18 @@ struct Index {
           Column({ space: 6 }) {
             Text('结果')
               .fontSize(14)
-              .fontColor('#666666')
+              .fontColor(this.mutedText)
               .width('100%');
             Text(this.dateOffsetDisplay)
               .fontSize(20)
               .fontWeight(FontWeight.Medium)
-              .fontColor('#1A1A1A')
+              .fontColor(this.primaryText)
               .width('100%')
               .textAlign(TextAlign.Center);
           }
           .width('100%')
           .padding({ top: 12, bottom: 12 })
-          .backgroundColor('#FFFFFF')
+          .backgroundColor(this.cardBackground)
           .borderRadius(8);
           if (this.showDatePicker === 3) {
             DatePicker({
@@ -1754,19 +1788,19 @@ struct Index {
       Button('-')
         .fontSize(16)
         .backgroundColor('#E9E9E9')
-        .fontColor('#1A1A1A')
+        .fontColor(this.primaryText)
         .width(40)
         .height(34)
         .onClick(() => { setter(Math.max(0, value - 1)); this.syncDateState(); });
       Text(label + ': ' + value)
         .fontSize(14)
-        .fontColor('#1A1A1A')
+        .fontColor(this.primaryText)
         .layoutWeight(1)
         .textAlign(TextAlign.Center);
       Button('+')
         .fontSize(16)
         .backgroundColor('#E9E9E9')
-        .fontColor('#1A1A1A')
+        .fontColor(this.primaryText)
         .width(40)
         .height(34)
         .onClick(() => { setter(Math.min(999, value + 1)); this.syncDateState(); });
