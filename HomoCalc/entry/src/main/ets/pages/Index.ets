@@ -16,6 +16,7 @@ struct Index {
   @State storedValue: number = 0;
   @State waitingForOperand: boolean = true;
   @State showHistoryPanel: boolean = false;
+  @State isHistorySheetOpen: boolean = false;
   @State isDocked: boolean = false;
   @State isUltraWide: boolean = false;
   @State sidePaneTab: string = '历史记录';
@@ -471,8 +472,8 @@ struct Index {
             .fontColor(this.primaryText)
             .margin({ left: 8 });
           Blank();
-          if (!this.settingsMode && !this.converterMode && !this.dateMode) {
-            Text('▱')
+          if (!this.settingsMode && !this.converterMode && !this.dateMode && !this.isDocked) {
+            Text('󰏕')
               .fontSize(23)
               .fontColor(this.mutedText)
               .width(40)
@@ -486,67 +487,7 @@ struct Index {
 
         if (this.settingsMode) {
           this.settingsBody();
-        } else if (!this.converterMode && !this.dateMode && !this.settingsMode && this.showHistoryPanel && !this.isDocked) {
-        Column() {
-          Row() {
-            Text(this.sidePaneTab)
-              .fontSize(18)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(this.primaryText);
-            Blank();
-            Text('清空')
-              .fontSize(15)
-              .fontColor((this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.hasMemory) ? this.blue : '#A9A9A9')
-              .onClick(() => this.sidePaneTab === '历史记录' ? this.clearHistory() : this.clearMemory());
-          }
-          .height(48)
-          .width('100%')
-          .padding({ left: 16, right: 16 });
-          if (this.sidePaneTab === '历史记录' && this.history.length === 0) {
-            Text('尚无历史记录')
-              .fontSize(15)
-              .fontColor(this.mutedText)
-              .width('100%')
-              .textAlign(TextAlign.Center)
-              .layoutWeight(1);
-          } else if (this.sidePaneTab === '历史记录') {
-            List() {
-              ForEach(this.history, (item: string, index: number) => {
-                ListItem() {
-                  Text(item)
-                    .fontSize(17)
-                    .fontColor(this.secondaryText)
-                    .textAlign(TextAlign.End)
-                    .width('100%')
-                    .padding({ left: 16, right: 16, top: 16, bottom: 16 })
-                    .onClick(() => this.restoreHistoryItem(index));
-                }
-              }, (item: string, index: number) => index.toString() + item);
-            }
-            .layoutWeight(1)
-            .width('100%');
-          } else if (this.hasMemory) {
-            Text(groupDecimalDigits(this.memory.toString()))
-              .fontSize(24)
-              .fontColor(this.secondaryText)
-              .textAlign(TextAlign.End)
-              .width('100%')
-              .padding({ left: 16, right: 16, top: 16 });
-          } else {
-            Text('尚无记忆')
-              .fontSize(15)
-              .fontColor(this.mutedText)
-              .width('100%')
-              .textAlign(TextAlign.Center)
-              .layoutWeight(1);
-          }
         }
-        .height(300)
-        .width('100%')
-        .backgroundColor(this.cardBackground)
-        .borderRadius(12)
-        .margin({ left: 12, right: 12, top: 6, bottom: 6 });
-      }
 
       if (this.programmerMode) {
         this.programmerBody();
@@ -621,7 +562,10 @@ struct Index {
         }
         .padding({ left: 12, right: 12, top: 8, bottom: 14 })
         .layoutWeight(4)
-        .width('100%');
+        .width('100%')
+        .bindSheet($$this.isHistorySheetOpen, this.historySheetContent(), {
+          height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: this.cardBackground
+        });
       }
       }
     }
@@ -777,6 +721,66 @@ struct Index {
     this.showHistoryPanel = false;
   }
 
+  @Builder
+  historySheetContent() {
+    Column() {
+      Row() {
+        Text(this.sidePaneTab)
+          .fontSize(18)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.primaryText);
+        Blank();
+        Text('清空')
+          .fontSize(15)
+          .fontColor((this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.hasMemory) ? this.blue : this.mutedText)
+          .onClick(() => this.sidePaneTab === '历史记录' ? this.clearHistory() : this.clearMemory());
+      }
+      .height(48)
+      .width('100%')
+      .padding({ left: 16, right: 16 });
+      if (this.sidePaneTab === '历史记录' && this.history.length === 0) {
+        Text('尚无历史记录。')
+          .fontSize(15)
+          .fontColor(this.mutedText)
+          .width('100%')
+          .textAlign(TextAlign.Center)
+          .layoutWeight(1);
+      } else if (this.sidePaneTab === '历史记录') {
+        List() {
+          ForEach(this.history, (item: string, index: number) => {
+            ListItem() {
+              Text(item)
+                .fontSize(17)
+                .fontColor(this.secondaryText)
+                .textAlign(TextAlign.End)
+                .width('100%')
+                .padding({ left: 16, right: 16, top: 16, bottom: 16 })
+                .onClick(() => this.restoreHistoryItem(index));
+            }
+          }, (item: string, index: number) => index.toString() + item);
+        }
+        .layoutWeight(1)
+        .width('100%');
+      } else if (this.hasMemory) {
+        Text(groupDecimalDigits(this.memory.toString()))
+          .fontSize(24)
+          .fontColor(this.secondaryText)
+          .textAlign(TextAlign.End)
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 16 });
+      } else {
+        Text('尚无记忆')
+          .fontSize(15)
+          .fontColor(this.mutedText)
+          .width('100%')
+          .textAlign(TextAlign.Center)
+          .layoutWeight(1);
+      }
+    }
+    .width('100%')
+    .height(420);
+  }
+
   private syncEngineState(): void {
     const snapshot = this.engine.getSnapshot();
     this.display = snapshot.display;
@@ -817,7 +821,13 @@ struct Index {
     this.syncEngineState();
   }
   private toggleHistoryPanel(): void {
-    this.showHistoryPanel = !this.showHistoryPanel;
+    if (this.isDocked) {
+      // 宽屏：切换右侧停靠面板
+      this.showHistoryPanel = !this.showHistoryPanel;
+    } else {
+      // 非宽屏：弹出底部半模态弹窗
+      this.isHistorySheetOpen = true;
+    }
   }
 
   private clearHistory(): void {
@@ -897,7 +907,7 @@ struct Index {
   @Builder
   unitCategorySymbol(key: string, color: string) {
     if (key === 'volume') {
-      SymbolGlyph($r('sys.symbol.archivebox')).fontSize(20).fontColor([color]).width(24);
+      SymbolGlyph($r('sys.symbol.search_things')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'length') {
       SymbolGlyph($r('sys.symbol.ruler')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'weight') {
@@ -1046,6 +1056,7 @@ struct Index {
         }
         .width('100%');
       }
+      .align(Alignment.Top)
       .layoutWeight(1)
       .width('100%');
     }
