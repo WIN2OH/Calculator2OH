@@ -745,9 +745,9 @@ struct Index {
           .fontColor(this.sidePaneTab === '记忆' ? this.primaryText : this.mutedText)
           .onClick(() => this.sidePaneTab = '记忆');
         Blank();
-        Text('清空')
-          .fontSize(15)
-          .fontColor((this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.blue : this.mutedText)
+        SymbolGlyph($r('sys.symbol.trash'))
+          .fontSize(20)
+          .fontColor([(this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.blue : this.mutedText])
           .onClick(() => this.sidePaneTab === '历史记录' ? this.clearHistory() : this.clearMemory());
       }
       .height(48)
@@ -770,7 +770,7 @@ struct Index {
                 .textAlign(TextAlign.End)
                 .width('100%')
                 .padding({ left: 16, right: 16, top: 16, bottom: 16 })
-                .onClick(() => this.restoreHistoryItem(index));
+                .onClick(() => this.restoreHistoryItem(index))
             }
           }, (item: string, index: number) => index.toString() + item);
         }
@@ -785,7 +785,7 @@ struct Index {
                 .fontColor(this.secondaryText)
                 .textAlign(TextAlign.End)
                 .width('100%')
-                .padding({ left: 16, right: 16, top: 16 });
+                .padding({ left: 16, right: 16, top: 16 })
             }
           }, (item: number, index: number) => index.toString() + item.toString());
         }
@@ -803,6 +803,8 @@ struct Index {
     .width('100%')
     .height(420);
   }
+
+
 
   private syncEngineState(): void {
     const snapshot = this.engine.getSnapshot();

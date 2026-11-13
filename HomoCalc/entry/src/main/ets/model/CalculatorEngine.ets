@@ -548,6 +548,13 @@ export class CalculatorEngine {
     this.hasMemoryValue = false;
   }
 
+  removeMemoryAt(index: number): void {
+    if (index >= 0 && index < this.memoryValues.length) {
+      this.memoryValues.splice(index, 1);
+    }
+    this.hasMemoryValue = this.memoryValues.length > 0;
+  }
+
   memoryAdd(): void {
     const value: number = Number(this.displayValue);
     if (!isNaN(value)) {
@@ -590,6 +597,12 @@ export class CalculatorEngine {
 
   clearHistory(): void {
     this.historyValues = [];
+  }
+
+  removeHistoryAt(index: number): void {
+    if (index >= 0 && index < this.historyValues.length) {
+      this.historyValues.splice(index, 1);
+    }
   }
 
   restoreHistoryItem(index: number): void {
