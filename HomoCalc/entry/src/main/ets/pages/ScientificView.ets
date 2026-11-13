@@ -1,5 +1,6 @@
 import { groupDecimalDigits } from '../model/NumberDisplay';
 import { HistorySheetContent } from './HistoryPanel';
+import { keyAccessibilityLabel, MEMORY_ACCESSIBILITY } from './A11yLabels';
 
 @Component
 export struct ScientificView {
@@ -238,7 +239,8 @@ export struct ScientificView {
       .backgroundColor(kind === 'equals' ? this.blue : (kind === 'number' ? this.keyBackground : this.functionBackground))
       .borderRadius(5)
       .height('100%')
-      .onClick(() => this.onScientificKey(label, kind));
+      .onClick(() => this.onScientificKey(label, kind))
+      .accessibilityText(keyAccessibilityLabel(label));
   }
 
   private scientificFunctionLabel(index: number): string {
@@ -306,18 +308,19 @@ export struct ScientificView {
       .width('100%');
 
       Row({ space: 4 }) {
-        Text('MC').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryClear());
-        Text('MR').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryRecall());
-        Text('M+').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryAdd());
-        Text('M−').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemorySubtract());
-        Text('MS').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryStore());
+        Text('MC').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryClear()).accessibilityText(MEMORY_ACCESSIBILITY.clear);
+        Text('MR').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryRecall()).accessibilityText(MEMORY_ACCESSIBILITY.recall);
+        Text('M+').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryAdd()).accessibilityText(MEMORY_ACCESSIBILITY.add);
+        Text('M−').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemorySubtract()).accessibilityText(MEMORY_ACCESSIBILITY.subtract);
+        Text('MS').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryStore()).accessibilityText(MEMORY_ACCESSIBILITY.store);
         if (!this.isDocked) {
           Text('M▾')
             .fontSize(14)
             .fontColor(this.hasMemory ? this.primaryText : this.mutedText)
             .layoutWeight(1)
             .textAlign(TextAlign.Center)
-            .onClick(() => { if (this.hasMemory) this.onOpenMemoryPanel(); });
+            .onClick(() => { if (this.hasMemory) this.onOpenMemoryPanel(); })
+            .accessibilityText(this.hasMemory ? MEMORY_ACCESSIBILITY.openPanel : MEMORY_ACCESSIBILITY.empty);
         }
       }
       .height(34)

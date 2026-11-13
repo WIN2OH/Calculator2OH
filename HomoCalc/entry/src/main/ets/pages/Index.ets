@@ -158,7 +158,8 @@ struct Index {
             .fontColor(this.secondaryText)
             .width(36)
             .textAlign(TextAlign.Center)
-            .onClick(() => { this.showSideBar = !this.showSideBar; });
+            .onClick(() => { this.showSideBar = !this.showSideBar; })
+            .accessibilityText(this.showSideBar ? '关闭导航菜单' : '打开导航菜单');
           Text(this.settingsMode ? '设置' : (this.converterMode ? this.unitCategory : this.currentModeLabel()))
             .fontSize(20)
             .fontWeight(FontWeight.Medium)
@@ -560,7 +561,8 @@ struct Index {
         this.selectMode(label);
       }
       this.showSideBar = false;
-    });
+    })
+    .accessibilityText(label + '模式');
   }
 
   @Builder
