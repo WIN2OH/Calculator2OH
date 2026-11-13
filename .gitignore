@@ -36,7 +36,19 @@ calc-preview*.png
 .DS_Store
 Thumbs.db
 .vscode/
-.dsh/
+
+# DSH config: ignore everything except the reusable skills we commit
+.dsh/*
+!.dsh/skills/
+!.dsh/skills/*.md
+
+# Secrets — never commit
+*.token
+*.pem
+.env
+.env.*
+gitee_token*
+*_token*
 
 # Reference images folder
 Reference/
