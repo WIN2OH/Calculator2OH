@@ -581,7 +581,13 @@ export class CalculatorEngine {
 
   private format(value: number): string {
     if (this.scientificNotationValue && value !== 0) return value.toExponential(6);
-    return Number.isInteger(value) ? value.toString() : value.toFixed(10).replace(/0+$/, '').replace(/\.$/, '');
+    if (!isFinite(value)) return '无效输入';
+    if (Number.isInteger(value)) return value.toString();
+    // 15位有效数字消除 IEEE754 浮点尾数（0.1+0.2=0.30000000000000004 → 0.3）
+    const p = parseFloat(value.toPrecision(15));
+    if (Number.isInteger(p)) return p.toString();
+    const s = p.toFixed(10);
+    return s.replace(/0+$/, '').replace(/\.$/, '');
   }
 
 }
