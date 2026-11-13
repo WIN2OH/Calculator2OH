@@ -476,7 +476,7 @@ struct Index {
           if (!this.settingsMode && !this.converterMode && !this.dateMode && !this.isDocked) {
             Text('󰏕')
               .fontSize(23)
-              .fontColor(this.mutedText)
+              .fontColor(this.history.length > 0 ? this.primaryText : this.mutedText)
               .width(40)
               .textAlign(TextAlign.Center)
               .onClick(() => this.toggleHistoryPanel());
@@ -505,7 +505,7 @@ struct Index {
           .width('100%')
           .height(26);
         Text(groupDecimalDigits(this.display))
-          .fontSize(42)
+          .fontSize(this.displayFontSize(this.display))
           .fontWeight(FontWeight.Bold)
           .fontColor(this.primaryText)
           .textAlign(TextAlign.End)
@@ -539,12 +539,19 @@ struct Index {
       }
 
       Row({ space: 4 }) {
-        Text('MC').fontSize(14).fontColor(this.hasMemory ? '#333333' : '#A9A9A9').layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.clearMemory());
-        Text('MR').fontSize(14).fontColor(this.hasMemory ? '#333333' : '#A9A9A9').layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.recallMemory());
-        Text('M+').fontSize(14).fontColor(this.secondaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memoryAdd());
-        Text('M−').fontSize(14).fontColor(this.secondaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memorySubtract());
-        Text('MS').fontSize(14).fontColor(this.secondaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memoryStore());
-        Text('M▾').fontSize(14).fontColor(this.hasMemory ? '#333333' : '#A9A9A9').layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.openMemoryPanel());
+        Text('MC').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.clearMemory());
+        Text('MR').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.recallMemory());
+        Text('M+').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memoryAdd());
+        Text('M−').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memorySubtract());
+        Text('MS').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memoryStore());
+        if (!this.isDocked) {
+          Text('M▾')
+            .fontSize(14)
+            .fontColor(this.hasMemory ? this.primaryText : this.mutedText)
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center)
+            .onClick(() => { if (this.hasMemory) this.openMemoryPanel(); });
+        }
       }
       .height(34)
       .width('100%')
@@ -805,6 +812,14 @@ struct Index {
   }
 
 
+
+  private displayFontSize(text: string): number {
+    const len = text.length;
+    if (len <= 9) return 42;
+    if (len <= 12) return 36;
+    if (len <= 15) return 30;
+    return 24;
+  }
 
   private syncEngineState(): void {
     const snapshot = this.engine.getSnapshot();
