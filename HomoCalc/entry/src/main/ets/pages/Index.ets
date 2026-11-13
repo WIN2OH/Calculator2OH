@@ -733,15 +733,21 @@ struct Index {
   @Builder
   historySheetContent() {
     Column() {
-      Row() {
-        Text(this.sidePaneTab)
+      Row({ space: 24 }) {
+        Text('历史记录')
           .fontSize(18)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.primaryText);
+          .fontColor(this.sidePaneTab === '历史记录' ? this.primaryText : this.mutedText)
+          .onClick(() => this.sidePaneTab = '历史记录');
+        Text('记忆')
+          .fontSize(18)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.sidePaneTab === '记忆' ? this.primaryText : this.mutedText)
+          .onClick(() => this.sidePaneTab = '记忆');
         Blank();
         Text('清空')
           .fontSize(15)
-          .fontColor((this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.hasMemory) ? this.blue : this.mutedText)
+          .fontColor((this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.blue : this.mutedText)
           .onClick(() => this.sidePaneTab === '历史记录' ? this.clearHistory() : this.clearMemory());
       }
       .height(48)
@@ -844,10 +850,9 @@ struct Index {
   }
   private toggleHistoryPanel(): void {
     if (this.isDocked) {
-      // 宽屏：切换右侧停靠面板
       this.showHistoryPanel = !this.showHistoryPanel;
     } else {
-      // 非宽屏：弹出底部半模态弹窗
+      this.sidePaneTab = '历史记录';
       this.isHistorySheetOpen = true;
     }
   }
