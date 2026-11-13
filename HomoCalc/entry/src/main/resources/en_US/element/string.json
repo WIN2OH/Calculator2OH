@@ -30,6 +30,11 @@
 
     {"name": "settings_title", "value": "Settings"},
     {"name": "settings_appearance", "value": "Appearance"},
+    {"name": "settings_language", "value": "Language"},
+    {"name": "settings_language_auto", "value": "Auto (follow system)"},
+    {"name": "settings_language_zh", "value": "简体中文"},
+    {"name": "settings_language_en", "value": "English"},
+    {"name": "settings_language_restart_hint", "value": "Restart the app to apply language change"},
     {"name": "settings_app_theme", "value": "App theme"},
     {"name": "settings_theme_light", "value": "Light"},
     {"name": "settings_theme_dark", "value": "Dark"},

@@ -10,6 +10,8 @@ import { ScientificView } from './ScientificView';
 import { ProgrammerView } from './ProgrammerView';
 import { ConverterView } from './ConverterView';
 import { DateCalcView } from './DateCalcView';
+import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
+import { common } from '@kit.AbilityKit';
 
 @Entry
 @Component
@@ -67,6 +69,7 @@ struct Index {
   @State showSideBar: boolean = false;
   @State settingsMode: boolean = false;
   @State appTheme: string = '系统';
+  @State appLanguage: LanguageSetting = 'auto';
   @State pageBackground: string = '#F7F7F7';
   @State keyBackground: string = '#FFFFFF';
   @State functionBackground: string = '#E9E9E9';
@@ -109,6 +112,24 @@ struct Index {
       this.mutedText = '#999999';
       this.historyPaneBackground = '#F1F1F8';
     }
+  }
+
+  aboutToAppear(): void {
+    // 初始化语言管理器
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    LanguageManager.getInstance().init(context);
+
+    // 加载保存的语言设置并应用
+    LanguageManager.getInstance().loadLanguageSetting().then((setting: LanguageSetting) => {
+      this.appLanguage = setting;
+      LanguageManager.getInstance().applyLanguage(setting);
+    });
+  }
+
+  private handleLanguageChange(language: LanguageSetting): void {
+    this.appLanguage = language;
+    LanguageManager.getInstance().saveLanguageSetting(language);
+    LanguageManager.getInstance().applyLanguage(language);
   }
 
   build() {
@@ -182,6 +203,7 @@ struct Index {
         if (this.settingsMode) {
           SettingsView({
             appTheme: this.appTheme,
+            appLanguage: this.appLanguage,
             primaryText: this.primaryText,
             mutedText: this.mutedText,
             cardBackground: this.cardBackground,
@@ -190,6 +212,9 @@ struct Index {
             onThemeChange: (theme: string) => {
               this.appTheme = theme;
               this.applyTheme(theme);
+            },
+            onLanguageChange: (language: LanguageSetting) => {
+              this.handleLanguageChange(language);
             }
           })
         }

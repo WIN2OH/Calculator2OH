@@ -30,6 +30,11 @@
 
     {"name": "settings_title", "value": "设置"},
     {"name": "settings_appearance", "value": "外观"},
+    {"name": "settings_language", "value": "语言"},
+    {"name": "settings_language_auto", "value": "自动（跟随系统）"},
+    {"name": "settings_language_zh", "value": "简体中文"},
+    {"name": "settings_language_en", "value": "English"},
+    {"name": "settings_language_restart_hint", "value": "切换语言后需要重启应用才能完全生效"},
     {"name": "settings_app_theme", "value": "应用程序主题"},
     {"name": "settings_theme_light", "value": "浅色"},
     {"name": "settings_theme_dark", "value": "深色"},

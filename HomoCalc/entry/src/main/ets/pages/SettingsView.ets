@@ -1,12 +1,16 @@
+import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
+
 @Component
 export struct SettingsView {
   @Prop appTheme: string = '系统';
+  @Prop appLanguage: LanguageSetting = 'auto';
   @Prop primaryText: string = '#1A1A1A';
   @Prop mutedText: string = '#999999';
   @Prop cardBackground: string = '#FFFFFF';
   @Prop dividerColor: string = '#E5E5E5';
   @Prop blue: string = '#0067C0';
   onThemeChange: (theme: string) => void = (_theme: string) => {};
+  onLanguageChange: (language: LanguageSetting) => void = (_language: LanguageSetting) => {};
 
   private themeLabel(value: string): ResourceStr {
     if (value === '浅色') return $r('app.string.settings_theme_light');
@@ -26,6 +30,25 @@ export struct SettingsView {
         })
         .accessibilityText(label);
       Text(this.themeLabel(value))
+        .fontSize(15)
+        .fontColor(this.primaryText);
+      Blank();
+    }
+    .width('100%');
+  }
+
+  @Builder
+  languageRadioButton(label: string, value: LanguageSetting) {
+    Row({ space: 12 }) {
+      Radio({ value: value, group: 'language' })
+        .checked(this.appLanguage === value)
+        .onChange((isChecked: boolean) => {
+          if (isChecked) {
+            this.onLanguageChange(value);
+          }
+        })
+        .accessibilityText(label);
+      Text(label)
         .fontSize(15)
         .fontColor(this.primaryText);
       Blank();
@@ -77,6 +100,46 @@ export struct SettingsView {
           .backgroundColor(this.cardBackground)
           .borderRadius(8)
           .margin({ left: 16, right: 16 });
+
+          Text($r('app.string.settings_language'))
+            .fontSize(14)
+            .fontColor(this.mutedText)
+            .width('100%')
+            .padding({ left: 20, top: 24, bottom: 8 });
+
+          Column() {
+            Row() {
+              Text($r('app.string.settings_language'))
+                .fontSize(16)
+                .fontColor(this.primaryText);
+              Blank();
+              Text(LanguageManager.getInstance().getLanguageDisplayName(this.appLanguage))
+                .fontSize(14)
+                .fontColor(this.mutedText);
+            }
+            .width('100%')
+            .height(48)
+            .padding({ left: 16, right: 16 });
+
+            Divider().color(this.dividerColor).strokeWidth(1);
+
+            Column({ space: 4 }) {
+              this.languageRadioButton('自动（跟随系统）', 'auto');
+              this.languageRadioButton('简体中文', 'zh');
+              this.languageRadioButton('English', 'en');
+            }
+            .width('100%')
+            .padding({ left: 16, top: 8, bottom: 8 });
+          }
+          .backgroundColor(this.cardBackground)
+          .borderRadius(8)
+          .margin({ left: 16, right: 16 });
+
+          Text($r('app.string.settings_language_restart_hint'))
+            .fontSize(12)
+            .fontColor(this.mutedText)
+            .width('100%')
+            .padding({ left: 32, top: 8, bottom: 8 });
 
           Text($r('app.string.settings_about'))
             .fontSize(14)
