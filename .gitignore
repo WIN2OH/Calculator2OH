@@ -36,6 +36,7 @@ calc-preview*.png
 .DS_Store
 Thumbs.db
 .vscode/
+.dsh/
 
 # Reference images folder
 Reference/
