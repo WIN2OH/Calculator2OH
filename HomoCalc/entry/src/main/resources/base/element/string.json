@@ -67,6 +67,9 @@
     {"name": "unit_from", "value": "从"},
     {"name": "unit_to", "value": "到"},
 
+    {"name": "currency_updated_at", "value": "更新于 %1$s"},
+    {"name": "currency_offline_hint", "value": "离线模式，显示缓存汇率"},
+
     {"name": "sci_trig", "value": "三角学"},
     {"name": "sci_func", "value": "函数"},
 

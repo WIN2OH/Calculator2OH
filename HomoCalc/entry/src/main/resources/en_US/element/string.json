@@ -62,6 +62,9 @@
 
     {"name": "unit_type", "value": "Unit type"},
     {"name": "unit_from", "value": "From"},
-    {"name": "unit_to", "value": "To"}
+    {"name": "unit_to", "value": "To"},
+
+    {"name": "currency_updated_at", "value": "Updated at %1$s"},
+    {"name": "currency_offline_hint", "value": "Offline mode, showing cached rates"}
   ]
 }

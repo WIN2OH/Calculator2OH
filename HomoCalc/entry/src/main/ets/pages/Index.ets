@@ -10,6 +10,8 @@ import { ScientificView } from './ScientificView';
 import { ProgrammerView } from './ProgrammerView';
 import { ConverterView } from './ConverterView';
 import { DateCalcView } from './DateCalcView';
+import { CurrencyConverterView } from './CurrencyConverterView';
+import { CurrencyConverterEngine } from '../model/CurrencyConverterEngine';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { common } from '@kit.AbilityKit';
 
@@ -41,6 +43,7 @@ struct Index {
   @State programmerMode: boolean = false;
   @State converterMode: boolean = false;
   @State dateMode: boolean = false;
+  @State currencyMode: boolean = false;
   @State progDisplay: string = '0';
   @State progExpression: string = '';
   @State progHistory: string[] = [];
@@ -80,11 +83,21 @@ struct Index {
   @State secondaryText: string = '#333333';
   @State mutedText: string = '#999999';
   @State historyPaneBackground: string = '#F1F1F8';
+  @State fromCurrencyCode: string = 'CNY';
+  @State toCurrencyCode: string = 'USD';
+  @State currencyInput: string = '0';
+  @State currencyOutput: string = '0';
+  @State currencyUpdatedAt: string = '';
+  @State isCurrencyOffline: boolean = true;
+  @State isRateOld: boolean = false;
+  @State showFromPicker: boolean = false;
+  @State showToPicker: boolean = false;
 
   private engine: CalculatorEngine = new CalculatorEngine();
   private programmerEngine: ProgrammerEngine = new ProgrammerEngine();
   private unitEngine: UnitConverterEngine = new UnitConverterEngine();
   private dateEngine: DateCalcEngine = new DateCalcEngine();
+  private currencyEngine: CurrencyConverterEngine = new CurrencyConverterEngine();
 
   private readonly blue: string = '#0067C0';
 
@@ -146,6 +159,7 @@ struct Index {
             this.sideBarItem('科学', 'science');
             this.sideBarItem('程序员', 'programmer');
             this.sideBarItem('日期计算', 'date');
+            this.sideBarItem('货币', 'currency');
             Text($r('app.string.sidebar_converter'))
               .fontSize(12)
               .fontColor(this.mutedText)
@@ -181,13 +195,13 @@ struct Index {
             .textAlign(TextAlign.Center)
             .onClick(() => { this.showSideBar = !this.showSideBar; })
             .accessibilityText(this.showSideBar ? $r('app.string.a11y_close_sidebar') : $r('app.string.a11y_open_sidebar'));
-          Text(this.settingsMode ? '设置' : (this.converterMode ? this.unitCategory : this.currentModeLabel()))
+          Text(this.settingsMode ? '设置' : (this.currencyMode ? '货币' : (this.converterMode ? this.unitCategory : this.currentModeLabel())))
             .fontSize(20)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.primaryText)
             .margin({ left: 8 });
           Blank();
-          if (!this.settingsMode && !this.converterMode && !this.dateMode && !this.isDocked) {
+          if (!this.settingsMode && !this.converterMode && !this.dateMode && !this.currencyMode && !this.isDocked) {
             Text('󰏕')
               .fontSize(23)
               .fontColor(this.history.length > 0 ? this.primaryText : this.mutedText)
@@ -219,7 +233,40 @@ struct Index {
           })
         }
 
-      if (this.programmerMode) {
+      if (this.currencyMode) {
+        CurrencyConverterView({
+          fromCurrencyCode: this.fromCurrencyCode,
+          toCurrencyCode: this.toCurrencyCode,
+          currencyInput: this.currencyInput,
+          currencyOutput: this.currencyOutput,
+          currencyUpdatedAt: this.currencyUpdatedAt,
+          isCurrencyOffline: this.isCurrencyOffline,
+          isRateOld: this.isRateOld,
+          showFromPicker: this.showFromPicker,
+          showToPicker: this.showToPicker,
+          isDocked: this.isDocked,
+          primaryText: this.primaryText,
+          secondaryText: this.secondaryText,
+          mutedText: this.mutedText,
+          functionBackground: this.functionBackground,
+          cardBackground: this.cardBackground,
+          dividerColor: this.dividerColor,
+          blue: this.blue,
+          onCurrencyKey: (label: string, kind: string) => this.handleCurrencyKey(label, kind),
+          onSetFromCurrency: (code: string) => this.setFromCurrency(code),
+          onSetToCurrency: (code: string) => this.setToCurrency(code),
+          onToggleFromPicker: () => {
+            this.showToPicker = false;
+            this.showFromPicker = !this.showFromPicker;
+          },
+          onToggleToPicker: () => {
+            this.showFromPicker = false;
+            this.showToPicker = !this.showToPicker;
+          },
+          onCloseFromPicker: () => { this.showFromPicker = false; },
+          onCloseToPicker: () => { this.showToPicker = false; }
+        })
+      } else if (this.programmerMode) {
         ProgrammerView({
           progDisplay: this.progDisplay,
           progExpression: this.progExpression,
@@ -387,10 +434,10 @@ struct Index {
       }
     }
     .backgroundColor(this.pageBackground)
-    .width(this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode ? (this.isUltraWide ? '68%' : '60%') : '100%')
+    .width(this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode ? (this.isUltraWide ? '68%' : '60%') : '100%')
     .height('100%')
     .padding({ top: 8 });
-      if (this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode) {
+      if (this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode) {
         HistoryPanel({
           sidePaneTab: this.sidePaneTab,
           history: this.history,
@@ -612,6 +659,11 @@ struct Index {
         .fontSize(20)
         .fontColor([color])
         .width(24);
+    } else if (icon === 'currency') {
+      SymbolGlyph($r('sys.symbol.yuansign_moneybag'))
+        .fontSize(20)
+        .fontColor([color])
+        .width(24);
     } else {
       SymbolGlyph($r('sys.symbol.gearshape'))
         .fontSize(20)
@@ -689,6 +741,7 @@ struct Index {
   }
 
   private currentModeLabel(): string {
+    if (this.currencyMode) return '货币';
     if (this.programmerMode) return '程序员';
     if (this.scientificMode) return '科学';
     if (this.converterMode) return '转换器';
@@ -701,11 +754,15 @@ struct Index {
     this.scientificMode = mode === '科学';
     this.converterMode = mode === '转换器';
     this.dateMode = mode === '日期计算';
+    this.currencyMode = mode === '货币';
     if (this.converterMode) {
       this.syncUnitState();
     }
     if (this.dateMode) {
       this.syncDateState();
+    }
+    if (this.currencyMode) {
+      this.syncCurrencyState();
     }
     this.showModeMenu = false;
     this.showHistoryPanel = false;
@@ -822,5 +879,41 @@ struct Index {
     this.unitEngine.selectToUnit(key);
     this.syncUnitState();
     this.showUnitToPicker = false;
+  }
+
+  private handleCurrencyKey(label: string, kind: string): void {
+    if (label === '⌫') {
+      this.currencyEngine.backspace();
+    } else if (label === 'C' || label === 'CE') {
+      this.currencyEngine.clearInput();
+    } else if (label === '±') {
+      this.currencyEngine.negate();
+    } else if (kind === 'number') {
+      this.currencyEngine.pressDigit(label);
+    }
+    this.syncCurrencyState();
+  }
+
+  private syncCurrencyState(): void {
+    const snapshot = this.currencyEngine.getSnapshot();
+    this.fromCurrencyCode = snapshot.fromCurrency.code;
+    this.toCurrencyCode = snapshot.toCurrency.code;
+    this.currencyInput = snapshot.input;
+    this.currencyOutput = snapshot.output;
+    this.currencyUpdatedAt = this.currencyEngine.getFormattedTimestamp();
+    this.isCurrencyOffline = snapshot.isOffline;
+    this.isRateOld = this.currencyEngine.isRateOlderThanWeek();
+  }
+
+  private setFromCurrency(code: string): void {
+    this.currencyEngine.selectFromCurrency(code);
+    this.syncCurrencyState();
+    this.showFromPicker = false;
+  }
+
+  private setToCurrency(code: string): void {
+    this.currencyEngine.selectToCurrency(code);
+    this.syncCurrencyState();
+    this.showToPicker = false;
   }
 }
