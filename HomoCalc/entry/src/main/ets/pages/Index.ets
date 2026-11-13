@@ -2,6 +2,7 @@ import { CalculatorEngine } from '../model/CalculatorEngine';
 import { ProgrammerEngine } from '../model/ProgrammerEngine';
 import { UnitConverterEngine, UNIT_CATEGORIES, UnitDefinition, UnitCategory } from '../model/UnitConverterEngine';
 import { DateCalcEngine } from '../model/DateCalcEngine';
+import { groupDecimalDigits } from '../model/NumberDisplay';
 
 @Entry
 @Component
@@ -492,7 +493,7 @@ struct Index {
             .layoutWeight(1)
             .width('100%');
           } else if (this.hasMemory) {
-            Text(this.memory.toString())
+            Text(groupDecimalDigits(this.memory.toString()))
               .fontSize(24)
               .fontColor('#333333')
               .textAlign(TextAlign.End)
@@ -528,7 +529,7 @@ struct Index {
           .textAlign(TextAlign.End)
           .width('100%')
           .height(26);
-        Text(this.display)
+        Text(groupDecimalDigits(this.display))
           .fontSize(42)
           .fontWeight(FontWeight.Bold)
           .fontColor('#1A1A1A')
@@ -653,7 +654,7 @@ struct Index {
                 .onClick(() => this.clearHistory());
             }
           } else if (this.hasMemory) {
-            Text(this.memory.toString())
+            Text(groupDecimalDigits(this.memory.toString()))
               .fontSize(18)
               .fontColor('#333333')
               .textAlign(TextAlign.End)
@@ -1088,7 +1089,7 @@ struct Index {
           .textAlign(TextAlign.End)
           .width('100%')
           .height(20);
-        Text(this.progDisplay)
+        Text(this.progRadix === 10 ? groupDecimalDigits(this.progDisplay) : this.progDisplay)
           .fontSize(34)
           .fontWeight(FontWeight.Bold)
           .fontColor('#1A1A1A')
@@ -1398,7 +1399,7 @@ struct Index {
   @Builder
   converterValue(isFrom: boolean) {
     Column({ space: 4 }) {
-      Text(isFrom ? this.unitInput : this.unitOutput)
+      Text(groupDecimalDigits(isFrom ? this.unitInput : this.unitOutput))
         .fontSize(40)
         .fontWeight(isFrom ? FontWeight.Bold : FontWeight.Regular)
         .fontColor('#1A1A1A')

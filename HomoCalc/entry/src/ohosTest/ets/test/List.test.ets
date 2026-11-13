@@ -3,6 +3,7 @@ import calculatorEngineTest from '../../../test/CalculatorEngine.test';
 import unitConverterEngineTest from '../../../test/UnitConverterEngine.test';
 import dateCalcEngineTest from '../../../test/DateCalcEngine.test';
 import programmerEngineTest from '../../../test/ProgrammerEngine.test';
+import numberDisplayTest from '../../../test/NumberDisplay.test';
 
 export default function testsuite() {
   abilityTest();
@@ -10,4 +11,5 @@ export default function testsuite() {
   unitConverterEngineTest();
   dateCalcEngineTest();
   programmerEngineTest();
+  numberDisplayTest();
 }

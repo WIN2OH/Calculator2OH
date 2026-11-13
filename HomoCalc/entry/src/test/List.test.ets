@@ -3,6 +3,7 @@ import calculatorEngineTest from './CalculatorEngine.test';
 import unitConverterEngineTest from './UnitConverterEngine.test';
 import dateCalcEngineTest from './DateCalcEngine.test';
 import programmerEngineTest from './ProgrammerEngine.test';
+import numberDisplayTest from './NumberDisplay.test';
 
 export default function testsuite() {
   localUnitTest();
@@ -10,4 +11,5 @@ export default function testsuite() {
   unitConverterEngineTest();
   dateCalcEngineTest();
   programmerEngineTest();
+  numberDisplayTest();
 }
