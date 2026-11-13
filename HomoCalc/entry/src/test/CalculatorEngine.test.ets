@@ -232,5 +232,41 @@ export default function calculatorEngineTest() {
       engine.press('=');
       expect(engine.getSnapshot().display).assertEqual('3');
     });
+
+    it('keeps the pending operand when opening a parenthesis after an operator', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('3');
+      engine.press('+');
+      engine.pressParenthesis(true);
+      engine.press('4');
+      engine.pressParenthesis(false);
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('7');
+    });
+
+    it('multiplies the previous value when a parenthesis follows an operator', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('6');
+      engine.press('×');
+      engine.pressParenthesis(true);
+      engine.press('2');
+      engine.press('+');
+      engine.press('1');
+      engine.pressParenthesis(false);
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('18');
+    });
+
+    it('does not lose the operator expression when typing parentheses directly', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('5');
+      engine.press('−');
+      engine.pressParenthesis(true);
+      expect(engine.getSnapshot().expression).assertEqual('5 − (');
+      engine.press('8');
+      engine.pressParenthesis(false);
+      expect(engine.getSnapshot().display).assertEqual('8');
+      expect(engine.getSnapshot().expression).assertEqual('5 − ( 8 )');
+    });
   });
 }

@@ -202,6 +202,20 @@ export class CalculatorEngine {
       this.expressionValue = this.exprTokens.join(' ');
       return;
     }
+    // 按过运算符后，把之前的操作数和运算符都带入括号表达式
+    if (this.pendingOperatorValue !== '') {
+      const firstOperand: string = this.displayValue;
+      const operator: string = this.pendingOperatorValue;
+      this.exprTokens = [firstOperand, operator, '('];
+      this.expressionValue = firstOperand + ' ' + operator + ' (';
+      this.openGroups = 1;
+      this.exprMode = true;
+      this.pendingOperatorValue = '';
+      this.storedValueValue = 0;
+      this.waitingForOperandValue = true;
+      this.displayValue = '0';
+      return;
+    }
     if (this.displayValue !== '0' && this.displayValue !== '' && !this.waitingForOperandValue) {
       this.exprTokens = [this.displayValue, '×', '('];
       this.expressionValue = this.displayValue + ' × (';
