@@ -3,6 +3,7 @@ export interface CalculatorSnapshot {
   expression: string;
   history: string[];
   memory: number;
+  memoryStack: number[];
   hasMemory: boolean;
   pendingOperator: string;
   storedValue: number;
@@ -14,7 +15,7 @@ export class CalculatorEngine {
   private currentNumber: number = 0;
   private expressionValue: string = '';
   private historyValues: string[] = [];
-  private memoryValue: number = 0;
+  private memoryValues: number[] = [];
   private hasMemoryValue: boolean = false;
   private pendingOperatorValue: string = '';
   private storedValueValue: number = 0;
@@ -34,7 +35,8 @@ export class CalculatorEngine {
       display: this.displayValue,
       expression: this.expressionValue,
       history: this.historyValues.slice(),
-      memory: this.memoryValue,
+      memory: this.memoryValues.length > 0 ? this.memoryValues[this.memoryValues.length - 1] : 0,
+      memoryStack: this.memoryValues.slice(),
       hasMemory: this.hasMemoryValue,
       pendingOperator: this.pendingOperatorValue,
       storedValue: this.storedValueValue,
@@ -536,31 +538,54 @@ export class CalculatorEngine {
   memoryStore(): void {
     const value: number = Number(this.displayValue);
     if (!isNaN(value)) {
-      this.memoryValue = value;
+      this.memoryValues.push(value);
       this.hasMemoryValue = true;
     }
   }
 
   memoryClear(): void {
-    this.memoryValue = 0;
+    this.memoryValues = [];
     this.hasMemoryValue = false;
   }
+
   memoryAdd(): void {
-    this.memoryValue += Number(this.displayValue);
-    this.hasMemoryValue = true;
+    const value: number = Number(this.displayValue);
+    if (!isNaN(value)) {
+      if (this.memoryValues.length === 0) {
+        this.memoryValues.push(value);
+      } else {
+        this.memoryValues[this.memoryValues.length - 1] += value;
+      }
+      this.hasMemoryValue = true;
+    }
   }
 
   memorySubtract(): void {
-    this.memoryValue -= Number(this.displayValue);
-    this.hasMemoryValue = true;
+    const value: number = Number(this.displayValue);
+    if (!isNaN(value)) {
+      if (this.memoryValues.length === 0) {
+        this.memoryValues.push(-value);
+      } else {
+        this.memoryValues[this.memoryValues.length - 1] -= value;
+      }
+      this.hasMemoryValue = true;
+    }
   }
 
   memoryRecall(): void {
-    if (this.hasMemoryValue) {
-      this.currentNumber = this.memoryValue;
-      this.displayValue = this.format(this.memoryValue);
+    if (this.hasMemoryValue && this.memoryValues.length > 0) {
+      const value: number = this.memoryValues[this.memoryValues.length - 1];
+      this.currentNumber = value;
+      this.displayValue = this.format(value);
       this.waitingForOperandValue = true;
     }
+  }
+
+  clearMemory(): void {
+    if (this.memoryValues.length > 0) {
+      this.memoryValues.pop();
+    }
+    this.hasMemoryValue = this.memoryValues.length > 0;
   }
 
   clearHistory(): void {

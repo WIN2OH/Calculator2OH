@@ -11,6 +11,7 @@ struct Index {
   @State expression: string = '';
   @State history: string[] = [];
   @State memory: number = 0;
+  @State memoryStack: number[] = [];
   @State hasMemory: boolean = false;
   @State pendingOperator: string = '';
   @State storedValue: number = 0;
@@ -630,13 +631,21 @@ struct Index {
                 .padding({ left: 20, top: 10, bottom: 14 })
                 .onClick(() => this.clearHistory());
             }
-          } else if (this.hasMemory) {
-            Text(groupDecimalDigits(this.memory.toString()))
-              .fontSize(18)
-              .fontColor(this.secondaryText)
-              .textAlign(TextAlign.End)
-              .width('100%')
-              .padding({ left: 20, right: 20, top: 18 });
+          } else if (this.memoryStack.length > 0) {
+            List() {
+              ForEach(this.memoryStack, (item: number, index: number) => {
+                ListItem() {
+                  Text(groupDecimalDigits(item.toString()))
+                    .fontSize(18)
+                    .fontColor(this.secondaryText)
+                    .textAlign(TextAlign.End)
+                    .width('100%')
+                    .padding({ left: 20, right: 20, top: 18 });
+                }
+              }, (item: number, index: number) => index.toString() + item.toString());
+            }
+            .layoutWeight(1)
+            .width('100%');
           } else {
             Text('尚无记忆。')
               .fontSize(16)
@@ -761,13 +770,21 @@ struct Index {
         }
         .layoutWeight(1)
         .width('100%');
-      } else if (this.hasMemory) {
-        Text(groupDecimalDigits(this.memory.toString()))
-          .fontSize(24)
-          .fontColor(this.secondaryText)
-          .textAlign(TextAlign.End)
-          .width('100%')
-          .padding({ left: 16, right: 16, top: 16 });
+      } else if (this.memoryStack.length > 0) {
+        List() {
+          ForEach(this.memoryStack, (item: number, index: number) => {
+            ListItem() {
+              Text(groupDecimalDigits(item.toString()))
+                .fontSize(24)
+                .fontColor(this.secondaryText)
+                .textAlign(TextAlign.End)
+                .width('100%')
+                .padding({ left: 16, right: 16, top: 16 });
+            }
+          }, (item: number, index: number) => index.toString() + item.toString());
+        }
+        .layoutWeight(1)
+        .width('100%');
       } else {
         Text('尚无记忆')
           .fontSize(15)
@@ -787,6 +804,7 @@ struct Index {
     this.expression = snapshot.expression;
     this.history = snapshot.history;
     this.memory = snapshot.memory;
+    this.memoryStack = snapshot.memoryStack;
     this.hasMemory = snapshot.hasMemory;
     this.pendingOperator = snapshot.pendingOperator;
     this.storedValue = snapshot.storedValue;
@@ -805,7 +823,11 @@ struct Index {
 
   private openMemoryPanel(): void {
     this.sidePaneTab = '记忆';
-    this.showHistoryPanel = true;
+    if (this.isDocked) {
+      this.showHistoryPanel = true;
+    } else {
+      this.isHistorySheetOpen = true;
+    }
   }
 
   private memoryAdd(): void {
