@@ -1,0 +1,260 @@
+@Component
+export struct DateCalcView {
+  @Prop dateCalcType: string = 'diff';
+  @Prop dateFrom: Date = new Date();
+  @Prop dateTo: Date = new Date();
+  @Prop dateOffsetFrom: Date = new Date();
+  @Prop dateYearOffset: number = 0;
+  @Prop dateMonthOffset: number = 0;
+  @Prop dateDayOffset: number = 0;
+  @Prop dateIsAdd: boolean = true;
+  @Prop dateDiffDisplay: string = '';
+  @Prop dateOffsetDisplay: string = '';
+  @Prop showDatePicker: number = 0;
+  @Prop primaryText: string = '#1A1A1A';
+  @Prop secondaryText: string = '#333333';
+  @Prop mutedText: string = '#999999';
+  @Prop cardBackground: string = '#FFFFFF';
+  @Prop blue: string = '#0067C0';
+  onToggleCalcType: () => void = () => {};
+  onShowDatePicker: (which: number) => void = (_which: number) => {};
+  onHideDatePicker: () => void = () => {};
+  onSetFrom: (d: Date) => void = (_d: Date) => {};
+  onSetTo: (d: Date) => void = (_d: Date) => {};
+  onSetOffsetFrom: (d: Date) => void = (_d: Date) => {};
+  onSetYearOffset: (v: number) => void = (_v: number) => {};
+  onSetMonthOffset: (v: number) => void = (_v: number) => {};
+  onSetDayOffset: (v: number) => void = (_v: number) => {};
+  onSetAdd: (isAdd: boolean) => void = (_isAdd: boolean) => {};
+
+  private formatDate(date: Date): string {
+    const y = date.getFullYear();
+    const m = date.getMonth() + 1;
+    const d = date.getDate();
+    return `${y}-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
+  }
+
+  @Builder
+  dateOffsetKey(label: string, value: number, onDec: () => void, onInc: () => void) {
+    Row({ space: 6 }) {
+      Button('-')
+        .fontSize(16)
+        .backgroundColor('#E9E9E9')
+        .fontColor(this.primaryText)
+        .width(40)
+        .height(34)
+        .onClick(() => onDec());
+      Text(label + ': ' + value)
+        .fontSize(14)
+        .fontColor(this.primaryText)
+        .layoutWeight(1)
+        .textAlign(TextAlign.Center);
+      Button('+')
+        .fontSize(16)
+        .backgroundColor('#E9E9E9')
+        .fontColor(this.primaryText)
+        .width(40)
+        .height(34)
+        .onClick(() => onInc());
+    }
+    .layoutWeight(1)
+    .width('100%');
+  }
+
+  build() {
+    Column({ space: 8 }) {
+      Row({ space: 8 }) {
+        Text('计算类型')
+          .fontSize(14)
+          .fontColor(this.mutedText);
+        Text(this.dateCalcType === 'diff' ? '日期差值' : '日期加减')
+          .fontSize(15)
+          .fontColor(this.blue)
+          .fontWeight(FontWeight.Medium)
+          .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+          .backgroundColor(this.cardBackground)
+          .borderRadius(6)
+          .onClick(() => this.onToggleCalcType());
+        Blank();
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20 });
+
+      if (this.dateCalcType === 'diff') {
+        Column({ space: 8 }) {
+          Row({ space: 8 }) {
+            Text('从')
+              .fontSize(16)
+              .fontColor(this.secondaryText);
+            Text(this.formatDate(this.dateFrom))
+              .fontSize(16)
+              .fontColor(this.blue)
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .backgroundColor(this.cardBackground)
+              .borderRadius(6)
+              .layoutWeight(1)
+              .textAlign(TextAlign.Center)
+              .onClick(() => { this.onShowDatePicker(1); });
+          }
+          .width('100%');
+          Row({ space: 8 }) {
+            Text('到')
+              .fontSize(16)
+              .fontColor(this.secondaryText);
+            Text(this.formatDate(this.dateTo))
+              .fontSize(16)
+              .fontColor(this.blue)
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .backgroundColor(this.cardBackground)
+              .borderRadius(6)
+              .layoutWeight(1)
+              .textAlign(TextAlign.Center)
+              .onClick(() => { this.onShowDatePicker(2); });
+          }
+          .width('100%');
+          Column({ space: 6 }) {
+            Text('相差')
+              .fontSize(14)
+              .fontColor(this.mutedText)
+              .width('100%');
+            Text(this.dateDiffDisplay)
+              .fontSize(22)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.primaryText)
+              .width('100%')
+              .textAlign(TextAlign.Center);
+          }
+          .width('100%')
+          .padding({ top: 12, bottom: 12 })
+          .backgroundColor(this.cardBackground)
+          .borderRadius(8);
+          if (this.showDatePicker > 0) {
+            DatePicker({
+              start: new Date(1, 0, 1),
+              end: new Date(9999, 11, 31),
+              selected: this.showDatePicker === 1 ? this.dateFrom : this.dateTo
+            })
+              .width('100%')
+              .onDateChange((value: Date) => {
+                if (this.showDatePicker === 1) {
+                  this.onSetFrom(value);
+                } else {
+                  this.onSetTo(value);
+                }
+              });
+            Button('确定')
+              .width('100%')
+              .fontSize(16)
+              .backgroundColor(this.blue)
+              .onClick(() => { this.onHideDatePicker(); });
+          }
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, bottom: 12 });
+      } else {
+        Column({ space: 8 }) {
+          Row({ space: 8 }) {
+            Text('起始日期')
+              .fontSize(16)
+              .fontColor(this.secondaryText);
+            Text(this.formatDate(this.dateOffsetFrom))
+              .fontSize(16)
+              .fontColor(this.blue)
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .backgroundColor(this.cardBackground)
+              .borderRadius(6)
+              .layoutWeight(1)
+              .textAlign(TextAlign.Center)
+              .onClick(() => { this.onShowDatePicker(3); });
+          }
+          .width('100%');
+          Row({ space: 8 }) {
+            Text(this.dateIsAdd ? '加' : '减')
+              .fontSize(16)
+              .fontColor(this.secondaryText);
+            Text(this.dateYearOffset.toString() + ' 年')
+              .fontSize(15)
+              .fontColor(this.mutedText)
+              .layoutWeight(1);
+            Text(this.dateMonthOffset.toString() + ' 月')
+              .fontSize(15)
+              .fontColor(this.mutedText)
+              .layoutWeight(1);
+            Text(this.dateDayOffset.toString() + ' 天')
+              .fontSize(15)
+              .fontColor(this.mutedText)
+              .layoutWeight(1);
+          }
+          .width('100%');
+          Row({ space: 4 }) {
+            this.dateOffsetKey('Y+', this.dateYearOffset,
+              () => this.onSetYearOffset(Math.max(0, this.dateYearOffset - 1)),
+              () => this.onSetYearOffset(Math.min(999, this.dateYearOffset + 1)));
+            this.dateOffsetKey('M+', this.dateMonthOffset,
+              () => this.onSetMonthOffset(Math.max(0, this.dateMonthOffset - 1)),
+              () => this.onSetMonthOffset(Math.min(999, this.dateMonthOffset + 1)));
+            this.dateOffsetKey('D+', this.dateDayOffset,
+              () => this.onSetDayOffset(Math.max(0, this.dateDayOffset - 1)),
+              () => this.onSetDayOffset(Math.min(999, this.dateDayOffset + 1)));
+          }
+          .width('100%');
+          Row({ space: 4 }) {
+            Button('加')
+              .fontSize(14)
+              .fontColor(this.dateIsAdd ? '#FFFFFF' : '#333333')
+              .backgroundColor(this.dateIsAdd ? this.blue : '#E9E9E9')
+              .borderRadius(6)
+              .layoutWeight(1)
+              .height(34)
+              .onClick(() => { this.onSetAdd(true); });
+            Button('减')
+              .fontSize(14)
+              .fontColor(!this.dateIsAdd ? '#FFFFFF' : '#333333')
+              .backgroundColor(!this.dateIsAdd ? this.blue : '#E9E9E9')
+              .borderRadius(6)
+              .layoutWeight(1)
+              .height(34)
+              .onClick(() => { this.onSetAdd(false); });
+          }
+          .width('100%');
+          Column({ space: 6 }) {
+            Text('结果')
+              .fontSize(14)
+              .fontColor(this.mutedText)
+              .width('100%');
+            Text(this.dateOffsetDisplay)
+              .fontSize(20)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.primaryText)
+              .width('100%')
+              .textAlign(TextAlign.Center);
+          }
+          .width('100%')
+          .padding({ top: 12, bottom: 12 })
+          .backgroundColor(this.cardBackground)
+          .borderRadius(8);
+          if (this.showDatePicker === 3) {
+            DatePicker({
+              start: new Date(1, 0, 1),
+              end: new Date(9999, 11, 31),
+              selected: this.dateOffsetFrom
+            })
+              .width('100%')
+              .onDateChange((value: Date) => {
+                this.onSetOffsetFrom(value);
+              });
+            Button('确定')
+              .width('100%')
+              .fontSize(16)
+              .backgroundColor(this.blue)
+              .onClick(() => { this.onHideDatePicker(); });
+          }
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, bottom: 12 });
+      }
+    }
+    .width('100%')
+    .layoutWeight(1);
+  }
+}

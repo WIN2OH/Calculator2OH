@@ -1,0 +1,349 @@
+import { groupDecimalDigits } from '../model/NumberDisplay';
+import { HistorySheetContent } from './HistoryPanel';
+
+@Component
+export struct ScientificView {
+  @Prop display: string = '0';
+  @Prop expression: string = '';
+  @Prop hasMemory: boolean = false;
+  @Prop isDocked: boolean = false;
+  @Prop angleMode: string = 'DEG';
+  @Prop scientificShift: boolean = false;
+  @Prop trigShift: boolean = false;
+  @Prop trigHyp: boolean = false;
+  @Prop showTrigFlyout: boolean = false;
+  @Prop showFuncFlyout: boolean = false;
+  @Prop primaryText: string = '#1A1A1A';
+  @Prop secondaryText: string = '#333333';
+  @Prop mutedText: string = '#999999';
+  @Prop keyBackground: string = '#FFFFFF';
+  @Prop functionBackground: string = '#E9E9E9';
+  @Prop cardBackground: string = '#FFFFFF';
+  @Prop blue: string = '#0067C0';
+  @Prop history: string[] = [];
+  @Prop memoryStack: number[] = [];
+  @Link isHistorySheetOpen: boolean;
+  @Link sidePaneTab: string;
+  onKeyClick: (label: string) => void = (_label: string) => {};
+  onScientificKey: (label: string, kind: string) => void = (_label: string, _kind: string) => {};
+  onToggleAngleMode: () => void = () => {};
+  onToggleScientificNotation: () => void = () => {};
+  onToggleScientificShift: () => void = () => {};
+  onToggleTrigShift: () => void = () => {};
+  onToggleTrigHyp: () => void = () => {};
+  onToggleTrigFlyout: () => void = () => {};
+  onToggleFuncFlyout: () => void = () => {};
+  onFuncFlyoutKey: (label: string) => void = (_label: string) => {};
+  onMemoryClear: () => void = () => {};
+  onMemoryRecall: () => void = () => {};
+  onMemoryAdd: () => void = () => {};
+  onMemorySubtract: () => void = () => {};
+  onMemoryStore: () => void = () => {};
+  onOpenMemoryPanel: () => void = () => {};
+  onRestoreHistory: (index: number) => void = (_index: number) => {};
+  onClearHistory: () => void = () => {};
+  onClearMemory: () => void = () => {};
+
+  @Builder
+  scientificKeypad() {
+    Column({ space: 4 }) {
+      this.operatorPanelRow();
+      this.scientificGridRow(['2nd', 'π', 'e', 'C', '⌫'], ['toggle', 'scientific', 'scientific', 'operator', 'operator']);
+      this.scientificGridRow([this.scientificFunctionLabel(0), '1/x', 'abs', 'exp', 'mod'], ['scientific', 'scientific', 'scientific', 'scientific', 'scientific']);
+      this.scientificGridRow([this.scientificFunctionLabel(1), '(', ')', 'x!', '÷'], ['scientific', 'operator', 'operator', 'scientific', 'operator']);
+      this.scientificGridRow([this.scientificFunctionLabel(2), '7', '8', '9', '×'], ['scientific', 'number', 'number', 'number', 'operator']);
+      this.scientificGridRow([this.scientificFunctionLabel(3), '4', '5', '6', '−'], ['scientific', 'number', 'number', 'number', 'operator']);
+      this.scientificGridRow([this.scientificFunctionLabel(4), '1', '2', '3', '+'], ['scientific', 'number', 'number', 'number', 'operator']);
+      this.scientificGridRow([this.scientificFunctionLabel(5), '±', '0', '.', '='], ['scientific', 'operator', 'number', 'number', 'equals']);
+    }
+    .padding({ left: 6, right: 6, top: 2, bottom: 8 })
+    .layoutWeight(4)
+    .width('100%');
+  }
+
+  @Builder
+  scientificGridRow(labels: string[], kinds: string[]) {
+    Row({ space: 4 }) {
+      ForEach(labels, (label: string, index: number) => {
+        if (label === '2nd') {
+          Button(this.scientificShift ? '2ⁿᵈ' : '2nd')
+            .fontSize(14)
+            .fontColor(this.primaryText)
+            .backgroundColor(this.scientificShift ? '#CFE8FF' : this.functionBackground)
+            .borderRadius(5)
+            .layoutWeight(1)
+            .height('100%')
+            .onClick(() => {
+              this.onToggleScientificShift();
+            });
+        } else {
+          this.scientificKey(label, kinds[index]);
+        }
+      }, (label: string) => label);
+    }
+    .layoutWeight(1)
+    .width('100%');
+  }
+
+  @Builder
+  operatorPanelRow() {
+    Row({ space: 18 }) {
+      Row({ space: 6 }) {
+        Text('△')
+          .fontSize(16)
+          .fontColor(this.secondaryText);
+        Text('三角学')
+          .fontSize(15)
+          .fontColor(this.secondaryText);
+        Text('∨')
+          .fontSize(12)
+          .fontColor(this.mutedText);
+      }
+      .onClick(() => {
+        this.onToggleTrigFlyout();
+      })
+      .bindPopup(this.showTrigFlyout, {
+        builder: () => { this.trigFlyoutContent(); },
+        placement: Placement.Bottom,
+        autoCancel: true,
+        popupColor: '#F1F1F1'
+      });
+
+      Row({ space: 6 }) {
+        Text('ƒ')
+          .fontSize(16)
+          .fontColor(this.secondaryText);
+        Text('函数')
+          .fontSize(15)
+          .fontColor(this.secondaryText);
+        Text('∨')
+          .fontSize(12)
+          .fontColor(this.mutedText);
+      }
+      .onClick(() => {
+        this.onToggleFuncFlyout();
+      })
+      .bindPopup(this.showFuncFlyout, {
+        builder: () => { this.funcFlyoutContent(); },
+        placement: Placement.Bottom,
+        autoCancel: true,
+        popupColor: '#F1F1F1'
+      });
+      Blank();
+    }
+    .height(32)
+    .width('100%')
+    .padding({ left: 12, right: 12 });
+  }
+
+  @Builder
+  trigFlyoutContent() {
+    Row({ space: 8 }) {
+      Column({ space: 6 }) {
+        Button(this.trigShift ? '2ⁿᵈ' : '⁻¹')
+          .fontSize(14)
+          .fontColor(this.primaryText)
+          .backgroundColor(this.trigShift ? '#CFE8FF' : '#FFFFFF')
+          .borderRadius(5)
+          .layoutWeight(1)
+          .width('100%')
+          .onClick(() => {
+            this.onToggleTrigShift();
+          });
+        Button('hyp')
+          .fontSize(14)
+          .fontColor(this.primaryText)
+          .backgroundColor(this.trigHyp ? '#CFE8FF' : '#FFFFFF')
+          .borderRadius(5)
+          .layoutWeight(1)
+          .width('100%')
+          .onClick(() => {
+            this.onToggleTrigHyp();
+          });
+      }
+      .layoutWeight(1)
+      .height('100%');
+
+      ForEach([0, 1, 2], (col: number) => {
+        Column({ space: 6 }) {
+          Button(this.trigFunctionLabel(col))
+            .fontSize(14)
+            .fontColor(this.primaryText)
+            .backgroundColor(this.cardBackground)
+            .borderRadius(5)
+            .layoutWeight(1)
+            .width('100%')
+            .onClick(() => this.onScientificKey(this.trigFunctionLabel(col), 'scientific'));
+          Button(this.trigFunctionLabel(col + 3))
+            .fontSize(14)
+            .fontColor(this.primaryText)
+            .backgroundColor(this.cardBackground)
+            .borderRadius(5)
+            .layoutWeight(1)
+            .width('100%')
+            .onClick(() => this.onScientificKey(this.trigFunctionLabel(col + 3), 'scientific'));
+        }
+        .layoutWeight(1)
+        .height('100%');
+      }, (col: number) => 'trigcol' + col.toString());
+    }
+    .padding(8)
+    .width(300)
+    .height(96);
+  }
+
+  @Builder
+  funcFlyoutContent() {
+    Column({ space: 6 }) {
+      Row({ space: 6 }) {
+        ForEach(['abs', 'floor', 'ceil'], (label: string) => {
+          Button(label)
+            .fontSize(14)
+            .fontColor(this.primaryText)
+            .backgroundColor(this.cardBackground)
+            .borderRadius(5)
+            .layoutWeight(1)
+            .height('100%')
+            .onClick(() => this.onFuncFlyoutKey(label));
+        }, (label: string) => 'func' + label);
+      }
+      .layoutWeight(1)
+      .width('100%');
+      Row({ space: 6 }) {
+        ForEach(['rand', 'DMS', 'DEG'], (label: string) => {
+          Button(label)
+            .fontSize(14)
+            .fontColor(this.primaryText)
+            .backgroundColor(this.cardBackground)
+            .borderRadius(5)
+            .layoutWeight(1)
+            .height('100%')
+            .onClick(() => this.onFuncFlyoutKey(label));
+        }, (label: string) => 'funcrow2' + label);
+      }
+      .layoutWeight(1)
+      .width('100%');
+    }
+    .padding(8)
+    .width(280)
+    .height(96);
+  }
+
+  @Builder
+  scientificKey(label: string, kind: string = 'operator') {
+    Button(label)
+      .layoutWeight(1)
+      .fontSize(kind === 'equals' ? 22 : (kind === 'operator' ? 18 : 18))
+      .fontColor(kind === 'equals' ? '#FFFFFF' : '#1A1A1A')
+      .backgroundColor(kind === 'equals' ? this.blue : (kind === 'number' ? this.keyBackground : this.functionBackground))
+      .borderRadius(5)
+      .height('100%')
+      .onClick(() => this.onScientificKey(label, kind));
+  }
+
+  private scientificFunctionLabel(index: number): string {
+    const defaultLabels: string[] = ['x²', '√x', 'xʸ', '10ˣ', 'log', 'ln'];
+    const shiftLabels: string[] = ['x³', '∛x', 'ʸ√x', '2ˣ', 'logᵧ', 'eˣ'];
+    return this.scientificShift ? shiftLabels[index] : defaultLabels[index];
+  }
+
+  private trigFunctionLabel(index: number): string {
+    const base: string[] = this.trigHyp
+      ? ['sinh', 'cosh', 'tanh', 'sech', 'csch', 'coth']
+      : ['sin', 'cos', 'tan', 'sec', 'csc', 'cot'];
+    if (!this.trigShift) return base[index];
+    const inverses: string[] = ['⁻¹'];
+    return base[index] + inverses[0];
+  }
+
+  private displayFontSize(text: string): number {
+    const len = text.length;
+    if (len <= 9) return 42;
+    if (len <= 12) return 36;
+    if (len <= 15) return 30;
+    return 24;
+  }
+
+  build() {
+    Column() {
+      Column() {
+        Text(this.expression)
+          .fontSize(16)
+          .fontColor(this.mutedText)
+          .textAlign(TextAlign.End)
+          .width('100%')
+          .height(26);
+        Text(groupDecimalDigits(this.display))
+          .fontSize(this.displayFontSize(this.display))
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.primaryText)
+          .textAlign(TextAlign.End)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+          .height(60);
+      }
+      .justifyContent(FlexAlign.End)
+      .alignItems(HorizontalAlign.End)
+      .padding({ left: 20, right: 20, top: 8, bottom: 8 })
+      .layoutWeight(1.2)
+      .width('100%');
+
+      Row({ space: 14 }) {
+        Text(this.angleMode)
+          .fontSize(13)
+          .fontColor(this.mutedText)
+          .padding({ left: 14, right: 8 })
+          .onClick(() => this.onToggleAngleMode());
+        Text('F-E')
+          .fontSize(13)
+          .fontColor(this.mutedText)
+          .padding({ left: 8, right: 8 })
+          .onClick(() => this.onToggleScientificNotation());
+        Blank();
+      }
+      .height(24)
+      .width('100%');
+
+      Row({ space: 4 }) {
+        Text('MC').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryClear());
+        Text('MR').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryRecall());
+        Text('M+').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryAdd());
+        Text('M−').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemorySubtract());
+        Text('MS').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryStore());
+        if (!this.isDocked) {
+          Text('M▾')
+            .fontSize(14)
+            .fontColor(this.hasMemory ? this.primaryText : this.mutedText)
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center)
+            .onClick(() => { if (this.hasMemory) this.onOpenMemoryPanel(); });
+        }
+      }
+      .height(34)
+      .width('100%')
+      .padding({ left: 14, right: 14 });
+
+      this.scientificKeypad();
+    }
+    .bindSheet($$this.isHistorySheetOpen, this.historySheet(), {
+      height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: this.cardBackground
+    });
+  }
+
+  @Builder
+  historySheet() {
+    HistorySheetContent({
+      sidePaneTab: this.sidePaneTab,
+      history: this.history,
+      memoryStack: this.memoryStack,
+      primaryText: this.primaryText,
+      secondaryText: this.secondaryText,
+      mutedText: this.mutedText,
+      blue: this.blue,
+      onRestoreHistory: (index: number) => this.onRestoreHistory(index),
+      onClearHistory: () => this.onClearHistory(),
+      onClearMemory: () => this.onClearMemory()
+    })
+  }
+}

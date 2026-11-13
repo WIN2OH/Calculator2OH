@@ -1,8 +1,15 @@
 import { CalculatorEngine } from '../model/CalculatorEngine';
 import { ProgrammerEngine } from '../model/ProgrammerEngine';
-import { UnitConverterEngine, UNIT_CATEGORIES, UnitDefinition, UnitCategory } from '../model/UnitConverterEngine';
+import { UnitConverterEngine, UNIT_CATEGORIES, UnitCategory } from '../model/UnitConverterEngine';
 import { DateCalcEngine } from '../model/DateCalcEngine';
 import { groupDecimalDigits } from '../model/NumberDisplay';
+import { SettingsView } from './SettingsView';
+import { HistoryPanel } from './HistoryPanel';
+import { StandardView } from './StandardView';
+import { ScientificView } from './ScientificView';
+import { ProgrammerView } from './ProgrammerView';
+import { ConverterView } from './ConverterView';
+import { DateCalcView } from './DateCalcView';
 
 @Entry
 @Component
@@ -104,321 +111,6 @@ struct Index {
     }
   }
 
-  @Builder
-  calculatorKey(label: string, kind: string = 'number') {
-    Button(label)
-      .layoutWeight(1)
-      .fontSize(kind === 'equals' ? 24 : 20)
-      .fontColor(kind === 'equals' ? '#FFFFFF' : '#1A1A1A')
-      .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(kind === 'equals' ? this.blue : (kind === 'operator' ? this.functionBackground : this.keyBackground))
-      .borderRadius(8)
-      .height('100%')
-      .onClick(() => this.handleKey(label));
-  }
-
-  @Builder
-  scientificKeypad() {
-    Column({ space: 4 }) {
-      this.operatorPanelRow();
-      this.scientificGridRow(['2nd', 'π', 'e', 'C', '⌫'], ['toggle', 'scientific', 'scientific', 'operator', 'operator']);
-      this.scientificGridRow([this.scientificFunctionLabel(0), '1/x', 'abs', 'exp', 'mod'], ['scientific', 'scientific', 'scientific', 'scientific', 'scientific']);
-      this.scientificGridRow([this.scientificFunctionLabel(1), '(', ')', 'x!', '÷'], ['scientific', 'operator', 'operator', 'scientific', 'operator']);
-      this.scientificGridRow([this.scientificFunctionLabel(2), '7', '8', '9', '×'], ['scientific', 'number', 'number', 'number', 'operator']);
-      this.scientificGridRow([this.scientificFunctionLabel(3), '4', '5', '6', '−'], ['scientific', 'number', 'number', 'number', 'operator']);
-      this.scientificGridRow([this.scientificFunctionLabel(4), '1', '2', '3', '+'], ['scientific', 'number', 'number', 'number', 'operator']);
-      this.scientificGridRow([this.scientificFunctionLabel(5), '±', '0', '.', '='], ['scientific', 'operator', 'number', 'number', 'equals']);
-    }
-    .padding({ left: 6, right: 6, top: 2, bottom: 8 })
-    .layoutWeight(4)
-    .width('100%');
-  }
-
-  @Builder
-  scientificGridRow(labels: string[], kinds: string[]) {
-    Row({ space: 4 }) {
-      ForEach(labels, (label: string, index: number) => {
-        if (label === '2nd') {
-          Button(this.scientificShift ? '2ⁿᵈ' : '2nd')
-            .fontSize(14)
-            .fontColor(this.primaryText)
-            .backgroundColor(this.scientificShift ? '#CFE8FF' : this.functionBackground)
-            .borderRadius(5)
-            .layoutWeight(1)
-            .height('100%')
-            .onClick(() => {
-              this.scientificShift = !this.scientificShift;
-            });
-        } else {
-          this.scientificKey(label, kinds[index]);
-        }
-      }, (label: string) => label);
-    }
-    .layoutWeight(1)
-    .width('100%');
-  }
-
-  @Builder
-  operatorPanelRow() {
-    Row({ space: 18 }) {
-      Row({ space: 6 }) {
-        Text('△')
-          .fontSize(16)
-          .fontColor(this.secondaryText);
-        Text('三角学')
-          .fontSize(15)
-          .fontColor(this.secondaryText);
-        Text('∨')
-          .fontSize(12)
-          .fontColor(this.mutedText);
-      }
-      .onClick(() => {
-        this.showTrigFlyout = !this.showTrigFlyout;
-        this.showFuncFlyout = false;
-      })
-      .bindPopup(this.showTrigFlyout, {
-        builder: () => { this.trigFlyoutContent(); },
-        placement: Placement.Bottom,
-        autoCancel: true,
-        popupColor: '#F1F1F1'
-      });
-
-      Row({ space: 6 }) {
-        Text('ƒ')
-          .fontSize(16)
-          .fontColor(this.secondaryText);
-        Text('函数')
-          .fontSize(15)
-          .fontColor(this.secondaryText);
-        Text('∨')
-          .fontSize(12)
-          .fontColor(this.mutedText);
-      }
-      .onClick(() => {
-        this.showFuncFlyout = !this.showFuncFlyout;
-        this.showTrigFlyout = false;
-      })
-      .bindPopup(this.showFuncFlyout, {
-        builder: () => { this.funcFlyoutContent(); },
-        placement: Placement.Bottom,
-        autoCancel: true,
-        popupColor: '#F1F1F1'
-      });
-      Blank();
-    }
-    .height(32)
-    .width('100%')
-    .padding({ left: 12, right: 12 });
-  }
-
-  @Builder
-  trigFlyoutContent() {
-    Row({ space: 8 }) {
-      Column({ space: 6 }) {
-        Button(this.trigShift ? '2ⁿᵈ' : '⁻¹')
-          .fontSize(14)
-          .fontColor(this.primaryText)
-          .backgroundColor(this.trigShift ? '#CFE8FF' : '#FFFFFF')
-          .borderRadius(5)
-          .layoutWeight(1)
-          .width('100%')
-          .onClick(() => {
-            this.trigShift = !this.trigShift;
-          });
-        Button('hyp')
-          .fontSize(14)
-          .fontColor(this.primaryText)
-          .backgroundColor(this.trigHyp ? '#CFE8FF' : '#FFFFFF')
-          .borderRadius(5)
-          .layoutWeight(1)
-          .width('100%')
-          .onClick(() => {
-            this.trigHyp = !this.trigHyp;
-          });
-      }
-      .layoutWeight(1)
-      .height('100%');
-
-      ForEach([0, 1, 2], (col: number) => {
-        Column({ space: 6 }) {
-          Button(this.trigFunctionLabel(col))
-            .fontSize(14)
-            .fontColor(this.primaryText)
-            .backgroundColor(this.cardBackground)
-            .borderRadius(5)
-            .layoutWeight(1)
-            .width('100%')
-            .onClick(() => this.handleScientificRowKey(this.trigFunctionLabel(col), 'scientific'));
-          Button(this.trigFunctionLabel(col + 3))
-            .fontSize(14)
-            .fontColor(this.primaryText)
-            .backgroundColor(this.cardBackground)
-            .borderRadius(5)
-            .layoutWeight(1)
-            .width('100%')
-            .onClick(() => this.handleScientificRowKey(this.trigFunctionLabel(col + 3), 'scientific'));
-        }
-        .layoutWeight(1)
-        .height('100%');
-      }, (col: number) => 'trigcol' + col.toString());
-    }
-    .padding(8)
-    .width(300)
-    .height(96);
-  }
-
-  @Builder
-  funcFlyoutContent() {
-    Column({ space: 6 }) {
-      Row({ space: 6 }) {
-        ForEach(['abs', 'floor', 'ceil'], (label: string) => {
-          Button(label)
-            .fontSize(14)
-            .fontColor(this.primaryText)
-            .backgroundColor(this.cardBackground)
-            .borderRadius(5)
-            .layoutWeight(1)
-            .height('100%')
-            .onClick(() => this.handleFuncFlyoutKey(label));
-        }, (label: string) => 'func' + label);
-      }
-      .layoutWeight(1)
-      .width('100%');
-      Row({ space: 6 }) {
-        ForEach(['rand', 'DMS', 'DEG'], (label: string) => {
-          Button(label)
-            .fontSize(14)
-            .fontColor(this.primaryText)
-            .backgroundColor(this.cardBackground)
-            .borderRadius(5)
-            .layoutWeight(1)
-            .height('100%')
-            .onClick(() => this.handleFuncFlyoutKey(label));
-        }, (label: string) => 'funcrow2' + label);
-      }
-      .layoutWeight(1)
-      .width('100%');
-    }
-    .padding(8)
-    .width(280)
-    .height(96);
-  }
-
-  @Builder
-  scientificFunctionColumn() {
-    Column({ space: 4 }) {
-      this.scientificKey(this.scientificFunctionLabel(0), 'scientific');
-      this.scientificKey(this.scientificFunctionLabel(1), 'scientific');
-      this.scientificKey(this.scientificFunctionLabel(2), 'scientific');
-      this.scientificKey(this.scientificFunctionLabel(3), 'scientific');
-      this.scientificKey(this.scientificFunctionLabel(4), 'scientific');
-      this.scientificKey(this.scientificFunctionLabel(5), 'scientific');
-    }
-    .layoutWeight(1)
-    .width('100%')
-    .height('100%');
-  }
-
-  @Builder
-  keypadRow(labels: string[], kind: string) {
-    Row({ space: 4 }) {
-      ForEach(labels, (label: string) => {
-        this.scientificKey(label, kind);
-      }, (label: string) => kind + label);
-    }
-    .layoutWeight(1)
-    .width('100%');
-  }
-
-  @Builder
-  functionRow(labels: string[], kinds: string[]) {
-    Row({ space: 4 }) {
-      ForEach(labels, (label: string, index: number) => {
-        if (label === '2nd') {
-          Button(this.scientificShift ? '2ⁿᵈ' : '2nd')
-            .fontSize(14)
-            .fontColor(this.primaryText)
-            .backgroundColor(this.scientificShift ? '#CFE8FF' : this.functionBackground)
-            .borderRadius(5)
-            .layoutWeight(1)
-            .height('100%')
-            .onClick(() => {
-              this.scientificShift = !this.scientificShift;
-            });
-        } else {
-          Button(label)
-            .fontSize(kinds[index] === 'operator' ? 18 : 14)
-            .fontColor(this.primaryText)
-            .backgroundColor(this.angleMode === label ? '#CFE8FF' : this.functionBackground)
-            .borderRadius(5)
-            .layoutWeight(1)
-            .height('100%')
-            .onClick(() => this.handleScientificRowKey(label, kinds[index]));
-        }
-      }, (label: string) => label);
-    }
-    .layoutWeight(1)
-    .height(44)
-    .width('100%');
-  }
-
-  @Builder
-  scientificKey(label: string, kind: string = 'operator') {
-    Button(label)
-      .layoutWeight(1)
-      .fontSize(kind === 'equals' ? 22 : (kind === 'operator' ? 18 : 18))
-      .fontColor(kind === 'equals' ? '#FFFFFF' : '#1A1A1A')
-      .backgroundColor(kind === 'equals' ? this.blue : (kind === 'number' ? this.keyBackground : this.functionBackground))
-      .borderRadius(5)
-      .height('100%')
-      .onClick(() => this.handleScientificRowKey(label, kind));
-  }
-
-  private scientificFunctionLabel(index: number): string {
-    const defaultLabels: string[] = ['x²', '√x', 'xʸ', '10ˣ', 'log', 'ln'];
-    const shiftLabels: string[] = ['x³', '∛x', 'ʸ√x', '2ˣ', 'logᵧ', 'eˣ'];
-    return this.scientificShift ? shiftLabels[index] : defaultLabels[index];
-  }
-
-  private trigFunctionLabel(index: number): string {
-    const base: string[] = this.trigHyp
-      ? ['sinh', 'cosh', 'tanh', 'sech', 'csch', 'coth']
-      : ['sin', 'cos', 'tan', 'sec', 'csc', 'cot'];
-    if (!this.trigShift) return base[index];
-    const inverses: string[] = ['⁻¹'];
-    return base[index] + inverses[0];
-  }
-
-  private handleFuncFlyoutKey(label: string): void {
-    if (label === 'DMS' || label === 'DEG') {
-      this.showFuncFlyout = false;
-      return;
-    }
-    this.handleScientificRowKey(label, 'scientific');
-    this.showFuncFlyout = false;
-  }
-
-  private toggleTrigFlyout(): void {
-    this.showTrigFlyout = !this.showTrigFlyout;
-    this.showFuncFlyout = false;
-  }
-
-  private toggleFuncFlyout(): void {
-    this.showFuncFlyout = !this.showFuncFlyout;
-    this.showTrigFlyout = false;
-  }
-
-  @Builder
-  keyRow(labels: string[], kinds: string[]) {
-    Row({ space: 8 }) {
-      ForEach(labels, (label: string, index: number) => {
-        this.calculatorKey(label, kinds[index]);
-      }, (label: string) => label);
-    }
-    .layoutWeight(1)
-    .width('100%');
-  }
-
   build() {
     SideBarContainer(SideBarContainerType.Overlay) {
       Column() {
@@ -487,94 +179,185 @@ struct Index {
         .padding({ left: 12, right: 8 });
 
         if (this.settingsMode) {
-          this.settingsBody();
+          SettingsView({
+            appTheme: this.appTheme,
+            primaryText: this.primaryText,
+            mutedText: this.mutedText,
+            cardBackground: this.cardBackground,
+            dividerColor: this.dividerColor,
+            blue: this.blue,
+            onThemeChange: (theme: string) => {
+              this.appTheme = theme;
+              this.applyTheme(theme);
+            }
+          })
         }
 
       if (this.programmerMode) {
-        this.programmerBody();
+        ProgrammerView({
+          progDisplay: this.progDisplay,
+          progExpression: this.progExpression,
+          progRadix: this.progRadix,
+          progBitWidth: this.progBitWidth,
+          progHexEnabled: this.progHexEnabled,
+          progBits: this.progBits,
+          primaryText: this.primaryText,
+          mutedText: this.mutedText,
+          keyBackground: this.keyBackground,
+          functionBackground: this.functionBackground,
+          blue: this.blue,
+          onKey: (label: string, kind: string) => this.handleProgrammerKey(label, kind),
+          onSetRadix: (radix: number) => this.setProgRadix(radix),
+          onSetBitWidth: (width: number) => this.setProgBitWidth(width),
+          onToggleBit: (bitPos: number) => this.toggleProgBit(bitPos)
+        })
       } else if (this.converterMode) {
-        this.converterBody();
+        ConverterView({
+          unitCategory: this.unitCategory,
+          unitFrom: this.unitFrom,
+          unitTo: this.unitTo,
+          unitInput: this.unitInput,
+          unitOutput: this.unitOutput,
+          showUnitFromPicker: this.showUnitFromPicker,
+          showUnitToPicker: this.showUnitToPicker,
+          isDocked: this.isDocked,
+          primaryText: this.primaryText,
+          secondaryText: this.secondaryText,
+          mutedText: this.mutedText,
+          functionBackground: this.functionBackground,
+          onUnitKey: (label: string, kind: string) => this.handleUnitKey(label, kind),
+          onSetUnitFrom: (key: string) => this.setUnitFrom(key),
+          onSetUnitTo: (key: string) => this.setUnitTo(key),
+          onToggleFromPicker: () => {
+            this.showUnitToPicker = false;
+            this.showUnitFromPicker = !this.showUnitFromPicker;
+          },
+          onToggleToPicker: () => {
+            this.showUnitFromPicker = false;
+            this.showUnitToPicker = !this.showUnitToPicker;
+          },
+          onCloseFromPicker: () => { this.showUnitFromPicker = false; },
+          onCloseToPicker: () => { this.showUnitToPicker = false; }
+        })
       } else if (this.dateMode) {
-        this.dateCalculatorBody();
+        DateCalcView({
+          dateCalcType: this.dateCalcType,
+          dateFrom: this.dateFrom,
+          dateTo: this.dateTo,
+          dateOffsetFrom: this.dateOffsetFrom,
+          dateYearOffset: this.dateYearOffset,
+          dateMonthOffset: this.dateMonthOffset,
+          dateDayOffset: this.dateDayOffset,
+          dateIsAdd: this.dateIsAdd,
+          dateDiffDisplay: this.dateDiffDisplay,
+          dateOffsetDisplay: this.dateOffsetDisplay,
+          showDatePicker: this.showDatePicker,
+          primaryText: this.primaryText,
+          secondaryText: this.secondaryText,
+          mutedText: this.mutedText,
+          cardBackground: this.cardBackground,
+          blue: this.blue,
+          onToggleCalcType: () => {
+            this.dateCalcType = this.dateCalcType === 'diff' ? 'offset' : 'diff';
+            this.syncDateState();
+          },
+          onShowDatePicker: (which: number) => { this.showDatePicker = which; },
+          onHideDatePicker: () => { this.showDatePicker = 0; },
+          onSetFrom: (d: Date) => {
+            this.dateEngine.setFromDate(d);
+            this.dateFrom = d;
+            this.syncDateState();
+          },
+          onSetTo: (d: Date) => {
+            this.dateEngine.setToDate(d);
+            this.dateTo = d;
+            this.syncDateState();
+          },
+          onSetOffsetFrom: (d: Date) => {
+            this.dateEngine.setOffsetFromDate(d);
+            this.dateOffsetFrom = d;
+            this.syncDateState();
+          },
+          onSetYearOffset: (v: number) => { this.dateEngine.setYearOffset(v); this.syncDateState(); },
+          onSetMonthOffset: (v: number) => { this.dateEngine.setMonthOffset(v); this.syncDateState(); },
+          onSetDayOffset: (v: number) => { this.dateEngine.setDayOffset(v); this.syncDateState(); },
+          onSetAdd: (isAdd: boolean) => {
+            this.dateEngine.setAddDirection(isAdd);
+            this.dateIsAdd = isAdd;
+            this.syncDateState();
+          }
+        })
+      } else if (this.scientificMode) {
+        ScientificView({
+          display: this.display,
+          expression: this.expression,
+          hasMemory: this.hasMemory,
+          isDocked: this.isDocked,
+          angleMode: this.angleMode,
+          scientificShift: this.scientificShift,
+          trigShift: this.trigShift,
+          trigHyp: this.trigHyp,
+          showTrigFlyout: this.showTrigFlyout,
+          showFuncFlyout: this.showFuncFlyout,
+          primaryText: this.primaryText,
+          secondaryText: this.secondaryText,
+          mutedText: this.mutedText,
+          keyBackground: this.keyBackground,
+          functionBackground: this.functionBackground,
+          cardBackground: this.cardBackground,
+          blue: this.blue,
+          history: this.history,
+          memoryStack: this.memoryStack,
+          isHistorySheetOpen: this.isHistorySheetOpen,
+          sidePaneTab: this.sidePaneTab,
+          onKeyClick: (label: string) => this.handleKey(label),
+          onScientificKey: (label: string, kind: string) => this.handleScientificRowKey(label, kind),
+          onToggleAngleMode: () => this.toggleAngleMode(),
+          onToggleScientificNotation: () => this.toggleScientificNotation(),
+          onToggleScientificShift: () => { this.scientificShift = !this.scientificShift; },
+          onToggleTrigShift: () => { this.trigShift = !this.trigShift; },
+          onToggleTrigHyp: () => { this.trigHyp = !this.trigHyp; },
+          onToggleTrigFlyout: () => this.toggleTrigFlyout(),
+          onToggleFuncFlyout: () => this.toggleFuncFlyout(),
+          onFuncFlyoutKey: (label: string) => this.handleFuncFlyoutKey(label),
+          onMemoryClear: () => this.clearMemory(),
+          onMemoryRecall: () => this.recallMemory(),
+          onMemoryAdd: () => this.memoryAdd(),
+          onMemorySubtract: () => this.memorySubtract(),
+          onMemoryStore: () => this.memoryStore(),
+          onOpenMemoryPanel: () => this.openMemoryPanel(),
+          onRestoreHistory: (index: number) => this.restoreHistoryItem(index),
+          onClearHistory: () => this.clearHistory(),
+          onClearMemory: () => this.clearMemory()
+        })
       } else {
-      Column() {
-        Text(this.expression)
-          .fontSize(16)
-          .fontColor(this.mutedText)
-          .textAlign(TextAlign.End)
-          .width('100%')
-          .height(26);
-        Text(groupDecimalDigits(this.display))
-          .fontSize(this.displayFontSize(this.display))
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.primaryText)
-          .textAlign(TextAlign.End)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
-          .height(60);
-      }
-      .justifyContent(FlexAlign.End)
-      .alignItems(HorizontalAlign.End)
-      .padding({ left: 20, right: 20, top: 8, bottom: 8 })
-      .layoutWeight(1.2)
-      .width('100%');
-
-      if (this.scientificMode) {
-        Row({ space: 14 }) {
-          Text(this.angleMode)
-            .fontSize(13)
-            .fontColor(this.mutedText)
-            .padding({ left: 14, right: 8 })
-            .onClick(() => this.toggleAngleMode());
-          Text('F-E')
-            .fontSize(13)
-            .fontColor(this.mutedText)
-            .padding({ left: 8, right: 8 })
-            .onClick(() => this.toggleScientificNotation());
-          Blank();
-        }
-        .height(24)
-        .width('100%');
-      }
-
-      Row({ space: 4 }) {
-        Text('MC').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.clearMemory());
-        Text('MR').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.recallMemory());
-        Text('M+').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memoryAdd());
-        Text('M−').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memorySubtract());
-        Text('MS').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.memoryStore());
-        if (!this.isDocked) {
-          Text('M▾')
-            .fontSize(14)
-            .fontColor(this.hasMemory ? this.primaryText : this.mutedText)
-            .layoutWeight(1)
-            .textAlign(TextAlign.Center)
-            .onClick(() => { if (this.hasMemory) this.openMemoryPanel(); });
-        }
-      }
-      .height(34)
-      .width('100%')
-      .padding({ left: 14, right: 14 });
-
-      if (this.scientificMode) {
-        this.scientificKeypad();
-      } else {
-        Column({ space: 8 }) {
-          this.keyRow(['%', 'CE', 'C', '⌫'], ['operator', 'operator', 'operator', 'operator']);
-          this.keyRow(['1/x', 'x²', '√x', '÷'], ['operator', 'operator', 'operator', 'operator']);
-          this.keyRow(['7', '8', '9', '×'], ['number', 'number', 'number', 'operator']);
-          this.keyRow(['4', '5', '6', '−'], ['number', 'number', 'number', 'operator']);
-          this.keyRow(['1', '2', '3', '+'], ['number', 'number', 'number', 'operator']);
-          this.keyRow(['±', '0', '.', '='], ['operator', 'number', 'number', 'equals']);
-        }
-        .padding({ left: 12, right: 12, top: 8, bottom: 14 })
-        .layoutWeight(4)
-        .width('100%')
-        .bindSheet($$this.isHistorySheetOpen, this.historySheetContent(), {
-          height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: this.cardBackground
-        });
-      }
+        StandardView({
+          display: this.display,
+          expression: this.expression,
+          hasMemory: this.hasMemory,
+          isDocked: this.isDocked,
+          primaryText: this.primaryText,
+          mutedText: this.mutedText,
+          keyBackground: this.keyBackground,
+          functionBackground: this.functionBackground,
+          cardBackground: this.cardBackground,
+          blue: this.blue,
+          isHistorySheetOpen: this.isHistorySheetOpen,
+          sidePaneTab: this.sidePaneTab,
+          history: this.history,
+          memoryStack: this.memoryStack,
+          secondaryText: this.secondaryText,
+          onKeyClick: (label: string) => this.handleKey(label),
+          onMemoryClear: () => this.clearMemory(),
+          onMemoryRecall: () => this.recallMemory(),
+          onMemoryAdd: () => this.memoryAdd(),
+          onMemorySubtract: () => this.memorySubtract(),
+          onMemoryStore: () => this.memoryStore(),
+          onOpenMemoryPanel: () => this.openMemoryPanel(),
+          onRestoreHistory: (index: number) => this.restoreHistoryItem(index),
+          onClearHistory: () => this.clearHistory(),
+          onClearMemory: () => this.clearMemory()
+        })
       }
     }
     .backgroundColor(this.pageBackground)
@@ -582,88 +365,20 @@ struct Index {
     .height('100%')
     .padding({ top: 8 });
       if (this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode) {
-        Column() {
-          Row({ space: 24 }) {
-            Column() {
-              Text('历史记录')
-                .fontSize(18)
-                .fontColor(this.sidePaneTab === '历史记录' ? '#1A1A1A' : '#666666')
-                .onClick(() => this.sidePaneTab = '历史记录');
-              if (this.sidePaneTab === '历史记录') {
-                Divider().color(this.blue).strokeWidth(3).width(24).margin({ top: 8 });
-              }
-            }
-            Column() {
-              Text('记忆')
-                .fontSize(18)
-                .fontColor(this.sidePaneTab === '记忆' ? '#1A1A1A' : '#666666')
-                .onClick(() => this.sidePaneTab = '记忆');
-              if (this.sidePaneTab === '记忆') {
-                Divider().color(this.blue).strokeWidth(3).width(24).margin({ top: 8 });
-              }
-            }
-            Blank();
-          }
-          .height(50)
-          .width('100%')
-          .padding({ left: 20, right: 16, top: 10 });
-
-          if (this.sidePaneTab === '历史记录') {
-            if (this.history.length === 0) {
-              Text('尚无历史记录。')
-                .fontSize(16)
-                .fontColor(this.mutedText)
-                .width('100%')
-                .padding({ left: 20, top: 24 });
-            } else {
-              List() {
-                ForEach(this.history, (item: string, index: number) => {
-                  ListItem() {
-                    Text(item)
-                      .fontSize(17)
-                      .fontColor(this.secondaryText)
-                      .textAlign(TextAlign.End)
-                      .width('100%')
-                      .padding({ left: 16, right: 16, top: 14, bottom: 14 })
-                      .onClick(() => this.restoreHistoryItem(index));
-                  }
-                }, (item: string, index: number) => index.toString() + item);
-              }
-              .layoutWeight(1)
-              .width('100%');
-              Text('清空历史记录')
-                .fontSize(15)
-                .fontColor(this.blue)
-                .width('100%')
-                .padding({ left: 20, top: 10, bottom: 14 })
-                .onClick(() => this.clearHistory());
-            }
-          } else if (this.memoryStack.length > 0) {
-            List() {
-              ForEach(this.memoryStack, (item: number, index: number) => {
-                ListItem() {
-                  Text(groupDecimalDigits(item.toString()))
-                    .fontSize(18)
-                    .fontColor(this.secondaryText)
-                    .textAlign(TextAlign.End)
-                    .width('100%')
-                    .padding({ left: 20, right: 20, top: 18 });
-                }
-              }, (item: number, index: number) => index.toString() + item.toString());
-            }
-            .layoutWeight(1)
-            .width('100%');
-          } else {
-            Text('尚无记忆。')
-              .fontSize(16)
-              .fontColor(this.mutedText)
-              .width('100%')
-              .padding({ left: 20, top: 24 });
-          }
-        }
-        .height('100%')
-        .width(this.isUltraWide ? '32%' : '40%')
-        .backgroundColor(this.historyPaneBackground);
+        HistoryPanel({
+          sidePaneTab: this.sidePaneTab,
+          history: this.history,
+          memoryStack: this.memoryStack,
+          primaryText: this.primaryText,
+          secondaryText: this.secondaryText,
+          mutedText: this.mutedText,
+          historyPaneBackground: this.historyPaneBackground,
+          isUltraWide: this.isUltraWide,
+          blue: this.blue,
+          onRestoreHistory: (index: number) => this.restoreHistoryItem(index),
+          onClearHistory: () => this.clearHistory(),
+          onClearMemory: () => this.clearMemory()
+        })
       }
     }
     .backgroundColor(this.pageBackground)
@@ -701,6 +416,25 @@ struct Index {
     this.syncEngineState();
   }
 
+  private handleFuncFlyoutKey(label: string): void {
+    if (label === 'DMS' || label === 'DEG') {
+      this.showFuncFlyout = false;
+      return;
+    }
+    this.handleScientificRowKey(label, 'scientific');
+    this.showFuncFlyout = false;
+  }
+
+  private toggleTrigFlyout(): void {
+    this.showTrigFlyout = !this.showTrigFlyout;
+    this.showFuncFlyout = false;
+  }
+
+  private toggleFuncFlyout(): void {
+    this.showFuncFlyout = !this.showFuncFlyout;
+    this.showTrigFlyout = false;
+  }
+
   private handleScientificRowKey(label: string, kind: string): void {
     if (label === '2nd') return;
     if (label === '(') {
@@ -730,95 +464,6 @@ struct Index {
   private toggleScientificNotation(): void {
     this.engine.toggleScientificNotation();
     this.syncEngineState();
-  }
-
-  private toggleScientificMode(): void {
-    this.scientificMode = !this.scientificMode;
-    this.showHistoryPanel = false;
-  }
-
-  @Builder
-  historySheetContent() {
-    Column() {
-      Row({ space: 24 }) {
-        Text('历史记录')
-          .fontSize(18)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.sidePaneTab === '历史记录' ? this.primaryText : this.mutedText)
-          .onClick(() => this.sidePaneTab = '历史记录');
-        Text('记忆')
-          .fontSize(18)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.sidePaneTab === '记忆' ? this.primaryText : this.mutedText)
-          .onClick(() => this.sidePaneTab = '记忆');
-        Blank();
-        SymbolGlyph($r('sys.symbol.trash'))
-          .fontSize(20)
-          .fontColor([(this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.blue : this.mutedText])
-          .onClick(() => this.sidePaneTab === '历史记录' ? this.clearHistory() : this.clearMemory());
-      }
-      .height(48)
-      .width('100%')
-      .padding({ left: 16, right: 16 });
-      if (this.sidePaneTab === '历史记录' && this.history.length === 0) {
-        Text('尚无历史记录。')
-          .fontSize(15)
-          .fontColor(this.mutedText)
-          .width('100%')
-          .textAlign(TextAlign.Center)
-          .layoutWeight(1);
-      } else if (this.sidePaneTab === '历史记录') {
-        List() {
-          ForEach(this.history, (item: string, index: number) => {
-            ListItem() {
-              Text(item)
-                .fontSize(17)
-                .fontColor(this.secondaryText)
-                .textAlign(TextAlign.End)
-                .width('100%')
-                .padding({ left: 16, right: 16, top: 16, bottom: 16 })
-                .onClick(() => this.restoreHistoryItem(index))
-            }
-          }, (item: string, index: number) => index.toString() + item);
-        }
-        .layoutWeight(1)
-        .width('100%');
-      } else if (this.memoryStack.length > 0) {
-        List() {
-          ForEach(this.memoryStack, (item: number, index: number) => {
-            ListItem() {
-              Text(groupDecimalDigits(item.toString()))
-                .fontSize(24)
-                .fontColor(this.secondaryText)
-                .textAlign(TextAlign.End)
-                .width('100%')
-                .padding({ left: 16, right: 16, top: 16 })
-            }
-          }, (item: number, index: number) => index.toString() + item.toString());
-        }
-        .layoutWeight(1)
-        .width('100%');
-      } else {
-        Text('尚无记忆')
-          .fontSize(15)
-          .fontColor(this.mutedText)
-          .width('100%')
-          .textAlign(TextAlign.Center)
-          .layoutWeight(1);
-      }
-    }
-    .width('100%')
-    .height(420);
-  }
-
-
-
-  private displayFontSize(text: string): number {
-    const len = text.length;
-    if (len <= 9) return 42;
-    if (len <= 12) return 36;
-    if (len <= 15) return 30;
-    return 24;
   }
 
   private syncEngineState(): void {
@@ -1016,117 +661,6 @@ struct Index {
     return this.currentModeLabel();
   }
 
-  @Builder
-  settingsBody() {
-    Column() {
-      Text('设置')
-        .fontSize(24)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.primaryText)
-        .width('100%')
-        .padding({ left: 20, top: 20, bottom: 16 });
-
-      Scroll() {
-        Column() {
-          Text('外观')
-            .fontSize(14)
-            .fontColor(this.mutedText)
-            .width('100%')
-            .padding({ left: 20, top: 8, bottom: 8 });
-
-          Column() {
-            Row() {
-              Text('应用程序主题')
-                .fontSize(16)
-                .fontColor(this.primaryText);
-              Blank();
-              Text(this.appTheme)
-                .fontSize(14)
-                .fontColor(this.mutedText);
-            }
-            .width('100%')
-            .height(48)
-            .padding({ left: 16, right: 16 });
-
-            Divider().color(this.dividerColor).strokeWidth(1);
-
-            Column({ space: 4 }) {
-              this.themeRadioButton('浅色', '浅色');
-              this.themeRadioButton('深色', '深色');
-              this.themeRadioButton('系统', '系统');
-            }
-            .width('100%')
-            .padding({ left: 16, top: 8, bottom: 8 });
-          }
-          .backgroundColor(this.cardBackground)
-          .borderRadius(8)
-          .margin({ left: 16, right: 16 });
-
-          Text('关于')
-            .fontSize(14)
-            .fontColor(this.mutedText)
-            .width('100%')
-            .padding({ left: 20, top: 24, bottom: 8 });
-
-          Column() {
-            Row() {
-              Text('计算器')
-                .fontSize(16)
-                .fontColor(this.primaryText);
-              Blank();
-              Text('版本 11.2607.0.0')
-                .fontSize(14)
-                .fontColor(this.mutedText);
-            }
-            .width('100%')
-            .height(48)
-            .padding({ left: 16, right: 16 });
-          }
-          .backgroundColor(this.cardBackground)
-          .borderRadius(8)
-          .margin({ left: 16, right: 16 });
-
-          Text('发送反馈')
-            .fontSize(15)
-            .fontColor(this.blue)
-            .width('100%')
-            .padding({ left: 20, top: 24, bottom: 8 });
-
-          Text('若要了解如何参与 Windows 计算器，请在 GitHub 上查看该项目。')
-            .fontSize(14)
-            .fontColor(this.mutedText)
-            .width('100%')
-            .padding({ left: 20, top: 12, bottom: 16 });
-        }
-        .width('100%');
-      }
-      .align(Alignment.Top)
-      .layoutWeight(1)
-      .width('100%');
-    }
-    .width('100%')
-    .height('100%');
-  }
-
-  @Builder
-  themeRadioButton(label: string, value: string) {
-    Row({ space: 12 }) {
-      Radio({ value: label, group: 'theme' })
-        .checked(this.appTheme === value)
-        .onChange((isChecked: boolean) => {
-          if (isChecked) {
-            this.appTheme = value;
-            this.applyTheme(value);
-          }
-        });
-      Text(label)
-        .fontSize(15)
-        .fontColor(this.primaryText);
-      Blank();
-    }
-    .width('100%');
-  }
-
   private currentModeLabel(): string {
     if (this.programmerMode) return '程序员';
     if (this.scientificMode) return '科学';
@@ -1148,238 +682,6 @@ struct Index {
     }
     this.showModeMenu = false;
     this.showHistoryPanel = false;
-  }
-
-  @Builder
-  programmerBody() {
-    Column({ space: 6 }) {
-      Row({ space: 4 }) {
-        this.radixButton('HEX', 16);
-        this.radixButton('DEC', 10);
-        this.radixButton('OCT', 8);
-        this.radixButton('BIN', 2);
-      }
-      .width('100%')
-      .padding({ left: 12, right: 12 });
-
-      Row({ space: 4 }) {
-        this.bitWidthButton('QWORD', 64);
-        this.bitWidthButton('DWORD', 32);
-        this.bitWidthButton('WORD', 16);
-        this.bitWidthButton('BYTE', 8);
-      }
-      .width('100%')
-      .padding({ left: 12, right: 12 });
-
-      Column() {
-        Text(this.progExpression)
-          .fontSize(14)
-          .fontColor(this.mutedText)
-          .textAlign(TextAlign.End)
-          .width('100%')
-          .height(20);
-        Text(this.progRadix === 10 ? groupDecimalDigits(this.progDisplay) : this.progDisplay)
-          .fontSize(34)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.primaryText)
-          .textAlign(TextAlign.End)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
-          .height(48);
-      }
-      .width('100%')
-      .padding({ left: 20, right: 20, top: 2, bottom: 2 });
-
-      this.bitFlipPanel();
-
-      Column({ space: 4 }) {
-        Row({ space: 4 }) {
-          this.programmerKey('And', 'bitwise');
-          this.programmerKey('Or', 'bitwise');
-          this.programmerKey('Xor', 'bitwise');
-          this.programmerKey('Not', 'bitwise');
-          this.programmerKey('Nand', 'bitwise');
-          this.programmerKey('Nor', 'bitwise');
-        }
-        .layoutWeight(1)
-        .width('100%');
-
-        Row({ space: 4 }) {
-          this.programmerKey('Rol', 'bitwise');
-          this.programmerKey('Ror', 'bitwise');
-          this.programmerKey('Lsh', 'bitwise');
-          this.programmerKey('Rsh', 'bitwise');
-          this.programmerKey('CE', 'operator');
-          this.programmerKey('C', 'operator');
-        }
-        .layoutWeight(1)
-        .width('100%');
-
-        Row({ space: 4 }) {
-          this.programmerKey('A', 'number');
-          this.programmerKey('B', 'number');
-          this.programmerKey('(', 'operator');
-          this.programmerKey(')', 'operator');
-          this.programmerKey('mod', 'operator');
-          this.programmerKey('⌫', 'operator');
-        }
-        .layoutWeight(1)
-        .width('100%');
-
-        Row({ space: 4 }) {
-          this.programmerKey('C', 'number');
-          this.programmerKey('D', 'number');
-          this.programmerKey('7', 'number');
-          this.programmerKey('8', 'number');
-          this.programmerKey('9', 'number');
-          this.programmerKey('÷', 'operator');
-        }
-        .layoutWeight(1)
-        .width('100%');
-
-        Row({ space: 4 }) {
-          this.programmerKey('E', 'number');
-          this.programmerKey('F', 'number');
-          this.programmerKey('4', 'number');
-          this.programmerKey('5', 'number');
-          this.programmerKey('6', 'number');
-          this.programmerKey('×', 'operator');
-        }
-        .layoutWeight(1)
-        .width('100%');
-
-        Row({ space: 4 }) {
-          this.programmerKey('1', 'number');
-          this.programmerKey('2', 'number');
-          this.programmerKey('3', 'number');
-          this.programmerKey('±', 'operator');
-          this.programmerKey('.', 'operator');
-          this.programmerKey('−', 'operator');
-        }
-        .layoutWeight(1)
-        .width('100%');
-
-        Row({ space: 4 }) {
-          Button('0')
-            .fontSize(20)
-            .fontColor(this.primaryText)
-            .fontWeight(FontWeight.Medium)
-            .backgroundColor(this.keyBackground)
-            .borderRadius(5)
-            .layoutWeight(2)
-            .height('100%')
-            .onClick(() => this.handleProgrammerKey('0', 'number'));
-          this.programmerKey('+', 'operator');
-          this.programmerKey('=', 'equals');
-        }
-        .layoutWeight(1)
-        .width('100%');
-      }
-      .layoutWeight(1)
-      .width('100%')
-      .padding({ left: 12, right: 12, bottom: 8 });
-    }
-    .width('100%')
-    .layoutWeight(1);
-  }
-
-  @Builder
-  radixButton(label: string, radix: number) {
-    Button(label)
-      .fontSize(13)
-      .fontColor(this.progRadix === radix ? '#FFFFFF' : '#333333')
-      .fontWeight(this.progRadix === radix ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(this.progRadix === radix ? this.blue : this.keyBackground)
-      .borderRadius(6)
-      .layoutWeight(1)
-      .height(34)
-      .onClick(() => this.setProgRadix(radix));
-  }
-
-  @Builder
-  bitWidthButton(label: string, width: number) {
-    Button(label)
-      .fontSize(12)
-      .fontColor(this.progBitWidth === width ? '#FFFFFF' : '#555555')
-      .fontWeight(this.progBitWidth === width ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(this.progBitWidth === width ? '#0067C0' : this.functionBackground)
-      .borderRadius(6)
-      .layoutWeight(1)
-      .height(30)
-      .onClick(() => this.setProgBitWidth(width));
-  }
-
-  @Builder
-  bitFlipPanel() {
-    Column({ space: 3 }) {
-      ForEach(this.getBitFlipRows(), (row: number[], rowIndex: number) => {
-        Row({ space: 2 }) {
-          ForEach(row, (bitArrayIndex: number) => {
-            Text(this.progBits[bitArrayIndex] === 1 ? '1' : '0')
-              .fontSize(12)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(this.progBits[bitArrayIndex] === 1 ? '#FFFFFF' : '#999999')
-              .textAlign(TextAlign.Center)
-              .width(26)
-              .height(22)
-              .borderRadius(3)
-              .backgroundColor(this.progBits[bitArrayIndex] === 1 ? '#0067C0' : '#EEEEEE')
-              .onClick(() => {
-                const bitPos: number = this.progBitWidth - 1 - bitArrayIndex;
-                this.toggleProgBit(bitPos);
-              });
-          }, (bitArrayIndex: number) => 'bit' + bitArrayIndex.toString());
-        }
-        .width('100%')
-        .justifyContent(FlexAlign.Center);
-      }, (row: number[], rowIndex: number) => 'bitrow' + rowIndex.toString());
-    }
-    .width('100%')
-    .padding({ left: 8, right: 8, top: 2, bottom: 2 });
-  }
-
-  private getBitFlipRows(): number[][] {
-    const rows: number[][] = [];
-    const rowCount: number = this.progBitWidth / 8;
-    for (let r = 0; r < rowCount; r++) {
-      const row: number[] = [];
-      const start: number = r * 8;
-      for (let i = start; i < start + 8; i++) {
-        row.push(i);
-      }
-      rows.push(row);
-    }
-    return rows;
-  }
-
-  @Builder
-  programmerKey(label: string, kind: string) {
-    Button(label)
-      .layoutWeight(1)
-      .fontSize(kind === 'equals' ? 22 : (kind === 'bitwise' ? 13 : 18))
-      .fontColor(
-        (kind === 'number' && !this.isHexDigitEnabled(label)) ? '#BBBBBB' :
-        kind === 'equals' ? '#FFFFFF' : '#1A1A1A'
-      )
-      .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(
-        (kind === 'number' && !this.isHexDigitEnabled(label)) ? '#F0F0F0' :
-        kind === 'equals' ? this.blue :
-        kind === 'operator' ? this.functionBackground :
-        kind === 'bitwise' ? '#D6E8FA' : this.keyBackground
-      )
-      .borderRadius(5)
-      .height('100%')
-      .enabled(this.isHexDigitEnabled(label))
-      .onClick(() => this.handleProgrammerKey(label, kind));
-  }
-
-  private isHexDigitEnabled(label: string): boolean {
-    if (label === 'A' || label === 'B' || label === 'C' || label === 'D' || label === 'E' || label === 'F') {
-      return this.progHexEnabled;
-    }
-    return true;
   }
 
   private handleProgrammerKey(label: string, kind: string): void {
@@ -1451,424 +753,17 @@ struct Index {
     this.syncProgrammerState();
   }
 
-  @Builder
-  converterBody() {
-    if (this.isDocked) {
-      Row({ space: 8 }) {
-        this.converterDisplay();
-        this.converterKeypad();
-      }
-      .width('100%')
-      .layoutWeight(1)
-      .alignItems(VerticalAlign.Top)
-      .padding({ left: 12, right: 12, bottom: 8 });
-    } else {
-      Column({ space: 8 }) {
-        this.converterDisplay();
-        this.converterKeypad();
-      }
-      .width('100%')
-      .layoutWeight(1)
-      .padding({ left: 12, right: 12, bottom: 8 });
-    }
-  }
-
-  @Builder
-  converterDisplay() {
-    Column() {
-      this.converterValue(true);
-      this.converterValue(false);
-    }
-    .layoutWeight(1)
-    .height(this.isDocked ? '100%' : undefined)
-    .width(this.isDocked ? undefined : '100%')
-    .alignItems(HorizontalAlign.Start);
-  }
-
-  @Builder
-  converterValue(isFrom: boolean) {
-    Column({ space: 4 }) {
-      Text(groupDecimalDigits(isFrom ? this.unitInput : this.unitOutput))
-        .fontSize(40)
-        .fontWeight(isFrom ? FontWeight.Bold : FontWeight.Regular)
-        .fontColor(this.primaryText)
-        .textAlign(TextAlign.Start)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .width('100%');
-      Text((isFrom ? this.unitFrom : this.unitTo) + ' ▾')
-        .fontSize(18)
-        .fontColor(this.secondaryText)
-        .onClick(() => {
-          if (isFrom) {
-            this.showUnitToPicker = false;
-            this.showUnitFromPicker = !this.showUnitFromPicker;
-          } else {
-            this.showUnitFromPicker = false;
-            this.showUnitToPicker = !this.showUnitToPicker;
-          }
-        })
-        .bindPopup(isFrom ? this.showUnitFromPicker : this.showUnitToPicker, {
-          builder: () => { this.converterUnitPicker(isFrom); },
-          placement: Placement.Bottom,
-          autoCancel: true,
-          popupColor: '#FFFFFF',
-          onStateChange: (event) => {
-            if (!event.isVisible) {
-              if (isFrom) {
-                this.showUnitFromPicker = false;
-              } else {
-                this.showUnitToPicker = false;
-              }
-            }
-          }
-        });
-    }
-    .width('100%')
-    .layoutWeight(1)
-    .alignItems(HorizontalAlign.Start)
-    .justifyContent(FlexAlign.Center)
-    .padding({ left: 8, right: 8 });
-  }
-
-  @Builder
-  converterUnitPicker(isFrom: boolean) {
-    Scroll() {
-      Column() {
-        ForEach(this.unitEngine.category.units, (unit: UnitDefinition) => {
-          Text(unit.label)
-            .fontSize(16)
-            .fontColor(this.primaryText)
-            .width('100%')
-            .padding({ left: 16, right: 16, top: 10, bottom: 10 })
-            .onClick(() => {
-              if (isFrom) {
-                this.setUnitFrom(unit.key);
-              } else {
-                this.setUnitTo(unit.key);
-              }
-            });
-        }, (unit: UnitDefinition) => unit.key)
-      }
-      .width('100%')
-      .alignItems(HorizontalAlign.Start);
-    }
-    .width(200)
-    .constraintSize({ maxHeight: 320 })
-    .scrollable(ScrollDirection.Vertical)
-    .scrollBar(BarState.Auto);
-  }
-
-  private converterSupportsNegative(): boolean {
-    return this.unitCategory === '温度' || this.unitCategory === '功率' || this.unitCategory === '角度';
-  }
-
-  @Builder
-  converterKeypad() {
-    Column({ space: 4 }) {
-      Row({ space: 4 }) {
-        Blank().layoutWeight(1);
-        this.unitKey('CE', 'operator');
-        this.unitKey('⌫', 'operator');
-      }
-      .layoutWeight(1)
-      .width('100%');
-      Row({ space: 4 }) {
-        this.unitKey('7', 'number');
-        this.unitKey('8', 'number');
-        this.unitKey('9', 'number');
-      }
-      .layoutWeight(1)
-      .width('100%');
-      Row({ space: 4 }) {
-        this.unitKey('4', 'number');
-        this.unitKey('5', 'number');
-        this.unitKey('6', 'number');
-      }
-      .layoutWeight(1)
-      .width('100%');
-      Row({ space: 4 }) {
-        this.unitKey('1', 'number');
-        this.unitKey('2', 'number');
-        this.unitKey('3', 'number');
-      }
-      .layoutWeight(1)
-      .width('100%');
-      Row({ space: 4 }) {
-        if (this.converterSupportsNegative()) {
-          this.unitKey('±', 'operator');
-        } else {
-          Blank().layoutWeight(1);
-        }
-        this.unitKey('0', 'number');
-        this.unitKey('.', 'number');
-      }
-      .layoutWeight(1)
-      .width('100%');
-    }
-    .layoutWeight(1)
-    .height(this.isDocked ? '100%' : undefined)
-    .width(this.isDocked ? undefined : '100%');
-  }
-
-  @Builder
-  unitKey(label: string, kind: string) {
-    Button(label)
-      .layoutWeight(1)
-      .fontSize(20)
-      .fontColor(this.primaryText)
-      .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(kind === 'number' ? '#FFFFFF' : this.functionBackground)
-      .borderRadius(5)
-      .height('100%')
-      .onClick(() => this.handleUnitKey(label, kind));
-  }
-
   private handleUnitKey(label: string, kind: string): void {
     if (label === '⌫') {
       this.unitEngine.backspace();
     } else if (label === 'C' || label === 'CE') {
       this.unitEngine.clearInput();
-    } else if (label === '±' && this.converterSupportsNegative()) {
+    } else if (label === '±' && (this.unitCategory === '温度' || this.unitCategory === '功率' || this.unitCategory === '角度')) {
       this.unitEngine.negate();
     } else if (kind === 'number') {
       this.unitEngine.pressDigit(label);
     }
     this.syncUnitState();
-  }
-
-  @Builder
-  dateCalculatorBody() {
-    Column({ space: 8 }) {
-      Row({ space: 8 }) {
-        Text('计算类型')
-          .fontSize(14)
-          .fontColor(this.mutedText);
-        Text(this.dateCalcType === 'diff' ? '日期差值' : '日期加减')
-          .fontSize(15)
-          .fontColor(this.blue)
-          .fontWeight(FontWeight.Medium)
-          .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-          .backgroundColor(this.cardBackground)
-          .borderRadius(6)
-          .onClick(() => {
-            this.dateCalcType = this.dateCalcType === 'diff' ? 'offset' : 'diff';
-            this.syncDateState();
-          });
-        Blank();
-      }
-      .width('100%')
-      .padding({ left: 20, right: 20 });
-
-      if (this.dateCalcType === 'diff') {
-        Column({ space: 8 }) {
-          Row({ space: 8 }) {
-            Text('从')
-              .fontSize(16)
-              .fontColor(this.secondaryText);
-            Text(this.formatDate(this.dateFrom))
-              .fontSize(16)
-              .fontColor(this.blue)
-              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor(this.cardBackground)
-              .borderRadius(6)
-              .layoutWeight(1)
-              .textAlign(TextAlign.Center)
-              .onClick(() => { this.showDatePicker = 1; });
-          }
-          .width('100%');
-          Row({ space: 8 }) {
-            Text('到')
-              .fontSize(16)
-              .fontColor(this.secondaryText);
-            Text(this.formatDate(this.dateTo))
-              .fontSize(16)
-              .fontColor(this.blue)
-              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor(this.cardBackground)
-              .borderRadius(6)
-              .layoutWeight(1)
-              .textAlign(TextAlign.Center)
-              .onClick(() => { this.showDatePicker = 2; });
-          }
-          .width('100%');
-          Column({ space: 6 }) {
-            Text('相差')
-              .fontSize(14)
-              .fontColor(this.mutedText)
-              .width('100%');
-            Text(this.dateDiffDisplay)
-              .fontSize(22)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(this.primaryText)
-              .width('100%')
-              .textAlign(TextAlign.Center);
-          }
-          .width('100%')
-          .padding({ top: 12, bottom: 12 })
-          .backgroundColor(this.cardBackground)
-          .borderRadius(8);
-          if (this.showDatePicker > 0) {
-            DatePicker({
-              start: new Date(1, 0, 1),
-              end: new Date(9999, 11, 31),
-              selected: this.showDatePicker === 1 ? this.dateFrom : this.dateTo
-            })
-              .width('100%')
-              .onDateChange((value: Date) => {
-                if (this.showDatePicker === 1) {
-                  this.dateEngine.setFromDate(value);
-                  this.dateFrom = value;
-                } else {
-                  this.dateEngine.setToDate(value);
-                  this.dateTo = value;
-                }
-                this.syncDateState();
-              });
-            Button('确定')
-              .width('100%')
-              .fontSize(16)
-              .backgroundColor(this.blue)
-              .onClick(() => { this.showDatePicker = 0; });
-          }
-        }
-        .width('100%')
-        .padding({ left: 20, right: 20, bottom: 12 });
-      } else {
-        Column({ space: 8 }) {
-          Row({ space: 8 }) {
-            Text('起始日期')
-              .fontSize(16)
-              .fontColor(this.secondaryText);
-            Text(this.formatDate(this.dateOffsetFrom))
-              .fontSize(16)
-              .fontColor(this.blue)
-              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor(this.cardBackground)
-              .borderRadius(6)
-              .layoutWeight(1)
-              .textAlign(TextAlign.Center)
-              .onClick(() => { this.showDatePicker = 3; });
-          }
-          .width('100%');
-          Row({ space: 8 }) {
-            Text(this.dateIsAdd ? '加' : '减')
-              .fontSize(16)
-              .fontColor(this.secondaryText);
-            Text(this.dateYearOffset.toString() + ' 年')
-              .fontSize(15)
-              .fontColor(this.mutedText)
-              .layoutWeight(1);
-            Text(this.dateMonthOffset.toString() + ' 月')
-              .fontSize(15)
-              .fontColor(this.mutedText)
-              .layoutWeight(1);
-            Text(this.dateDayOffset.toString() + ' 天')
-              .fontSize(15)
-              .fontColor(this.mutedText)
-              .layoutWeight(1);
-          }
-          .width('100%');
-          Row({ space: 4 }) {
-            this.dateOffsetKey('Y+', this.dateYearOffset, (v) => this.dateEngine.setYearOffset(v));
-            this.dateOffsetKey('M+', this.dateMonthOffset, (v) => this.dateEngine.setMonthOffset(v));
-            this.dateOffsetKey('D+', this.dateDayOffset, (v) => this.dateEngine.setDayOffset(v));
-          }
-          .width('100%');
-          Row({ space: 4 }) {
-            Button('加')
-              .fontSize(14)
-              .fontColor(this.dateIsAdd ? '#FFFFFF' : '#333333')
-              .backgroundColor(this.dateIsAdd ? this.blue : '#E9E9E9')
-              .borderRadius(6)
-              .layoutWeight(1)
-              .height(34)
-              .onClick(() => { this.dateEngine.setAddDirection(true); this.dateIsAdd = true; this.syncDateState(); });
-            Button('减')
-              .fontSize(14)
-              .fontColor(!this.dateIsAdd ? '#FFFFFF' : '#333333')
-              .backgroundColor(!this.dateIsAdd ? this.blue : '#E9E9E9')
-              .borderRadius(6)
-              .layoutWeight(1)
-              .height(34)
-              .onClick(() => { this.dateEngine.setAddDirection(false); this.dateIsAdd = false; this.syncDateState(); });
-          }
-          .width('100%');
-          Column({ space: 6 }) {
-            Text('结果')
-              .fontSize(14)
-              .fontColor(this.mutedText)
-              .width('100%');
-            Text(this.dateOffsetDisplay)
-              .fontSize(20)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(this.primaryText)
-              .width('100%')
-              .textAlign(TextAlign.Center);
-          }
-          .width('100%')
-          .padding({ top: 12, bottom: 12 })
-          .backgroundColor(this.cardBackground)
-          .borderRadius(8);
-          if (this.showDatePicker === 3) {
-            DatePicker({
-              start: new Date(1, 0, 1),
-              end: new Date(9999, 11, 31),
-              selected: this.dateOffsetFrom
-            })
-              .width('100%')
-              .onDateChange((value: Date) => {
-                this.dateEngine.setOffsetFromDate(value);
-                this.dateOffsetFrom = value;
-                this.syncDateState();
-              });
-            Button('确定')
-              .width('100%')
-              .fontSize(16)
-              .backgroundColor(this.blue)
-              .onClick(() => { this.showDatePicker = 0; });
-          }
-        }
-        .width('100%')
-        .padding({ left: 20, right: 20, bottom: 12 });
-      }
-    }
-    .width('100%')
-    .layoutWeight(1);
-  }
-
-  @Builder
-  dateOffsetKey(label: string, value: number, setter: (v: number) => void) {
-    Row({ space: 6 }) {
-      Button('-')
-        .fontSize(16)
-        .backgroundColor('#E9E9E9')
-        .fontColor(this.primaryText)
-        .width(40)
-        .height(34)
-        .onClick(() => { setter(Math.max(0, value - 1)); this.syncDateState(); });
-      Text(label + ': ' + value)
-        .fontSize(14)
-        .fontColor(this.primaryText)
-        .layoutWeight(1)
-        .textAlign(TextAlign.Center);
-      Button('+')
-        .fontSize(16)
-        .backgroundColor('#E9E9E9')
-        .fontColor(this.primaryText)
-        .width(40)
-        .height(34)
-        .onClick(() => { setter(Math.min(999, value + 1)); this.syncDateState(); });
-    }
-    .layoutWeight(1)
-    .width('100%');
-  }
-
-  private formatDate(date: Date): string {
-    const y = date.getFullYear();
-    const m = date.getMonth() + 1;
-    const d = date.getDate();
-    return `${y}-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
   }
 
   private syncUnitState(): void {
@@ -1900,10 +795,5 @@ struct Index {
     this.unitEngine.selectToUnit(key);
     this.syncUnitState();
     this.showUnitToPicker = false;
-  }
-
-  private currentCategoryUnits(): UnitDefinition[] {
-    const category = UNIT_CATEGORIES.find((c):boolean => c.key === this.unitCategory);
-    return category ? category.units : [];
   }
 }
