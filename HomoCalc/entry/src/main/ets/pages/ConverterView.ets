@@ -53,6 +53,7 @@ export struct ConverterView {
             this.onToggleToPicker();
           }
         })
+        .accessibilityText('选择目标单位，当前' + (isFrom ? this.unitFrom : this.unitTo))
         .bindPopup(isFrom ? this.showUnitFromPicker : this.showUnitToPicker, {
           builder: () => { this.converterUnitPicker(isFrom); },
           placement: Placement.Bottom,
@@ -126,7 +127,8 @@ export struct ConverterView {
       .backgroundColor(kind === 'number' ? '#FFFFFF' : this.functionBackground)
       .borderRadius(5)
       .height('100%')
-      .onClick(() => this.onUnitKey(label, kind));
+      .onClick(() => this.onUnitKey(label, kind))
+      .accessibilityText(label === 'CE' ? '清除当前输入' : (label === '⌫' ? '退格' : (label === '±' ? '正负号切换' : label)));
   }
 
   @Builder

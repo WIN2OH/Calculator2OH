@@ -28,7 +28,8 @@ export struct ProgrammerView {
       .borderRadius(6)
       .layoutWeight(1)
       .height(34)
-      .onClick(() => this.onSetRadix(radix));
+      .onClick(() => this.onSetRadix(radix))
+      .accessibilityText('切换到' + label + '进制');
   }
 
   @Builder
@@ -41,7 +42,8 @@ export struct ProgrammerView {
       .borderRadius(6)
       .layoutWeight(1)
       .height(30)
-      .onClick(() => this.onSetBitWidth(width));
+      .onClick(() => this.onSetBitWidth(width))
+      .accessibilityText('位宽' + width + '位');
   }
 
   @Builder
@@ -62,7 +64,8 @@ export struct ProgrammerView {
               .onClick(() => {
                 const bitPos: number = this.progBitWidth - 1 - bitArrayIndex;
                 this.onToggleBit(bitPos);
-              });
+              })
+              .accessibilityText('第' + (this.progBitWidth - bitArrayIndex) + '位，当前' + (this.progBits[bitArrayIndex] === 1 ? '1' : '0'));
           }, (bitArrayIndex: number) => 'bit' + bitArrayIndex.toString());
         }
         .width('100%')
@@ -106,7 +109,8 @@ export struct ProgrammerView {
       .borderRadius(5)
       .height('100%')
       .enabled(this.isHexDigitEnabled(label))
-      .onClick(() => this.onKey(label, kind));
+      .onClick(() => this.onKey(label, kind))
+      .accessibilityText(label);
   }
 
   private isHexDigitEnabled(label: string): boolean {

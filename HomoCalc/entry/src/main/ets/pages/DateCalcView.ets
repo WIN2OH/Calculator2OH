@@ -43,7 +43,8 @@ export struct DateCalcView {
         .fontColor(this.primaryText)
         .width(40)
         .height(34)
-        .onClick(() => onDec());
+        .onClick(() => onDec())
+        .accessibilityText('减少' + label);
       Text(label + ': ' + value)
         .fontSize(14)
         .fontColor(this.primaryText)
@@ -55,7 +56,8 @@ export struct DateCalcView {
         .fontColor(this.primaryText)
         .width(40)
         .height(34)
-        .onClick(() => onInc());
+        .onClick(() => onInc())
+        .accessibilityText('增加' + label);
     }
     .layoutWeight(1)
     .width('100%');
@@ -74,7 +76,8 @@ export struct DateCalcView {
           .padding({ left: 10, right: 10, top: 4, bottom: 4 })
           .backgroundColor(this.cardBackground)
           .borderRadius(6)
-          .onClick(() => this.onToggleCalcType());
+          .onClick(() => this.onToggleCalcType())
+          .accessibilityText('切换计算类型，当前' + (this.dateCalcType === 'diff' ? '日期差值' : '日期加减'));
         Blank();
       }
       .width('100%')
@@ -94,7 +97,8 @@ export struct DateCalcView {
               .borderRadius(6)
               .layoutWeight(1)
               .textAlign(TextAlign.Center)
-              .onClick(() => { this.onShowDatePicker(1); });
+              .onClick(() => { this.onShowDatePicker(1); })
+              .accessibilityText('选择起始日期，当前' + this.formatDate(this.dateFrom));
           }
           .width('100%');
           Row({ space: 8 }) {
@@ -109,7 +113,8 @@ export struct DateCalcView {
               .borderRadius(6)
               .layoutWeight(1)
               .textAlign(TextAlign.Center)
-              .onClick(() => { this.onShowDatePicker(2); });
+              .onClick(() => { this.onShowDatePicker(2); })
+              .accessibilityText('选择结束日期，当前' + this.formatDate(this.dateTo));
           }
           .width('100%');
           Column({ space: 6 }) {
@@ -146,7 +151,8 @@ export struct DateCalcView {
               .width('100%')
               .fontSize(16)
               .backgroundColor(this.blue)
-              .onClick(() => { this.onHideDatePicker(); });
+              .onClick(() => { this.onHideDatePicker(); })
+              .accessibilityText('确认日期选择');
           }
         }
         .width('100%')
@@ -165,7 +171,8 @@ export struct DateCalcView {
               .borderRadius(6)
               .layoutWeight(1)
               .textAlign(TextAlign.Center)
-              .onClick(() => { this.onShowDatePicker(3); });
+              .onClick(() => { this.onShowDatePicker(3); })
+              .accessibilityText('选择起始日期，当前' + this.formatDate(this.dateOffsetFrom));
           }
           .width('100%');
           Row({ space: 8 }) {
@@ -206,7 +213,8 @@ export struct DateCalcView {
               .borderRadius(6)
               .layoutWeight(1)
               .height(34)
-              .onClick(() => { this.onSetAdd(true); });
+              .onClick(() => { this.onSetAdd(true); })
+              .accessibilityText('加法');
             Button('减')
               .fontSize(14)
               .fontColor(!this.dateIsAdd ? '#FFFFFF' : '#333333')
@@ -214,7 +222,8 @@ export struct DateCalcView {
               .borderRadius(6)
               .layoutWeight(1)
               .height(34)
-              .onClick(() => { this.onSetAdd(false); });
+              .onClick(() => { this.onSetAdd(false); })
+              .accessibilityText('减法');
           }
           .width('100%');
           Column({ space: 6 }) {
@@ -247,7 +256,8 @@ export struct DateCalcView {
               .width('100%')
               .fontSize(16)
               .backgroundColor(this.blue)
-              .onClick(() => { this.onHideDatePicker(); });
+              .onClick(() => { this.onHideDatePicker(); })
+              .accessibilityText('确认日期选择');
           }
         }
         .width('100%')

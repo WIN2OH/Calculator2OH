@@ -22,7 +22,8 @@ export struct HistoryPanel {
           Text('历史记录')
             .fontSize(18)
             .fontColor(this.sidePaneTab === '历史记录' ? '#1A1A1A' : '#666666')
-            .onClick(() => this.sidePaneTab = '历史记录');
+            .onClick(() => this.sidePaneTab = '历史记录')
+            .accessibilityText('切换到历史记录标签');
           if (this.sidePaneTab === '历史记录') {
             Divider().color(this.blue).strokeWidth(3).width(24).margin({ top: 8 });
           }
@@ -31,7 +32,8 @@ export struct HistoryPanel {
           Text('记忆')
             .fontSize(18)
             .fontColor(this.sidePaneTab === '记忆' ? '#1A1A1A' : '#666666')
-            .onClick(() => this.sidePaneTab = '记忆');
+            .onClick(() => this.sidePaneTab = '记忆')
+            .accessibilityText('切换到记忆标签');
           if (this.sidePaneTab === '记忆') {
             Divider().color(this.blue).strokeWidth(3).width(24).margin({ top: 8 });
           }
@@ -59,7 +61,8 @@ export struct HistoryPanel {
                   .textAlign(TextAlign.End)
                   .width('100%')
                   .padding({ left: 16, right: 16, top: 14, bottom: 14 })
-                  .onClick(() => this.onRestoreHistory(index));
+                  .onClick(() => this.onRestoreHistory(index))
+                  .accessibilityText('历史记录：' + item + '，双击恢复');
               }
             }, (item: string, index: number) => index.toString() + item);
           }
@@ -70,7 +73,8 @@ export struct HistoryPanel {
             .fontColor(this.blue)
             .width('100%')
             .padding({ left: 20, top: 10, bottom: 14 })
-            .onClick(() => this.onClearHistory());
+            .onClick(() => this.onClearHistory())
+            .accessibilityText('清空所有历史记录');
         }
       } else if (this.memoryStack.length > 0) {
         List() {
@@ -121,17 +125,20 @@ export struct HistorySheetContent {
           .fontSize(18)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.sidePaneTab === '历史记录' ? this.primaryText : this.mutedText)
-          .onClick(() => this.sidePaneTab = '历史记录');
+          .onClick(() => this.sidePaneTab = '历史记录')
+          .accessibilityText('切换到历史记录标签');
         Text('记忆')
           .fontSize(18)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.sidePaneTab === '记忆' ? this.primaryText : this.mutedText)
-          .onClick(() => this.sidePaneTab = '记忆');
+          .onClick(() => this.sidePaneTab = '记忆')
+          .accessibilityText('切换到记忆标签');
         Blank();
         SymbolGlyph($r('sys.symbol.trash'))
           .fontSize(20)
           .fontColor([(this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.blue : this.mutedText])
-          .onClick(() => this.sidePaneTab === '历史记录' ? this.onClearHistory() : this.onClearMemory());
+          .onClick(() => this.sidePaneTab === '历史记录' ? this.onClearHistory() : this.onClearMemory())
+          .accessibilityText(this.sidePaneTab === '历史记录' ? '清空所有历史记录' : '清空所有记忆');
       }
       .height(48)
       .width('100%')
@@ -154,6 +161,7 @@ export struct HistorySheetContent {
                 .width('100%')
                 .padding({ left: 16, right: 16, top: 16, bottom: 16 })
                 .onClick(() => this.onRestoreHistory(index))
+                .accessibilityText('历史记录：' + item + '，双击恢复');
             }
           }, (item: string, index: number) => index.toString() + item);
         }
