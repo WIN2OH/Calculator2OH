@@ -80,6 +80,23 @@ export default function unitConverterEngineTest() {
       expect(engine.getSnapshot().output).assertEqual('100');
     });
 
+    it('handles negative conversion and restores zero on backspace', 0, () => {
+      const engine = new UnitConverterEngine();
+      engine.selectCategory('temperature');
+      engine.selectFromUnit('c');
+      engine.selectToUnit('f');
+      engine.pressDigit('1');
+      engine.pressDigit('0');
+      engine.negate();
+      expect(engine.getSnapshot().input).assertEqual('-10');
+      expect(engine.getSnapshot().output).assertEqual('14');
+      engine.backspace();
+      expect(engine.getSnapshot().input).assertEqual('-1');
+      engine.backspace();
+      expect(engine.getSnapshot().input).assertEqual('0');
+      expect(engine.getSnapshot().output).assertEqual('32');
+    });
+
     it('convertDirect computes length conversion', 0, () => {
       const engine = new UnitConverterEngine();
       const result = engine.convertDirect(1, 'km', 'm', 'length');

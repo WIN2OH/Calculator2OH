@@ -237,6 +237,7 @@ export class UnitConverterEngine {
       this.inputValue = '0';
     } else {
       this.inputValue = this.inputValue.slice(0, -1);
+      if (this.inputValue === '-') this.inputValue = '0';
     }
     this.convert();
   }
