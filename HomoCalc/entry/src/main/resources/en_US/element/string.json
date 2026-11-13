@@ -1,0 +1,62 @@
+{
+  "string": [
+    {"name": "module_desc", "value": "module description"},
+    {"name": "EntryAbility_desc", "value": "description"},
+    {"name": "EntryAbility_label", "value": "Calculator"},
+
+    {"name": "sidebar_calculator", "value": "Calculator"},
+    {"name": "sidebar_converter", "value": "Converter"},
+    {"name": "sidebar_settings", "value": "Settings"},
+
+    {"name": "mode_standard", "value": "Standard"},
+    {"name": "mode_scientific", "value": "Scientific"},
+    {"name": "mode_programmer", "value": "Programmer"},
+    {"name": "mode_date", "value": "Date calculation"},
+    {"name": "mode_converter", "value": "Converter"},
+
+    {"name": "history_title", "value": "History"},
+    {"name": "memory_title", "value": "Memory"},
+    {"name": "history_empty", "value": "There's no history yet."},
+    {"name": "memory_empty", "value": "There's nothing saved in memory."},
+    {"name": "history_clear", "value": "Clear history"},
+    {"name": "history_clear_all", "value": "Clear all history"},
+    {"name": "memory_clear_all", "value": "Clear all memory"},
+
+    {"name": "a11y_open_sidebar", "value": "Open navigation menu"},
+    {"name": "a11y_close_sidebar", "value": "Close navigation menu"},
+    {"name": "a11y_history_button", "value": "History"},
+    {"name": "a11y_memory_panel", "value": "Open memory panel"},
+    {"name": "a11y_memory_empty", "value": "Memory is empty"},
+
+    {"name": "settings_title", "value": "Settings"},
+    {"name": "settings_appearance", "value": "Appearance"},
+    {"name": "settings_app_theme", "value": "App theme"},
+    {"name": "settings_theme_light", "value": "Light"},
+    {"name": "settings_theme_dark", "value": "Dark"},
+    {"name": "settings_theme_system", "value": "Use system setting"},
+    {"name": "settings_about", "value": "About"},
+    {"name": "settings_app_name", "value": "Calculator"},
+    {"name": "settings_version", "value": "Version 11.2607.0.0"},
+    {"name": "settings_feedback", "value": "Send feedback"},
+    {"name": "settings_contribute", "value": "To learn how to contribute to Windows Calculator, see the project on GitHub."},
+
+    {"name": "date_type", "value": "Calculation type"},
+    {"name": "date_diff", "value": "Difference between dates"},
+    {"name": "date_offset", "value": "Add or subtract days"},
+    {"name": "date_from", "value": "From"},
+    {"name": "date_to", "value": "To"},
+    {"name": "date_difference", "value": "Difference"},
+    {"name": "date_start", "value": "Starting date"},
+    {"name": "date_add", "value": "Add"},
+    {"name": "date_subtract", "value": "Subtract"},
+    {"name": "date_year", "value": "Years"},
+    {"name": "date_month", "value": "Months"},
+    {"name": "date_day", "value": "Days"},
+    {"name": "date_result", "value": "Result"},
+    {"name": "date_confirm", "value": "OK"},
+
+    {"name": "unit_type", "value": "Unit type"},
+    {"name": "unit_from", "value": "From"},
+    {"name": "unit_to", "value": "To"}
+  ]
+}

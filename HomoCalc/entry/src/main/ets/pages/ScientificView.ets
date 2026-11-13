@@ -93,7 +93,7 @@ export struct ScientificView {
         Text('△')
           .fontSize(16)
           .fontColor(this.secondaryText);
-        Text('三角学')
+        Text($r('app.string.sci_trig'))
           .fontSize(15)
           .fontColor(this.secondaryText);
         Text('∨')
@@ -114,7 +114,7 @@ export struct ScientificView {
         Text('ƒ')
           .fontSize(16)
           .fontColor(this.secondaryText);
-        Text('函数')
+        Text($r('app.string.sci_func'))
           .fontSize(15)
           .fontColor(this.secondaryText);
         Text('∨')

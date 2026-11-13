@@ -46,7 +46,7 @@ export struct HistoryPanel {
 
       if (this.sidePaneTab === '历史记录') {
         if (this.history.length === 0) {
-          Text('尚无历史记录。')
+          Text($r('app.string.history_empty'))
             .fontSize(16)
             .fontColor(this.mutedText)
             .width('100%')
@@ -68,13 +68,13 @@ export struct HistoryPanel {
           }
           .layoutWeight(1)
           .width('100%');
-          Text('清空历史记录')
+          Text($r('app.string.history_clear'))
             .fontSize(15)
             .fontColor(this.blue)
             .width('100%')
             .padding({ left: 20, top: 10, bottom: 14 })
             .onClick(() => this.onClearHistory())
-            .accessibilityText('清空所有历史记录');
+            .accessibilityText($r('app.string.a11y_history_clear_all'));
         }
       } else if (this.memoryStack.length > 0) {
         List() {
@@ -92,7 +92,7 @@ export struct HistoryPanel {
         .layoutWeight(1)
         .width('100%');
       } else {
-        Text('尚无记忆。')
+        Text($r('app.string.memory_empty'))
           .fontSize(16)
           .fontColor(this.mutedText)
           .width('100%')
@@ -138,13 +138,13 @@ export struct HistorySheetContent {
           .fontSize(20)
           .fontColor([(this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.blue : this.mutedText])
           .onClick(() => this.sidePaneTab === '历史记录' ? this.onClearHistory() : this.onClearMemory())
-          .accessibilityText(this.sidePaneTab === '历史记录' ? '清空所有历史记录' : '清空所有记忆');
+          .accessibilityText(this.sidePaneTab === '历史记录' ? $r('app.string.a11y_history_clear_all') : $r('app.string.a11y_memory_clear_all'));
       }
       .height(48)
       .width('100%')
       .padding({ left: 16, right: 16 });
       if (this.sidePaneTab === '历史记录' && this.history.length === 0) {
-        Text('尚无历史记录。')
+        Text($r('app.string.history_empty'))
           .fontSize(15)
           .fontColor(this.mutedText)
           .width('100%')
@@ -183,7 +183,7 @@ export struct HistorySheetContent {
         .layoutWeight(1)
         .width('100%');
       } else {
-        Text('尚无记忆')
+        Text($r('app.string.memory_empty'))
           .fontSize(15)
           .fontColor(this.mutedText)
           .width('100%')

@@ -66,10 +66,10 @@ export struct DateCalcView {
   build() {
     Column({ space: 8 }) {
       Row({ space: 8 }) {
-        Text('计算类型')
+        Text($r('app.string.date_type'))
           .fontSize(14)
           .fontColor(this.mutedText);
-        Text(this.dateCalcType === 'diff' ? '日期差值' : '日期加减')
+        Text(this.dateCalcType === 'diff' ? $r('app.string.date_diff') : $r('app.string.date_offset'))
           .fontSize(15)
           .fontColor(this.blue)
           .fontWeight(FontWeight.Medium)
@@ -86,7 +86,7 @@ export struct DateCalcView {
       if (this.dateCalcType === 'diff') {
         Column({ space: 8 }) {
           Row({ space: 8 }) {
-            Text('从')
+            Text($r('app.string.date_from'))
               .fontSize(16)
               .fontColor(this.secondaryText);
             Text(this.formatDate(this.dateFrom))
@@ -102,7 +102,7 @@ export struct DateCalcView {
           }
           .width('100%');
           Row({ space: 8 }) {
-            Text('到')
+            Text($r('app.string.date_to'))
               .fontSize(16)
               .fontColor(this.secondaryText);
             Text(this.formatDate(this.dateTo))
@@ -118,7 +118,7 @@ export struct DateCalcView {
           }
           .width('100%');
           Column({ space: 6 }) {
-            Text('相差')
+            Text($r('app.string.date_difference'))
               .fontSize(14)
               .fontColor(this.mutedText)
               .width('100%');
@@ -147,12 +147,12 @@ export struct DateCalcView {
                   this.onSetTo(value);
                 }
               });
-            Button('确定')
+            Button($r('app.string.date_confirm'))
               .width('100%')
               .fontSize(16)
               .backgroundColor(this.blue)
               .onClick(() => { this.onHideDatePicker(); })
-              .accessibilityText('确认日期选择');
+              .accessibilityText($r('app.string.a11y_date_confirm'));
           }
         }
         .width('100%')
@@ -160,7 +160,7 @@ export struct DateCalcView {
       } else {
         Column({ space: 8 }) {
           Row({ space: 8 }) {
-            Text('起始日期')
+            Text($r('app.string.date_start'))
               .fontSize(16)
               .fontColor(this.secondaryText);
             Text(this.formatDate(this.dateOffsetFrom))
@@ -176,18 +176,18 @@ export struct DateCalcView {
           }
           .width('100%');
           Row({ space: 8 }) {
-            Text(this.dateIsAdd ? '加' : '减')
+            Text(this.dateIsAdd ? $r('app.string.date_add') : $r('app.string.date_subtract'))
               .fontSize(16)
               .fontColor(this.secondaryText);
-            Text(this.dateYearOffset.toString() + ' 年')
+            Text(this.dateYearOffset.toString() + ' ' + $r('app.string.date_year'))
               .fontSize(15)
               .fontColor(this.mutedText)
               .layoutWeight(1);
-            Text(this.dateMonthOffset.toString() + ' 月')
+            Text(this.dateMonthOffset.toString() + ' ' + $r('app.string.date_month'))
               .fontSize(15)
               .fontColor(this.mutedText)
               .layoutWeight(1);
-            Text(this.dateDayOffset.toString() + ' 天')
+            Text(this.dateDayOffset.toString() + ' ' + $r('app.string.date_day'))
               .fontSize(15)
               .fontColor(this.mutedText)
               .layoutWeight(1);
@@ -206,7 +206,7 @@ export struct DateCalcView {
           }
           .width('100%');
           Row({ space: 4 }) {
-            Button('加')
+            Button($r('app.string.date_add'))
               .fontSize(14)
               .fontColor(this.dateIsAdd ? '#FFFFFF' : '#333333')
               .backgroundColor(this.dateIsAdd ? this.blue : '#E9E9E9')
@@ -214,8 +214,8 @@ export struct DateCalcView {
               .layoutWeight(1)
               .height(34)
               .onClick(() => { this.onSetAdd(true); })
-              .accessibilityText('加法');
-            Button('减')
+              .accessibilityText($r('app.string.a11y_date_add'));
+            Button($r('app.string.date_subtract'))
               .fontSize(14)
               .fontColor(!this.dateIsAdd ? '#FFFFFF' : '#333333')
               .backgroundColor(!this.dateIsAdd ? this.blue : '#E9E9E9')
@@ -223,11 +223,11 @@ export struct DateCalcView {
               .layoutWeight(1)
               .height(34)
               .onClick(() => { this.onSetAdd(false); })
-              .accessibilityText('减法');
+              .accessibilityText($r('app.string.a11y_date_subtract'));
           }
           .width('100%');
           Column({ space: 6 }) {
-            Text('结果')
+            Text($r('app.string.date_result'))
               .fontSize(14)
               .fontColor(this.mutedText)
               .width('100%');
@@ -252,12 +252,12 @@ export struct DateCalcView {
               .onDateChange((value: Date) => {
                 this.onSetOffsetFrom(value);
               });
-            Button('确定')
+            Button($r('app.string.date_confirm'))
               .width('100%')
               .fontSize(16)
               .backgroundColor(this.blue)
               .onClick(() => { this.onHideDatePicker(); })
-              .accessibilityText('确认日期选择');
+              .accessibilityText($r('app.string.a11y_date_confirm'));
           }
         }
         .width('100%')

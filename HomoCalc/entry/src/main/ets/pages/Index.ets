@@ -116,7 +116,7 @@ struct Index {
       Column() {
         Scroll() {
           Column() {
-            Text('计算器')
+            Text($r('app.string.sidebar_calculator'))
               .fontSize(12)
               .fontColor(this.mutedText)
               .width('100%')
@@ -125,7 +125,7 @@ struct Index {
             this.sideBarItem('科学', 'science');
             this.sideBarItem('程序员', 'programmer');
             this.sideBarItem('日期计算', 'date');
-            Text('转换器')
+            Text($r('app.string.sidebar_converter'))
               .fontSize(12)
               .fontColor(this.mutedText)
               .width('100%')
@@ -159,7 +159,7 @@ struct Index {
             .width(36)
             .textAlign(TextAlign.Center)
             .onClick(() => { this.showSideBar = !this.showSideBar; })
-            .accessibilityText(this.showSideBar ? '关闭导航菜单' : '打开导航菜单');
+            .accessibilityText(this.showSideBar ? $r('app.string.a11y_close_sidebar') : $r('app.string.a11y_open_sidebar'));
           Text(this.settingsMode ? '设置' : (this.converterMode ? this.unitCategory : this.currentModeLabel()))
             .fontSize(20)
             .fontWeight(FontWeight.Medium)

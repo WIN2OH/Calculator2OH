@@ -8,17 +8,24 @@ export struct SettingsView {
   @Prop blue: string = '#0067C0';
   onThemeChange: (theme: string) => void = (_theme: string) => {};
 
+  private themeLabel(value: string): ResourceStr {
+    if (value === '浅色') return $r('app.string.settings_theme_light');
+    if (value === '深色') return $r('app.string.settings_theme_dark');
+    return $r('app.string.settings_theme_system');
+  }
+
   @Builder
   themeRadioButton(label: string, value: string) {
     Row({ space: 12 }) {
-      Radio({ value: label, group: 'theme' })
+      Radio({ value: value, group: 'theme' })
         .checked(this.appTheme === value)
         .onChange((isChecked: boolean) => {
           if (isChecked) {
             this.onThemeChange(value);
           }
-        });
-      Text(label)
+        })
+        .accessibilityText(label);
+      Text(this.themeLabel(value))
         .fontSize(15)
         .fontColor(this.primaryText);
       Blank();
@@ -28,7 +35,7 @@ export struct SettingsView {
 
   build() {
     Column() {
-      Text('设置')
+      Text($r('app.string.settings_title'))
         .fontSize(24)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.primaryText)
@@ -37,7 +44,7 @@ export struct SettingsView {
 
       Scroll() {
         Column() {
-          Text('外观')
+          Text($r('app.string.settings_appearance'))
             .fontSize(14)
             .fontColor(this.mutedText)
             .width('100%')
@@ -45,11 +52,11 @@ export struct SettingsView {
 
           Column() {
             Row() {
-              Text('应用程序主题')
+              Text($r('app.string.settings_app_theme'))
                 .fontSize(16)
                 .fontColor(this.primaryText);
               Blank();
-              Text(this.appTheme)
+              Text(this.themeLabel(this.appTheme))
                 .fontSize(14)
                 .fontColor(this.mutedText);
             }
@@ -71,7 +78,7 @@ export struct SettingsView {
           .borderRadius(8)
           .margin({ left: 16, right: 16 });
 
-          Text('关于')
+          Text($r('app.string.settings_about'))
             .fontSize(14)
             .fontColor(this.mutedText)
             .width('100%')
@@ -79,11 +86,11 @@ export struct SettingsView {
 
           Column() {
             Row() {
-              Text('计算器')
+              Text($r('app.string.settings_app_name'))
                 .fontSize(16)
                 .fontColor(this.primaryText);
               Blank();
-              Text('版本 11.2607.0.0')
+              Text($r('app.string.settings_version'))
                 .fontSize(14)
                 .fontColor(this.mutedText);
             }
@@ -95,13 +102,13 @@ export struct SettingsView {
           .borderRadius(8)
           .margin({ left: 16, right: 16 });
 
-          Text('发送反馈')
+          Text($r('app.string.settings_feedback'))
             .fontSize(15)
             .fontColor(this.blue)
             .width('100%')
             .padding({ left: 20, top: 24, bottom: 8 });
 
-          Text('若要了解如何参与 Windows 计算器，请在 GitHub 上查看该项目。')
+          Text($r('app.string.settings_contribute'))
             .fontSize(14)
             .fontColor(this.mutedText)
             .width('100%')

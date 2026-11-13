@@ -1,16 +1,77 @@
 {
   "string": [
-    {
-      "name": "module_desc",
-      "value": "module description"
-    },
-    {
-      "name": "EntryAbility_desc",
-      "value": "description"
-    },
-    {
-      "name": "EntryAbility_label",
-      "value": "label"
-    }
+    {"name": "module_desc", "value": "module description"},
+    {"name": "EntryAbility_desc", "value": "description"},
+    {"name": "EntryAbility_label", "value": "计算器"},
+
+    {"name": "sidebar_calculator", "value": "计算器"},
+    {"name": "sidebar_converter", "value": "转换器"},
+    {"name": "sidebar_settings", "value": "设置"},
+
+    {"name": "mode_standard", "value": "标准"},
+    {"name": "mode_scientific", "value": "科学"},
+    {"name": "mode_programmer", "value": "程序员"},
+    {"name": "mode_date", "value": "日期计算"},
+    {"name": "mode_converter", "value": "转换器"},
+
+    {"name": "history_title", "value": "历史记录"},
+    {"name": "memory_title", "value": "记忆"},
+    {"name": "history_empty", "value": "尚无历史记录。"},
+    {"name": "memory_empty", "value": "尚无记忆。"},
+    {"name": "history_clear", "value": "清空历史记录"},
+    {"name": "history_clear_all", "value": "清除所有历史记录"},
+    {"name": "memory_clear_all", "value": "清除所有记忆"},
+
+    {"name": "a11y_open_sidebar", "value": "打开导航菜单"},
+    {"name": "a11y_close_sidebar", "value": "关闭导航菜单"},
+    {"name": "a11y_history_button", "value": "历史记录"},
+    {"name": "a11y_memory_panel", "value": "打开记忆面板"},
+    {"name": "a11y_memory_empty", "value": "记忆为空"},
+
+    {"name": "settings_title", "value": "设置"},
+    {"name": "settings_appearance", "value": "外观"},
+    {"name": "settings_app_theme", "value": "应用程序主题"},
+    {"name": "settings_theme_light", "value": "浅色"},
+    {"name": "settings_theme_dark", "value": "深色"},
+    {"name": "settings_theme_system", "value": "使用系统设置"},
+    {"name": "settings_about", "value": "关于"},
+    {"name": "settings_app_name", "value": "计算器"},
+    {"name": "settings_version", "value": "版本 11.2607.0.0"},
+    {"name": "settings_feedback", "value": "发送反馈"},
+    {"name": "settings_contribute", "value": "若要了解如何参与 Windows 计算器，请在 GitHub 上查看该项目。"},
+
+    {"name": "date_type", "value": "计算类型"},
+    {"name": "date_diff", "value": "日期差值"},
+    {"name": "date_offset", "value": "日期加减"},
+    {"name": "date_from", "value": "从"},
+    {"name": "date_to", "value": "到"},
+    {"name": "date_difference", "value": "相差"},
+    {"name": "date_start", "value": "起始日期"},
+    {"name": "date_add", "value": "加"},
+    {"name": "date_subtract", "value": "减"},
+    {"name": "date_year", "value": "年"},
+    {"name": "date_month", "value": "月"},
+    {"name": "date_day", "value": "天"},
+    {"name": "date_result", "value": "结果"},
+    {"name": "date_confirm", "value": "确定"},
+    {"name": "a11y_date_confirm", "value": "确认日期选择"},
+    {"name": "a11y_date_add", "value": "加法"},
+    {"name": "a11y_date_subtract", "value": "减法"},
+
+    {"name": "unit_type", "value": "单位类型"},
+    {"name": "unit_from", "value": "从"},
+    {"name": "unit_to", "value": "到"},
+
+    {"name": "sci_trig", "value": "三角学"},
+    {"name": "sci_func", "value": "函数"},
+
+    {"name": "a11y_switch_history", "value": "切换到历史记录标签"},
+    {"name": "a11y_switch_memory", "value": "切换到记忆标签"},
+    {"name": "a11y_restore_history", "value": "双击恢复"},
+    {"name": "a11y_history_clear_all", "value": "清空所有历史记录"},
+    {"name": "a11y_memory_clear_all", "value": "清空所有记忆"},
+
+    {"name": "std_display_placeholder", "value": "0"},
+    {"name": "prog_zero", "value": "0"}
   ]
 }
