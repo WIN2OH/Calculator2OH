@@ -53,6 +53,41 @@ devecocli ui screenshot --device <device-serial-or-name> --path ./preview.png
 
 The project has previously passed `devecocli build` and ArkTS lint with no errors. Always rerun both after modifying ArkTS or project configuration.
 
+## Versioning
+
+App version is date-based and lives in `HomoCalc/AppScope/app.json5`:
+
+- `versionName` — `YY.MM.DD.NNN`, e.g. `26.11.14.001`
+  - `YY` — last two digits of the year (`26` = 2026)
+  - `MM` — zero-padded month (`01`–`12`)
+  - `DD` — zero-padded day of month (`01`–`31`)
+  - `NNN` — build sequence for that calendar day, starting at `001` (`002`, `003`, …)
+- `versionCode` — the same digits as one integer without separators: `26|11|14|001` → `261114001`.
+  Must stay within `1..2147483647`; this encoding is safe until year 2100+.
+- `buildVersion` — build sequence as a plain integer **without leading zeros** (`"1"`, `"2"`, …).
+  The schema (`^(?=.{1,18}$)(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){0,2}$`) rejects `"001"`.
+
+Compute today's version (bash, run from the repo root):
+
+```bash
+D=$(date +%y.%m.%d); echo "versionName=$D.001  versionCode=$(date +%y%m%d)001"
+# 26.11.14 -> versionName=26.11.14.001  versionCode=261114001
+```
+
+When bumping on the same day, increment `NNN` and the trailing three digits of `versionCode` together
+(`26.11.14.002` / `261114002`), never reuse a published pair.
+
+### Publishing a release
+
+Releases are published to Gitee through the `gitee-release` skill (OpenAPI, no browser). The tag is
+`v<versionName>` (e.g. `v26.11.14.001`) and the attached asset is the signed HAP:
+
+`HomoCalc/entry/build/default/outputs/default/entry-default-signed.hap`
+
+Flow: bump `app.json5` → lint + `devecocli build` → commit and push `main` → `git tag -a v<version>`
+and push the tag → `POST /repos/{owner}/{repo}/releases` → `POST .../releases/{id}/attach_files`.
+`GITEE_TOKEN` must be present in the environment (Windows user-level variable).
+
 ## UI migration guidance
 
 Use the Windows implementation as the visual and behavioral reference:
