@@ -110,7 +110,7 @@ export struct StandardView {
       this.keyRow(['7', '8', '9', '×'], ['number', 'number', 'number', 'operator']);
       this.keyRow(['4', '5', '6', '−'], ['number', 'number', 'number', 'operator']);
       this.keyRow(['1', '2', '3', '+'], ['number', 'number', 'number', 'operator']);
-      this.keyRow(['±', '0', '.', '='], ['operator', 'number', 'number', 'equals']);
+      this.keyRow(['±', '0', '.', '='], ['number', 'number', 'number', 'equals']);
     }
     .padding({ left: 12, right: 12, top: 8, bottom: 14 })
     .layoutWeight(4)

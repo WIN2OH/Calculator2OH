@@ -49,7 +49,7 @@ export struct ScientificView {
       this.scientificGridRow([this.scientificFunctionLabel(2), '7', '8', '9', '×'], ['scientific', 'number', 'number', 'number', 'operator']);
       this.scientificGridRow([this.scientificFunctionLabel(3), '4', '5', '6', '−'], ['scientific', 'number', 'number', 'number', 'operator']);
       this.scientificGridRow([this.scientificFunctionLabel(4), '1', '2', '3', '+'], ['scientific', 'number', 'number', 'number', 'operator']);
-      this.scientificGridRow([this.scientificFunctionLabel(5), '±', '0', '.', '='], ['scientific', 'operator', 'number', 'number', 'equals']);
+      this.scientificGridRow([this.scientificFunctionLabel(5), '±', '0', '.', '='], ['scientific', 'number', 'number', 'number', 'equals']);
     }
     .padding({ left: 6, right: 6, top: 2, bottom: 8 })
     .layoutWeight(4)
