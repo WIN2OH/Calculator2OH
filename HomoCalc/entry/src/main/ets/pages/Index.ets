@@ -93,8 +93,6 @@ struct Index {
   private dateEngine: DateCalcEngine = new DateCalcEngine();
   private currencyEngine: CurrencyConverterEngine = new CurrencyConverterEngine();
 
-  private readonly blue: string = '#0067C0';
-
   private applyColorMode(theme: string): void {
     const appCtx = this.getUIContext().getHostContext()?.getApplicationContext();
     if (!appCtx) return;
@@ -182,6 +180,7 @@ struct Index {
           .width('100%')
           .alignItems(HorizontalAlign.Start);
         }
+        .edgeEffect(EdgeEffect.Spring)
         .layoutWeight(1)
         .width('100%')
         .align(Alignment.TopStart)
@@ -222,14 +221,13 @@ struct Index {
         }
         .height(54)
         .width('100%')
-        .padding({ left: 12, right: 8 });
+        .padding({ left: 12, right: 8, top: 10 });
 
         if (this.settingsMode) {
           SettingsView({
             appTheme: this.appTheme,
             appLanguage: this.appLanguage,
-            blue: this.blue,
-            onThemeChange: (theme: string) => {
+                        onThemeChange: (theme: string) => {
               this.appTheme = theme;
               this.applyColorMode(theme);
               this.saveThemeSetting(theme);
@@ -252,8 +250,7 @@ struct Index {
           showFromPicker: this.showFromPicker,
           showToPicker: this.showToPicker,
           isDocked: this.isDocked,
-          blue: this.blue,
-          onCurrencyKey: (label: string, kind: string) => this.handleCurrencyKey(label, kind),
+                    onCurrencyKey: (label: string, kind: string) => this.handleCurrencyKey(label, kind),
           onSetFromCurrency: (code: string) => this.setFromCurrency(code),
           onSetToCurrency: (code: string) => this.setToCurrency(code),
           onToggleFromPicker: () => {
@@ -275,8 +272,7 @@ struct Index {
           progBitWidth: this.progBitWidth,
           progHexEnabled: this.progHexEnabled,
           progBits: this.progBits,
-          blue: this.blue,
-          onKey: (label: string, kind: string) => this.handleProgrammerKey(label, kind),
+                    onKey: (label: string, kind: string) => this.handleProgrammerKey(label, kind),
           onSetRadix: (radix: number) => this.setProgRadix(radix),
           onSetBitWidth: (width: number) => this.setProgBitWidth(width),
           onToggleBit: (bitPos: number) => this.toggleProgBit(bitPos)
@@ -318,8 +314,7 @@ struct Index {
           dateDiffDisplay: this.dateDiffDisplay,
           dateOffsetDisplay: this.dateOffsetDisplay,
           showDatePicker: this.showDatePicker,
-          blue: this.blue,
-          onToggleCalcType: () => {
+                    onToggleCalcType: () => {
             this.dateCalcType = this.dateCalcType === 'diff' ? 'offset' : 'diff';
             this.syncDateState();
           },
@@ -361,8 +356,7 @@ struct Index {
           trigHyp: this.trigHyp,
           showTrigFlyout: this.showTrigFlyout,
           showFuncFlyout: this.showFuncFlyout,
-          blue: this.blue,
-          history: this.history,
+                    history: this.history,
           memoryStack: this.memoryStack,
           isHistorySheetOpen: this.isHistorySheetOpen,
           sidePaneTab: this.sidePaneTab,
@@ -392,8 +386,7 @@ struct Index {
           expression: this.expression,
           hasMemory: this.hasMemory,
           isDocked: this.isDocked,
-          blue: this.blue,
-          isHistorySheetOpen: this.isHistorySheetOpen,
+                    isHistorySheetOpen: this.isHistorySheetOpen,
           sidePaneTab: this.sidePaneTab,
           history: this.history,
           memoryStack: this.memoryStack,
@@ -410,17 +403,16 @@ struct Index {
         })
       }
     }
-    .backgroundColor($r('app.color.page_background'))
-    .width(this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode ? (this.isUltraWide ? '68%' : '60%') : '100%')
-    .height('100%')
-    .padding({ top: 8 });
+      .backgroundColor($r('app.color.page_background'))
+      .width(this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode ? (this.isUltraWide ? '68%' : '60%') : '100%')
+      .height('100%')
+      .padding({ top: 8 });
       if (this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode) {
         HistoryPanel({
           sidePaneTab: this.sidePaneTab,
           history: this.history,
           memoryStack: this.memoryStack,
           isUltraWide: this.isUltraWide,
-          blue: this.blue,
           onRestoreHistory: (index: number) => this.restoreHistoryItem(index),
           onClearHistory: () => this.clearHistory(),
           onClearMemory: () => this.clearMemory(),
@@ -451,6 +443,7 @@ struct Index {
     .sideBarWidth(280)
     .width('100%')
     .height('100%')
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .onAreaChange((_oldValue: Area, _newValue: Area) => {
       const widthBreakpoint = this.getUIContext().getWindowWidthBreakpoint();
       this.isDocked = widthBreakpoint === WidthBreakpoint.WIDTH_MD ||
@@ -586,7 +579,7 @@ struct Index {
         .width(3)
         .height(18)
         .borderRadius(2)
-        .backgroundColor(this.currentSideBarLabel() === label ? this.blue : Color.Transparent)
+        .backgroundColor(this.currentSideBarLabel() === label ? $r('app.color.accent_color') : Color.Transparent)
         .margin({ left: 2, right: 9 });
       this.sideBarSymbol(icon, '#1A1A1A');
       Text(label)
@@ -683,7 +676,7 @@ struct Index {
         .height(18)
         .borderRadius(2)
         .backgroundColor(this.converterMode && !this.settingsMode && this.unitCategory === cat.label ?
-          this.blue : Color.Transparent)
+          $r('app.color.accent_color') : Color.Transparent)
         .margin({ left: 2, right: 9 });
       this.unitCategorySymbol(cat.key, '#1A1A1A');
       Text(cat.label)
