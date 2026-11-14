@@ -17,40 +17,51 @@ export struct HistoryPanel {
   onTabChange: (tab: string) => void = (_tab: string) => {};
 
   @Builder
+  tabItem(label: string, isActive: boolean) {
+    Column({ space: 8 }) {
+      Text(label)
+        .fontSize(16)
+        .fontColor(isActive ? this.primaryText : this.mutedText)
+        .fontWeight(isActive ? FontWeight.Medium : FontWeight.Regular);
+      Divider()
+        .color(isActive ? this.blue : Color.Transparent)
+        .strokeWidth(3)
+        .width(24);
+    }
+    .onClick(() => { this.onTabChange(label); })
+    .accessibilityText('切换到' + label + '标签')
+  }
+
+  @Builder
   historyContent() {
     if (this.history.length === 0) {
-      Text($r('app.string.history_empty'))
-        .fontSize(16)
-        .fontColor(this.mutedText)
-        .width('100%')
-        .padding({ left: 20, top: 24 });
-    } else {
       Column() {
-        List() {
-          ForEach(this.history, (item: string, index: number) => {
-            ListItem() {
-              Text(item)
-                .fontSize(17)
-                .fontColor(this.secondaryText)
-                .textAlign(TextAlign.End)
-                .width('100%')
-                .padding({ left: 16, right: 16, top: 14, bottom: 14 })
-                .onClick(() => this.onRestoreHistory(index))
-                .accessibilityText('历史记录：' + item + '，双击恢复');
-            }
-          }, (item: string, index: number) => index.toString() + item);
-        }
-        .layoutWeight(1)
-        .width('100%');
-        Text($r('app.string.history_clear'))
+        Blank();
+        Text($r('app.string.history_empty'))
           .fontSize(15)
-          .fontColor(this.blue)
+          .fontColor(this.mutedText)
           .width('100%')
-          .padding({ left: 20, top: 10, bottom: 14 })
-          .onClick(() => this.onClearHistory())
-          .accessibilityText($r('app.string.a11y_history_clear_all'));
+          .padding({ left: 20, top: 8 });
+        Blank();
       }
       .height('100%')
+      .width('100%');
+    } else {
+      List() {
+        ForEach(this.history, (item: string, index: number) => {
+          ListItem() {
+            Text(item)
+              .fontSize(16)
+              .fontColor(this.secondaryText)
+              .textAlign(TextAlign.End)
+              .width('100%')
+              .padding({ left: 20, right: 20, top: 14, bottom: 14 })
+              .onClick(() => this.onRestoreHistory(index))
+              .accessibilityText('历史记录：' + item + '，双击恢复');
+          }
+        }, (item: string, index: number) => index.toString() + item);
+      }
+      .layoutWeight(1)
       .width('100%');
     }
   }
@@ -62,56 +73,85 @@ export struct HistoryPanel {
         ForEach(this.memoryStack, (item: number, index: number) => {
           ListItem() {
             Text(groupDecimalDigits(item.toString()))
-              .fontSize(18)
+              .fontSize(24)
               .fontColor(this.secondaryText)
               .textAlign(TextAlign.End)
               .width('100%')
-              .padding({ left: 20, right: 20, top: 18 });
+              .padding({ left: 20, right: 20, top: 16 });
           }
         }, (item: number, index: number) => index.toString() + item.toString());
       }
       .layoutWeight(1)
       .width('100%');
     } else {
-      Text($r('app.string.memory_empty'))
-        .fontSize(16)
-        .fontColor(this.mutedText)
-        .width('100%')
-        .padding({ left: 20, top: 24 });
+      Column() {
+        Blank();
+        Text($r('app.string.memory_empty'))
+          .fontSize(15)
+          .fontColor(this.mutedText)
+          .width('100%')
+          .padding({ left: 20, top: 8 });
+        Blank();
+      }
+      .height('100%')
+      .width('100%');
     }
   }
 
   build() {
     Column() {
-      Row() {
+      // Tab bar - text-based tabs matching original design
+      Row({ space: 24 }) {
+        this.tabItem('历史记录', this.sidePaneTab === '历史记录');
+        this.tabItem('记忆', this.sidePaneTab === '记忆');
         Blank();
-        SymbolGlyph($r('sys.symbol.trash'))
-          .fontSize(20)
-          .fontColor([(this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.blue : this.mutedText])
-          .onClick(() => this.sidePaneTab === '历史记录' ? this.onClearHistory() : this.onClearMemory())
-          .accessibilityText(this.sidePaneTab === '历史记录' ? $r('app.string.a11y_history_clear_all') : $r('app.string.a11y_memory_clear_all'));
       }
-      .height(40)
+      .height(50)
       .width('100%')
-      .padding({ left: 20, right: 20 });
+      .padding({ left: 20, right: 16, top: 6 });
 
-      Tabs({ index: this.sidePaneTab === '记忆' ? 1 : 0, barPosition: BarPosition.Start }) {
-        TabContent() {
-          this.historyContent()
-        }
-        .tabBar('历史记录')
+      // Content area
+      if (this.sidePaneTab === '历史记录') {
+        Column() {
+          this.historyContent();
 
-        TabContent() {
-          this.memoryContent()
+          // Bottom clear button aligned right
+          if (this.history.length > 0) {
+            Row() {
+              Blank();
+              SymbolGlyph($r('sys.symbol.trash'))
+                .fontSize(18)
+                .fontColor([this.blue])
+                .padding({ right: 20, bottom: 16 })
+                .onClick(() => this.onClearHistory())
+                .accessibilityText($r('app.string.a11y_history_clear_all'));
+            }
+            .width('100%');
+          }
         }
-        .tabBar('记忆')
+        .layoutWeight(1)
+        .width('100%');
+      } else {
+        Column() {
+          this.memoryContent();
+
+          // Bottom clear button aligned right
+          if (this.memoryStack.length > 0) {
+            Row() {
+              Blank();
+              SymbolGlyph($r('sys.symbol.trash'))
+                .fontSize(18)
+                .fontColor([this.blue])
+                .padding({ right: 20, bottom: 16 })
+                .onClick(() => this.onClearMemory())
+                .accessibilityText($r('app.string.a11y_memory_clear_all'));
+            }
+            .width('100%');
+          }
+        }
+        .layoutWeight(1)
+        .width('100%');
       }
-      .layoutWeight(1)
-      .width('100%')
-      .onChange((index: number) => {
-        const tab = index === 1 ? '记忆' : '历史记录';
-        this.onTabChange(tab);
-      })
     }
     .height('100%')
     .width(this.isUltraWide ? '32%' : '40%')
@@ -132,38 +172,47 @@ export struct HistorySheetContent {
   onClearHistory: () => void = () => {};
   onClearMemory: () => void = () => {};
 
+  @Builder
+  tabItem(label: string, isActive: boolean) {
+    Column({ space: 8 }) {
+      Text(label)
+        .fontSize(16)
+        .fontColor(isActive ? this.primaryText : this.mutedText)
+        .fontWeight(isActive ? FontWeight.Medium : FontWeight.Regular);
+      Divider()
+        .color(isActive ? this.blue : Color.Transparent)
+        .strokeWidth(3)
+        .width(24);
+    }
+    .onClick(() => { this.sidePaneTab = label; })
+    .accessibilityText('切换到' + label + '标签')
+  }
+
   build() {
     Column() {
+      // Tab bar
       Row({ space: 24 }) {
-        Text('历史记录')
-          .fontSize(18)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.sidePaneTab === '历史记录' ? this.primaryText : this.mutedText)
-          .onClick(() => this.sidePaneTab = '历史记录')
-          .accessibilityText('切换到历史记录标签');
-        Text('记忆')
-          .fontSize(18)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.sidePaneTab === '记忆' ? this.primaryText : this.mutedText)
-          .onClick(() => this.sidePaneTab = '记忆')
-          .accessibilityText('切换到记忆标签');
+        this.tabItem('历史记录', this.sidePaneTab === '历史记录');
+        this.tabItem('记忆', this.sidePaneTab === '记忆');
         Blank();
-        SymbolGlyph($r('sys.symbol.trash'))
-          .fontSize(20)
-          .fontColor([(this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.blue : this.mutedText])
-          .onClick(() => this.sidePaneTab === '历史记录' ? this.onClearHistory() : this.onClearMemory())
-          .accessibilityText(this.sidePaneTab === '历史记录' ? $r('app.string.a11y_history_clear_all') : $r('app.string.a11y_memory_clear_all'));
       }
-      .height(48)
+      .height(50)
       .width('100%')
-      .padding({ left: 16, right: 16 });
+      .padding({ left: 16, right: 16, top: 6 });
+
+      // Content
       if (this.sidePaneTab === '历史记录' && this.history.length === 0) {
-        Text($r('app.string.history_empty'))
-          .fontSize(15)
-          .fontColor(this.mutedText)
-          .width('100%')
-          .textAlign(TextAlign.Center)
-          .layoutWeight(1);
+        Column() {
+          Blank();
+          Text($r('app.string.history_empty'))
+            .fontSize(15)
+            .fontColor(this.mutedText)
+            .width('100%')
+            .textAlign(TextAlign.Center);
+          Blank();
+        }
+        .layoutWeight(1)
+        .width('100%');
       } else if (this.sidePaneTab === '历史记录') {
         List() {
           ForEach(this.history, (item: string, index: number) => {
@@ -197,13 +246,30 @@ export struct HistorySheetContent {
         .layoutWeight(1)
         .width('100%');
       } else {
-        Text($r('app.string.memory_empty'))
-          .fontSize(15)
-          .fontColor(this.mutedText)
-          .width('100%')
-          .textAlign(TextAlign.Center)
-          .layoutWeight(1);
+        Column() {
+          Blank();
+          Text($r('app.string.memory_empty'))
+            .fontSize(15)
+            .fontColor(this.mutedText)
+            .width('100%')
+            .textAlign(TextAlign.Center);
+          Blank();
+        }
+        .layoutWeight(1)
+        .width('100%');
       }
+
+      // Bottom trash icon aligned right
+      Row() {
+        Blank();
+        SymbolGlyph($r('sys.symbol.trash'))
+          .fontSize(18)
+          .fontColor([(this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.blue : this.mutedText])
+          .padding({ right: 20, bottom: 16 })
+          .onClick(() => this.sidePaneTab === '历史记录' ? this.onClearHistory() : this.onClearMemory())
+          .accessibilityText(this.sidePaneTab === '历史记录' ? $r('app.string.a11y_history_clear_all') : $r('app.string.a11y_memory_clear_all'));
+      }
+      .width('100%');
     }
     .width('100%')
     .height(420);
