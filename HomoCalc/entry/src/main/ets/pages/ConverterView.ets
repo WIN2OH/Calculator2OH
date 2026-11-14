@@ -20,7 +20,7 @@ export struct ConverterView {
   onCloseToPicker: () => void = () => {};
 
   private currentCategoryUnits(): UnitDefinition[] {
-    const category = UNIT_CATEGORIES.find((c): boolean => c.key === this.unitCategory);
+    const category = UNIT_CATEGORIES.find((c): boolean => c.label === this.unitCategory);
     return category ? category.units : [];
   }
 
@@ -117,10 +117,15 @@ export struct ConverterView {
   unitKey(label: string, kind: string) {
     Button(label)
       .layoutWeight(1)
-      .fontSize(20)
+      .labelStyle({
+        maxLines: 1,
+        minFontSize: 18,
+        maxFontSize: kind === 'number' ? 36 : 24,
+        overflow: TextOverflow.Clip
+      })
       .fontColor($r('app.color.primary_text'))
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(kind === 'number' ? '#FFFFFF' : $r('app.color.function_background'))
+      .backgroundColor(kind === 'number' ? $r('app.color.key_background') : $r('app.color.function_background'))
       .borderRadius(5)
       .height('100%')
       .onClick(() => this.onUnitKey(label, kind))
@@ -160,7 +165,7 @@ export struct ConverterView {
       .width('100%');
       Row({ space: 4 }) {
         if (this.converterSupportsNegative()) {
-          this.unitKey('±', 'operator');
+          this.unitKey('±', 'number');
         } else {
           Blank().layoutWeight(1);
         }
