@@ -450,7 +450,10 @@ struct Index {
           blue: this.blue,
           onRestoreHistory: (index: number) => this.restoreHistoryItem(index),
           onClearHistory: () => this.clearHistory(),
-          onClearMemory: () => this.clearMemory()
+          onClearMemory: () => this.clearMemory(),
+          onTabChange: (tab: string) => {
+            this.sidePaneTab = tab;
+          }
         })
       }
     }

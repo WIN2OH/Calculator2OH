@@ -123,6 +123,8 @@ export struct StandardView {
       height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: this.cardBackground
     });
     }
+    .layoutWeight(1)
+    .clip(true)
   }
 
   @Builder

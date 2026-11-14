@@ -329,6 +329,8 @@ export struct ScientificView {
 
       this.scientificKeypad();
     }
+    .layoutWeight(1)
+    .clip(true)
     .bindSheet($$this.isHistorySheetOpen, this.historySheet(), {
       height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: this.cardBackground
     });
