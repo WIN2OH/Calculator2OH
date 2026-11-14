@@ -14,7 +14,7 @@ export struct ScientificView {
   @Prop trigHyp: boolean = false;
   @Prop showTrigFlyout: boolean = false;
   @Prop showFuncFlyout: boolean = false;
-  @Prop blue: string = '#0067C0';
+  @Prop accentColor: Resource = $r('app.color.accent_color');
   @Prop history: string[] = [];
   @Prop memoryStack: number[] = [];
   @Link isHistorySheetOpen: boolean;
@@ -230,7 +230,9 @@ export struct ScientificView {
       .layoutWeight(1)
       .fontSize(kind === 'equals' ? 22 : (kind === 'operator' ? 18 : 18))
       .fontColor(kind === 'equals' ? '#FFFFFF' : '#1A1A1A')
-      .backgroundColor(kind === 'equals' ? this.blue : (kind === 'number' ? $r('app.color.key_background') : $r('app.color.function_background')))
+      .backgroundColor(kind === 'equals' ? this.accentColor : (kind === 'number' ? $r('app.color.key_background') : $r('app.color.function_background')))
+      .borderWidth(1)
+      .borderColor($r('app.color.button_outline'))
       .borderRadius(5)
       .height('100%')
       .onClick(() => this.onScientificKey(label, kind))
@@ -252,14 +254,6 @@ export struct ScientificView {
     return base[index] + inverses[0];
   }
 
-  private displayFontSize(text: string): number {
-    const len = text.length;
-    if (len <= 9) return 42;
-    if (len <= 12) return 36;
-    if (len <= 15) return 30;
-    return 24;
-  }
-
   build() {
     Column() {
       Column() {
@@ -270,7 +264,9 @@ export struct ScientificView {
           .width('100%')
           .height(26);
         Text(groupDecimalDigits(this.display))
-          .fontSize(this.displayFontSize(this.display))
+          .maxFontSize(42)
+          .minFontSize(24)
+          .constraintSize({ maxWidth: '100%' })
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.primary_text'))
           .textAlign(TextAlign.End)
@@ -336,7 +332,7 @@ export struct ScientificView {
       sidePaneTab: this.sidePaneTab,
       history: this.history,
       memoryStack: this.memoryStack,
-      blue: this.blue,
+      accentColor: $r('app.color.accent_color'),
       onRestoreHistory: (index: number) => this.onRestoreHistory(index),
       onClearHistory: () => this.onClearHistory(),
       onClearMemory: () => this.onClearMemory()

@@ -8,7 +8,7 @@ export struct StandardView {
   @Prop expression: string = '';
   @Prop hasMemory: boolean = false;
   @Prop isDocked: boolean = false;
-  @Prop blue: string = '#0067C0';
+  @Prop accentColor: Resource = $r('app.color.accent_color');
   @Prop history: string[] = [];
   @Prop memoryStack: number[] = [];
   @Link isHistorySheetOpen: boolean;
@@ -29,10 +29,12 @@ export struct StandardView {
     Button(label)
       .layoutWeight(1)
       .fontSize(kind === 'equals' ? 24 : 20)
-      .fontColor(kind === 'equals' ? '#FFFFFF' : '#1A1A1A')
+      .fontColor(kind === 'equals' ? '#FFFFFF' : $r('app.color.primary_text'))
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(kind === 'equals' ? this.blue : (kind === 'operator' ? $r('app.color.function_background') : $r('app.color.key_background')))
+      .backgroundColor(kind === 'equals' ? this.accentColor : (kind === 'operator' ? $r('app.color.function_background') : $r('app.color.key_background')))
       .borderRadius(8)
+      .borderWidth(1)
+      .borderColor($r('app.color.button_outline'))
       .height('100%')
       .onClick(() => this.onKeyClick(label))
       .accessibilityText(keyAccessibilityLabel(label));
@@ -40,21 +42,13 @@ export struct StandardView {
 
   @Builder
   keyRow(labels: string[], kinds: string[]) {
-    Row({ space: 8 }) {
+    Row({ space: 4 }) {
       ForEach(labels, (label: string, index: number) => {
         this.calculatorKey(label, kinds[index]);
       }, (label: string) => label);
     }
     .layoutWeight(1)
     .width('100%');
-  }
-
-  private displayFontSize(text: string): number {
-    const len = text.length;
-    if (len <= 9) return 42;
-    if (len <= 12) return 36;
-    if (len <= 15) return 30;
-    return 24;
   }
 
   build() {
@@ -67,7 +61,9 @@ export struct StandardView {
           .width('100%')
           .height(26);
         Text(groupDecimalDigits(this.display))
-          .fontSize(this.displayFontSize(this.display))
+          .maxFontSize(42)
+          .minFontSize(24)
+          .constraintSize({ maxWidth: '100%' })
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.primary_text'))
           .textAlign(TextAlign.End)
@@ -102,7 +98,7 @@ export struct StandardView {
     .width('100%')
     .padding({ left: 14, right: 14 });
 
-    Column({ space: 8 }) {
+    Column({ space: 4 }) {
       this.keyRow(['%', 'CE', 'C', '⌫'], ['operator', 'operator', 'operator', 'operator']);
       this.keyRow(['1/x', 'x²', '√x', '÷'], ['operator', 'operator', 'operator', 'operator']);
       this.keyRow(['7', '8', '9', '×'], ['number', 'number', 'number', 'operator']);
@@ -119,6 +115,7 @@ export struct StandardView {
     }
     .layoutWeight(1)
     .clip(true)
+    .backgroundColor("#00FFFFFF")
   }
 
   @Builder
@@ -127,7 +124,7 @@ export struct StandardView {
       sidePaneTab: this.sidePaneTab,
       history: this.history,
       memoryStack: this.memoryStack,
-      blue: this.blue,
+      accentColor: $r('app.color.accent_color'),
       onRestoreHistory: (index: number) => this.onRestoreHistory(index),
       onClearHistory: () => this.onClearHistory(),
       onClearMemory: () => this.onClearMemory()
