@@ -8,10 +8,6 @@ export struct ProgrammerView {
   @Prop progBitWidth: number = 64;
   @Prop progHexEnabled: boolean = false;
   @Prop progBits: number[] = [];
-  @Prop primaryText: string = '#1A1A1A';
-  @Prop mutedText: string = '#999999';
-  @Prop keyBackground: string = '#FFFFFF';
-  @Prop functionBackground: string = '#E9E9E9';
   @Prop blue: string = '#0067C0';
   onKey: (label: string, kind: string) => void = (_label: string, _kind: string) => {};
   onSetRadix: (radix: number) => void = (_radix: number) => {};
@@ -24,7 +20,7 @@ export struct ProgrammerView {
       .fontSize(13)
       .fontColor(this.progRadix === radix ? '#FFFFFF' : '#333333')
       .fontWeight(this.progRadix === radix ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(this.progRadix === radix ? this.blue : this.keyBackground)
+      .backgroundColor(this.progRadix === radix ? this.blue : $r('app.color.key_background'))
       .borderRadius(6)
       .layoutWeight(1)
       .height(34)
@@ -38,7 +34,7 @@ export struct ProgrammerView {
       .fontSize(12)
       .fontColor(this.progBitWidth === width ? '#FFFFFF' : '#555555')
       .fontWeight(this.progBitWidth === width ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(this.progBitWidth === width ? '#0067C0' : this.functionBackground)
+      .backgroundColor(this.progBitWidth === width ? '#0067C0' : $r('app.color.function_background'))
       .borderRadius(6)
       .layoutWeight(1)
       .height(30)
@@ -103,8 +99,8 @@ export struct ProgrammerView {
       .backgroundColor(
         (kind === 'number' && !this.isHexDigitEnabled(label)) ? '#F0F0F0' :
         kind === 'equals' ? this.blue :
-        kind === 'operator' ? this.functionBackground :
-        kind === 'bitwise' ? '#D6E8FA' : this.keyBackground
+        kind === 'operator' ? $r('app.color.function_background') :
+        kind === 'bitwise' ? '#D6E8FA' : $r('app.color.key_background')
       )
       .borderRadius(5)
       .height('100%')
@@ -143,14 +139,14 @@ export struct ProgrammerView {
       Column() {
         Text(this.progExpression)
           .fontSize(14)
-          .fontColor(this.mutedText)
+          .fontColor($r('app.color.muted_text'))
           .textAlign(TextAlign.End)
           .width('100%')
           .height(20);
         Text(this.progRadix === 10 ? groupDecimalDigits(this.progDisplay) : this.progDisplay)
           .fontSize(34)
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.primaryText)
+          .fontColor($r('app.color.primary_text'))
           .textAlign(TextAlign.End)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -232,9 +228,9 @@ export struct ProgrammerView {
         Row({ space: 4 }) {
           Button('0')
             .fontSize(20)
-            .fontColor(this.primaryText)
+            .fontColor($r('app.color.primary_text'))
             .fontWeight(FontWeight.Medium)
-            .backgroundColor(this.keyBackground)
+            .backgroundColor($r('app.color.key_background'))
             .borderRadius(5)
             .layoutWeight(2)
             .height('100%')

@@ -3,6 +3,46 @@
     {
       "name": "start_window_background",
       "value": "#FFFFFF"
+    },
+    {
+      "name": "page_background",
+      "value": "#F7F7F7"
+    },
+    {
+      "name": "key_background",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "function_background",
+      "value": "#E9E9E9"
+    },
+    {
+      "name": "sidebar_background",
+      "value": "#F7F7F7"
+    },
+    {
+      "name": "card_background",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "divider_color",
+      "value": "#E5E5E5"
+    },
+    {
+      "name": "primary_text",
+      "value": "#1A1A1A"
+    },
+    {
+      "name": "secondary_text",
+      "value": "#333333"
+    },
+    {
+      "name": "muted_text",
+      "value": "#999999"
+    },
+    {
+      "name": "history_pane_background",
+      "value": "#F1F1F8"
     }
   ]
 }

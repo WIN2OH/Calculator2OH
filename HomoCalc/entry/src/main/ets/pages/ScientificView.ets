@@ -14,12 +14,6 @@ export struct ScientificView {
   @Prop trigHyp: boolean = false;
   @Prop showTrigFlyout: boolean = false;
   @Prop showFuncFlyout: boolean = false;
-  @Prop primaryText: string = '#1A1A1A';
-  @Prop secondaryText: string = '#333333';
-  @Prop mutedText: string = '#999999';
-  @Prop keyBackground: string = '#FFFFFF';
-  @Prop functionBackground: string = '#E9E9E9';
-  @Prop cardBackground: string = '#FFFFFF';
   @Prop blue: string = '#0067C0';
   @Prop history: string[] = [];
   @Prop memoryStack: number[] = [];
@@ -69,8 +63,8 @@ export struct ScientificView {
         if (label === '2nd') {
           Button(this.scientificShift ? '2ⁿᵈ' : '2nd')
             .fontSize(14)
-            .fontColor(this.primaryText)
-            .backgroundColor(this.scientificShift ? '#CFE8FF' : this.functionBackground)
+            .fontColor($r('app.color.primary_text'))
+            .backgroundColor(this.scientificShift ? '#CFE8FF' : $r('app.color.function_background'))
             .borderRadius(5)
             .layoutWeight(1)
             .height('100%')
@@ -92,13 +86,13 @@ export struct ScientificView {
       Row({ space: 6 }) {
         Text('△')
           .fontSize(16)
-          .fontColor(this.secondaryText);
+          .fontColor($r('app.color.secondary_text'));
         Text($r('app.string.sci_trig'))
           .fontSize(15)
-          .fontColor(this.secondaryText);
+          .fontColor($r('app.color.secondary_text'));
         Text('∨')
           .fontSize(12)
-          .fontColor(this.mutedText);
+          .fontColor($r('app.color.muted_text'));
       }
       .onClick(() => {
         this.onToggleTrigFlyout();
@@ -113,13 +107,13 @@ export struct ScientificView {
       Row({ space: 6 }) {
         Text('ƒ')
           .fontSize(16)
-          .fontColor(this.secondaryText);
+          .fontColor($r('app.color.secondary_text'));
         Text($r('app.string.sci_func'))
           .fontSize(15)
-          .fontColor(this.secondaryText);
+          .fontColor($r('app.color.secondary_text'));
         Text('∨')
           .fontSize(12)
-          .fontColor(this.mutedText);
+          .fontColor($r('app.color.muted_text'));
       }
       .onClick(() => {
         this.onToggleFuncFlyout();
@@ -143,7 +137,7 @@ export struct ScientificView {
       Column({ space: 6 }) {
         Button(this.trigShift ? '2ⁿᵈ' : '⁻¹')
           .fontSize(14)
-          .fontColor(this.primaryText)
+          .fontColor($r('app.color.primary_text'))
           .backgroundColor(this.trigShift ? '#CFE8FF' : '#FFFFFF')
           .borderRadius(5)
           .layoutWeight(1)
@@ -153,7 +147,7 @@ export struct ScientificView {
           });
         Button('hyp')
           .fontSize(14)
-          .fontColor(this.primaryText)
+          .fontColor($r('app.color.primary_text'))
           .backgroundColor(this.trigHyp ? '#CFE8FF' : '#FFFFFF')
           .borderRadius(5)
           .layoutWeight(1)
@@ -169,16 +163,16 @@ export struct ScientificView {
         Column({ space: 6 }) {
           Button(this.trigFunctionLabel(col))
             .fontSize(14)
-            .fontColor(this.primaryText)
-            .backgroundColor(this.cardBackground)
+            .fontColor($r('app.color.primary_text'))
+            .backgroundColor($r('app.color.card_background'))
             .borderRadius(5)
             .layoutWeight(1)
             .width('100%')
             .onClick(() => this.onScientificKey(this.trigFunctionLabel(col), 'scientific'));
           Button(this.trigFunctionLabel(col + 3))
             .fontSize(14)
-            .fontColor(this.primaryText)
-            .backgroundColor(this.cardBackground)
+            .fontColor($r('app.color.primary_text'))
+            .backgroundColor($r('app.color.card_background'))
             .borderRadius(5)
             .layoutWeight(1)
             .width('100%')
@@ -200,8 +194,8 @@ export struct ScientificView {
         ForEach(['abs', 'floor', 'ceil'], (label: string) => {
           Button(label)
             .fontSize(14)
-            .fontColor(this.primaryText)
-            .backgroundColor(this.cardBackground)
+            .fontColor($r('app.color.primary_text'))
+            .backgroundColor($r('app.color.card_background'))
             .borderRadius(5)
             .layoutWeight(1)
             .height('100%')
@@ -214,8 +208,8 @@ export struct ScientificView {
         ForEach(['rand', 'DMS', 'DEG'], (label: string) => {
           Button(label)
             .fontSize(14)
-            .fontColor(this.primaryText)
-            .backgroundColor(this.cardBackground)
+            .fontColor($r('app.color.primary_text'))
+            .backgroundColor($r('app.color.card_background'))
             .borderRadius(5)
             .layoutWeight(1)
             .height('100%')
@@ -236,7 +230,7 @@ export struct ScientificView {
       .layoutWeight(1)
       .fontSize(kind === 'equals' ? 22 : (kind === 'operator' ? 18 : 18))
       .fontColor(kind === 'equals' ? '#FFFFFF' : '#1A1A1A')
-      .backgroundColor(kind === 'equals' ? this.blue : (kind === 'number' ? this.keyBackground : this.functionBackground))
+      .backgroundColor(kind === 'equals' ? this.blue : (kind === 'number' ? $r('app.color.key_background') : $r('app.color.function_background')))
       .borderRadius(5)
       .height('100%')
       .onClick(() => this.onScientificKey(label, kind))
@@ -271,14 +265,14 @@ export struct ScientificView {
       Column() {
         Text(this.expression)
           .fontSize(16)
-          .fontColor(this.mutedText)
+          .fontColor($r('app.color.muted_text'))
           .textAlign(TextAlign.End)
           .width('100%')
           .height(26);
         Text(groupDecimalDigits(this.display))
           .fontSize(this.displayFontSize(this.display))
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.primaryText)
+          .fontColor($r('app.color.primary_text'))
           .textAlign(TextAlign.End)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -294,12 +288,12 @@ export struct ScientificView {
       Row({ space: 14 }) {
         Text(this.angleMode)
           .fontSize(13)
-          .fontColor(this.mutedText)
+          .fontColor($r('app.color.muted_text'))
           .padding({ left: 14, right: 8 })
           .onClick(() => this.onToggleAngleMode());
         Text('F-E')
           .fontSize(13)
-          .fontColor(this.mutedText)
+          .fontColor($r('app.color.muted_text'))
           .padding({ left: 8, right: 8 })
           .onClick(() => this.onToggleScientificNotation());
         Blank();
@@ -308,15 +302,15 @@ export struct ScientificView {
       .width('100%');
 
       Row({ space: 4 }) {
-        Text('MC').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryClear()).accessibilityText(MEMORY_ACCESSIBILITY.clear);
-        Text('MR').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryRecall()).accessibilityText(MEMORY_ACCESSIBILITY.recall);
-        Text('M+').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryAdd()).accessibilityText(MEMORY_ACCESSIBILITY.add);
-        Text('M−').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemorySubtract()).accessibilityText(MEMORY_ACCESSIBILITY.subtract);
-        Text('MS').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryStore()).accessibilityText(MEMORY_ACCESSIBILITY.store);
+        Text('MC').fontSize(14).fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text')).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryClear()).accessibilityText(MEMORY_ACCESSIBILITY.clear);
+        Text('MR').fontSize(14).fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text')).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryRecall()).accessibilityText(MEMORY_ACCESSIBILITY.recall);
+        Text('M+').fontSize(14).fontColor($r('app.color.primary_text')).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryAdd()).accessibilityText(MEMORY_ACCESSIBILITY.add);
+        Text('M−').fontSize(14).fontColor($r('app.color.primary_text')).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemorySubtract()).accessibilityText(MEMORY_ACCESSIBILITY.subtract);
+        Text('MS').fontSize(14).fontColor($r('app.color.primary_text')).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryStore()).accessibilityText(MEMORY_ACCESSIBILITY.store);
         if (!this.isDocked) {
           Text('M▾')
             .fontSize(14)
-            .fontColor(this.hasMemory ? this.primaryText : this.mutedText)
+            .fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text'))
             .layoutWeight(1)
             .textAlign(TextAlign.Center)
             .onClick(() => { if (this.hasMemory) this.onOpenMemoryPanel(); })
@@ -332,7 +326,7 @@ export struct ScientificView {
     .layoutWeight(1)
     .clip(true)
     .bindSheet($$this.isHistorySheetOpen, this.historySheet(), {
-      height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: this.cardBackground
+      height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: $r('app.color.card_background')
     });
   }
 
@@ -342,9 +336,6 @@ export struct ScientificView {
       sidePaneTab: this.sidePaneTab,
       history: this.history,
       memoryStack: this.memoryStack,
-      primaryText: this.primaryText,
-      secondaryText: this.secondaryText,
-      mutedText: this.mutedText,
       blue: this.blue,
       onRestoreHistory: (index: number) => this.onRestoreHistory(index),
       onClearHistory: () => this.onClearHistory(),

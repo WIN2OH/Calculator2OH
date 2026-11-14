@@ -11,10 +11,6 @@ export struct ConverterView {
   @Prop showUnitFromPicker: boolean = false;
   @Prop showUnitToPicker: boolean = false;
   @Prop isDocked: boolean = false;
-  @Prop primaryText: string = '#1A1A1A';
-  @Prop secondaryText: string = '#333333';
-  @Prop mutedText: string = '#999999';
-  @Prop functionBackground: string = '#E9E9E9';
   onUnitKey: (label: string, kind: string) => void = (_label: string, _kind: string) => {};
   onSetUnitFrom: (key: string) => void = (_key: string) => {};
   onSetUnitTo: (key: string) => void = (_key: string) => {};
@@ -38,14 +34,14 @@ export struct ConverterView {
       Text(groupDecimalDigits(isFrom ? this.unitInput : this.unitOutput))
         .fontSize(40)
         .fontWeight(isFrom ? FontWeight.Bold : FontWeight.Regular)
-        .fontColor(this.primaryText)
+        .fontColor($r('app.color.primary_text'))
         .textAlign(TextAlign.Start)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%');
       Text((isFrom ? this.unitFrom : this.unitTo) + ' ▾')
         .fontSize(18)
-        .fontColor(this.secondaryText)
+        .fontColor($r('app.color.secondary_text'))
         .onClick(() => {
           if (isFrom) {
             this.onToggleFromPicker();
@@ -84,7 +80,7 @@ export struct ConverterView {
         ForEach(this.currentCategoryUnits(), (unit: UnitDefinition) => {
           Text(unit.label)
             .fontSize(16)
-            .fontColor(this.primaryText)
+            .fontColor($r('app.color.primary_text'))
             .width('100%')
             .padding({ left: 16, right: 16, top: 10, bottom: 10 })
             .onClick(() => {
@@ -122,9 +118,9 @@ export struct ConverterView {
     Button(label)
       .layoutWeight(1)
       .fontSize(20)
-      .fontColor(this.primaryText)
+      .fontColor($r('app.color.primary_text'))
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(kind === 'number' ? '#FFFFFF' : this.functionBackground)
+      .backgroundColor(kind === 'number' ? '#FFFFFF' : $r('app.color.function_background'))
       .borderRadius(5)
       .height('100%')
       .onClick(() => this.onUnitKey(label, kind))

@@ -13,7 +13,11 @@ import { DateCalcView } from './DateCalcView';
 import { CurrencyConverterView } from './CurrencyConverterView';
 import { CurrencyConverterEngine } from '../model/CurrencyConverterEngine';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
-import { common } from '@kit.AbilityKit';
+import { common, ConfigurationConstant } from '@kit.AbilityKit';
+import { preferences } from '@kit.ArkData';
+
+const THEME_PREFS_NAME = 'app_settings';
+const KEY_THEME = 'app_theme';
 
 @Entry
 @Component
@@ -73,16 +77,6 @@ struct Index {
   @State settingsMode: boolean = false;
   @State appTheme: string = '系统';
   @State appLanguage: LanguageSetting = 'auto';
-  @State pageBackground: string = '#F7F7F7';
-  @State keyBackground: string = '#FFFFFF';
-  @State functionBackground: string = '#E9E9E9';
-  @State sidebarBackground: string = '#F7F7F7';
-  @State cardBackground: string = '#FFFFFF';
-  @State dividerColor: string = '#E5E5E5';
-  @State primaryText: string = '#1A1A1A';
-  @State secondaryText: string = '#333333';
-  @State mutedText: string = '#999999';
-  @State historyPaneBackground: string = '#F1F1F8';
   @State fromCurrencyCode: string = 'CNY';
   @State toCurrencyCode: string = 'USD';
   @State currencyInput: string = '0';
@@ -101,29 +95,42 @@ struct Index {
 
   private readonly blue: string = '#0067C0';
 
-  private applyTheme(theme: string): void {
-    if (theme === '深色') {
-      this.pageBackground = '#1C1C1E';
-      this.keyBackground = '#2C2C2E';
-      this.functionBackground = '#3A3A3C';
-      this.sidebarBackground = '#252528';
-      this.cardBackground = '#2C2C2E';
-      this.dividerColor = '#48484A';
-      this.primaryText = '#FFFFFF';
-      this.secondaryText = '#D1D1D6';
-      this.mutedText = '#8E8E93';
-      this.historyPaneBackground = '#1C1C1E';
-    } else {
-      this.pageBackground = '#F7F7F7';
-      this.keyBackground = '#FFFFFF';
-      this.functionBackground = '#E9E9E9';
-      this.sidebarBackground = '#F7F7F7';
-      this.cardBackground = '#FFFFFF';
-      this.dividerColor = '#E5E5E5';
-      this.primaryText = '#1A1A1A';
-      this.secondaryText = '#333333';
-      this.mutedText = '#999999';
-      this.historyPaneBackground = '#F1F1F8';
+  private applyColorMode(theme: string): void {
+    const appCtx = this.getUIContext().getHostContext()?.getApplicationContext();
+    if (!appCtx) return;
+    try {
+      if (theme === '深色') {
+        appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
+      } else if (theme === '浅色') {
+        appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
+      } else {
+        appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
+      }
+    } catch (err) {
+      console.error(`Failed to set colorMode. Cause: ${JSON.stringify(err)}`);
+    }
+  }
+
+  private async loadThemeSetting(): Promise<void> {
+    try {
+      const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const prefs = await preferences.getPreferences(ctx, THEME_PREFS_NAME);
+      const theme = await prefs.get(KEY_THEME, '系统') as string;
+      this.appTheme = theme;
+      this.applyColorMode(theme);
+    } catch (err) {
+      console.error(`Failed to load theme setting: ${err}`);
+    }
+  }
+
+  private async saveThemeSetting(theme: string): Promise<void> {
+    try {
+      const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const prefs = await preferences.getPreferences(ctx, THEME_PREFS_NAME);
+      await prefs.put(KEY_THEME, theme);
+      await prefs.flush();
+    } catch (err) {
+      console.error(`Failed to save theme setting: ${err}`);
     }
   }
 
@@ -137,6 +144,9 @@ struct Index {
       this.appLanguage = setting;
       LanguageManager.getInstance().applyLanguage(setting);
     });
+
+    // 加载保存的主题设置并应用
+    this.loadThemeSetting();
   }
 
   private handleLanguageChange(language: LanguageSetting): void {
@@ -152,7 +162,7 @@ struct Index {
           Column() {
             Text($r('app.string.sidebar_calculator'))
               .fontSize(12)
-              .fontColor(this.mutedText)
+              .fontColor($r('app.color.muted_text'))
               .width('100%')
               .padding({ left: 20, top: 16, bottom: 8 });
             this.sideBarItem('标准', 'calculator');
@@ -162,7 +172,7 @@ struct Index {
             this.sideBarItem('货币', 'currency');
             Text($r('app.string.sidebar_converter'))
               .fontSize(12)
-              .fontColor(this.mutedText)
+              .fontColor($r('app.color.muted_text'))
               .width('100%')
               .padding({ left: 20, top: 14, bottom: 4 });
             ForEach(UNIT_CATEGORIES, (cat: UnitCategory) => {
@@ -181,7 +191,7 @@ struct Index {
       }
       .width(280)
       .height('100%')
-      .backgroundColor(this.sidebarBackground)
+      .backgroundColor($r('app.color.sidebar_background'))
       .padding({ bottom: 16 });
 
       Stack() {
@@ -190,7 +200,7 @@ struct Index {
         Row() {
           Text('☰')
             .fontSize(24)
-            .fontColor(this.secondaryText)
+            .fontColor($r('app.color.secondary_text'))
             .width(36)
             .textAlign(TextAlign.Center)
             .onClick(() => { this.showSideBar = !this.showSideBar; })
@@ -198,13 +208,13 @@ struct Index {
           Text(this.settingsMode ? '设置' : (this.currencyMode ? '货币' : (this.converterMode ? this.unitCategory : this.currentModeLabel())))
             .fontSize(20)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.primaryText)
+            .fontColor($r('app.color.primary_text'))
             .margin({ left: 8 });
           Blank();
           if (!this.settingsMode && !this.converterMode && !this.dateMode && !this.currencyMode && !this.isDocked) {
             Text('󰏕')
               .fontSize(23)
-              .fontColor(this.history.length > 0 ? this.primaryText : this.mutedText)
+              .fontColor(this.history.length > 0 ? $r('app.color.primary_text') : $r('app.color.muted_text'))
               .width(40)
               .textAlign(TextAlign.Center)
               .onClick(() => this.toggleHistoryPanel());
@@ -218,14 +228,11 @@ struct Index {
           SettingsView({
             appTheme: this.appTheme,
             appLanguage: this.appLanguage,
-            primaryText: this.primaryText,
-            mutedText: this.mutedText,
-            cardBackground: this.cardBackground,
-            dividerColor: this.dividerColor,
             blue: this.blue,
             onThemeChange: (theme: string) => {
               this.appTheme = theme;
-              this.applyTheme(theme);
+              this.applyColorMode(theme);
+              this.saveThemeSetting(theme);
             },
             onLanguageChange: (language: LanguageSetting) => {
               this.handleLanguageChange(language);
@@ -245,12 +252,6 @@ struct Index {
           showFromPicker: this.showFromPicker,
           showToPicker: this.showToPicker,
           isDocked: this.isDocked,
-          primaryText: this.primaryText,
-          secondaryText: this.secondaryText,
-          mutedText: this.mutedText,
-          functionBackground: this.functionBackground,
-          cardBackground: this.cardBackground,
-          dividerColor: this.dividerColor,
           blue: this.blue,
           onCurrencyKey: (label: string, kind: string) => this.handleCurrencyKey(label, kind),
           onSetFromCurrency: (code: string) => this.setFromCurrency(code),
@@ -274,10 +275,6 @@ struct Index {
           progBitWidth: this.progBitWidth,
           progHexEnabled: this.progHexEnabled,
           progBits: this.progBits,
-          primaryText: this.primaryText,
-          mutedText: this.mutedText,
-          keyBackground: this.keyBackground,
-          functionBackground: this.functionBackground,
           blue: this.blue,
           onKey: (label: string, kind: string) => this.handleProgrammerKey(label, kind),
           onSetRadix: (radix: number) => this.setProgRadix(radix),
@@ -294,10 +291,6 @@ struct Index {
           showUnitFromPicker: this.showUnitFromPicker,
           showUnitToPicker: this.showUnitToPicker,
           isDocked: this.isDocked,
-          primaryText: this.primaryText,
-          secondaryText: this.secondaryText,
-          mutedText: this.mutedText,
-          functionBackground: this.functionBackground,
           onUnitKey: (label: string, kind: string) => this.handleUnitKey(label, kind),
           onSetUnitFrom: (key: string) => this.setUnitFrom(key),
           onSetUnitTo: (key: string) => this.setUnitTo(key),
@@ -325,10 +318,6 @@ struct Index {
           dateDiffDisplay: this.dateDiffDisplay,
           dateOffsetDisplay: this.dateOffsetDisplay,
           showDatePicker: this.showDatePicker,
-          primaryText: this.primaryText,
-          secondaryText: this.secondaryText,
-          mutedText: this.mutedText,
-          cardBackground: this.cardBackground,
           blue: this.blue,
           onToggleCalcType: () => {
             this.dateCalcType = this.dateCalcType === 'diff' ? 'offset' : 'diff';
@@ -372,12 +361,6 @@ struct Index {
           trigHyp: this.trigHyp,
           showTrigFlyout: this.showTrigFlyout,
           showFuncFlyout: this.showFuncFlyout,
-          primaryText: this.primaryText,
-          secondaryText: this.secondaryText,
-          mutedText: this.mutedText,
-          keyBackground: this.keyBackground,
-          functionBackground: this.functionBackground,
-          cardBackground: this.cardBackground,
           blue: this.blue,
           history: this.history,
           memoryStack: this.memoryStack,
@@ -409,17 +392,11 @@ struct Index {
           expression: this.expression,
           hasMemory: this.hasMemory,
           isDocked: this.isDocked,
-          primaryText: this.primaryText,
-          mutedText: this.mutedText,
-          keyBackground: this.keyBackground,
-          functionBackground: this.functionBackground,
-          cardBackground: this.cardBackground,
           blue: this.blue,
           isHistorySheetOpen: this.isHistorySheetOpen,
           sidePaneTab: this.sidePaneTab,
           history: this.history,
           memoryStack: this.memoryStack,
-          secondaryText: this.secondaryText,
           onKeyClick: (label: string) => this.handleKey(label),
           onMemoryClear: () => this.clearMemory(),
           onMemoryRecall: () => this.recallMemory(),
@@ -433,7 +410,7 @@ struct Index {
         })
       }
     }
-    .backgroundColor(this.pageBackground)
+    .backgroundColor($r('app.color.page_background'))
     .width(this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode ? (this.isUltraWide ? '68%' : '60%') : '100%')
     .height('100%')
     .padding({ top: 8 });
@@ -442,10 +419,6 @@ struct Index {
           sidePaneTab: this.sidePaneTab,
           history: this.history,
           memoryStack: this.memoryStack,
-          primaryText: this.primaryText,
-          secondaryText: this.secondaryText,
-          mutedText: this.mutedText,
-          historyPaneBackground: this.historyPaneBackground,
           isUltraWide: this.isUltraWide,
           blue: this.blue,
           onRestoreHistory: (index: number) => this.restoreHistoryItem(index),
@@ -457,7 +430,7 @@ struct Index {
         })
       }
     }
-    .backgroundColor(this.pageBackground)
+    .backgroundColor($r('app.color.page_background'))
     .width('100%')
     .height('100%')
     .alignItems(VerticalAlign.Top);
@@ -618,7 +591,7 @@ struct Index {
       this.sideBarSymbol(icon, '#1A1A1A');
       Text(label)
         .fontSize(15)
-        .fontColor(this.primaryText)
+        .fontColor($r('app.color.primary_text'))
         .fontWeight(FontWeight.Regular)
         .margin({ left: 12 });
       Blank();
@@ -715,7 +688,7 @@ struct Index {
       this.unitCategorySymbol(cat.key, '#1A1A1A');
       Text(cat.label)
         .fontSize(15)
-        .fontColor(this.primaryText)
+        .fontColor($r('app.color.primary_text'))
         .fontWeight(FontWeight.Regular)
         .margin({ left: 12 });
       Blank();

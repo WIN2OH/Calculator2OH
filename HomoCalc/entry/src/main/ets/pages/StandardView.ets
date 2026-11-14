@@ -8,12 +8,6 @@ export struct StandardView {
   @Prop expression: string = '';
   @Prop hasMemory: boolean = false;
   @Prop isDocked: boolean = false;
-  @Prop primaryText: string = '#1A1A1A';
-  @Prop mutedText: string = '#999999';
-  @Prop keyBackground: string = '#FFFFFF';
-  @Prop functionBackground: string = '#E9E9E9';
-  @Prop cardBackground: string = '#FFFFFF';
-  @Prop secondaryText: string = '#333333';
   @Prop blue: string = '#0067C0';
   @Prop history: string[] = [];
   @Prop memoryStack: number[] = [];
@@ -37,7 +31,7 @@ export struct StandardView {
       .fontSize(kind === 'equals' ? 24 : 20)
       .fontColor(kind === 'equals' ? '#FFFFFF' : '#1A1A1A')
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(kind === 'equals' ? this.blue : (kind === 'operator' ? this.functionBackground : this.keyBackground))
+      .backgroundColor(kind === 'equals' ? this.blue : (kind === 'operator' ? $r('app.color.function_background') : $r('app.color.key_background')))
       .borderRadius(8)
       .height('100%')
       .onClick(() => this.onKeyClick(label))
@@ -68,14 +62,14 @@ export struct StandardView {
       Column() {
         Text(this.expression)
           .fontSize(16)
-          .fontColor(this.mutedText)
+          .fontColor($r('app.color.muted_text'))
           .textAlign(TextAlign.End)
           .width('100%')
           .height(26);
         Text(groupDecimalDigits(this.display))
           .fontSize(this.displayFontSize(this.display))
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.primaryText)
+          .fontColor($r('app.color.primary_text'))
           .textAlign(TextAlign.End)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -89,15 +83,15 @@ export struct StandardView {
       .width('100%');
 
     Row({ space: 4 }) {
-      Text('MC').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryClear()).accessibilityText(MEMORY_ACCESSIBILITY.clear);
-      Text('MR').fontSize(14).fontColor(this.hasMemory ? this.primaryText : this.mutedText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryRecall()).accessibilityText(MEMORY_ACCESSIBILITY.recall);
-      Text('M+').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryAdd()).accessibilityText(MEMORY_ACCESSIBILITY.add);
-      Text('M−').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemorySubtract()).accessibilityText(MEMORY_ACCESSIBILITY.subtract);
-      Text('MS').fontSize(14).fontColor(this.primaryText).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryStore()).accessibilityText(MEMORY_ACCESSIBILITY.store);
+      Text('MC').fontSize(14).fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text')).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryClear()).accessibilityText(MEMORY_ACCESSIBILITY.clear);
+      Text('MR').fontSize(14).fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text')).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryRecall()).accessibilityText(MEMORY_ACCESSIBILITY.recall);
+      Text('M+').fontSize(14).fontColor($r('app.color.primary_text')).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryAdd()).accessibilityText(MEMORY_ACCESSIBILITY.add);
+      Text('M−').fontSize(14).fontColor($r('app.color.primary_text')).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemorySubtract()).accessibilityText(MEMORY_ACCESSIBILITY.subtract);
+      Text('MS').fontSize(14).fontColor($r('app.color.primary_text')).layoutWeight(1).textAlign(TextAlign.Center).onClick(() => this.onMemoryStore()).accessibilityText(MEMORY_ACCESSIBILITY.store);
       if (!this.isDocked) {
         Text('M▾')
           .fontSize(14)
-          .fontColor(this.hasMemory ? this.primaryText : this.mutedText)
+          .fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text'))
           .layoutWeight(1)
           .textAlign(TextAlign.Center)
           .onClick(() => { if (this.hasMemory) this.onOpenMemoryPanel(); })
@@ -120,7 +114,7 @@ export struct StandardView {
     .layoutWeight(4)
     .width('100%')
     .bindSheet($$this.isHistorySheetOpen, this.historySheet(), {
-      height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: this.cardBackground
+      height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: $r('app.color.card_background')
     });
     }
     .layoutWeight(1)
@@ -133,9 +127,6 @@ export struct StandardView {
       sidePaneTab: this.sidePaneTab,
       history: this.history,
       memoryStack: this.memoryStack,
-      primaryText: this.primaryText,
-      secondaryText: this.secondaryText,
-      mutedText: this.mutedText,
       blue: this.blue,
       onRestoreHistory: (index: number) => this.onRestoreHistory(index),
       onClearHistory: () => this.onClearHistory(),

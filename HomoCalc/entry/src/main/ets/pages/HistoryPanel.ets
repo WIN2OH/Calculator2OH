@@ -5,10 +5,6 @@ export struct HistoryPanel {
   @Prop sidePaneTab: string = '历史记录';
   @Prop history: string[] = [];
   @Prop memoryStack: number[] = [];
-  @Prop primaryText: string = '#1A1A1A';
-  @Prop secondaryText: string = '#333333';
-  @Prop mutedText: string = '#999999';
-  @Prop historyPaneBackground: string = '#F1F1F8';
   @Prop isUltraWide: boolean = false;
   blue: string = '#0067C0';
   onRestoreHistory: (index: number) => void = (_index: number) => {};
@@ -21,7 +17,7 @@ export struct HistoryPanel {
     Column({ space: 8 }) {
       Text(label)
         .fontSize(16)
-        .fontColor(isActive ? this.primaryText : this.mutedText)
+        .fontColor(isActive ? $r('app.color.primary_text') : $r('app.color.muted_text'))
         .fontWeight(isActive ? FontWeight.Medium : FontWeight.Regular);
       Divider()
         .color(isActive ? this.blue : Color.Transparent)
@@ -39,7 +35,7 @@ export struct HistoryPanel {
         Blank();
         Text($r('app.string.history_empty'))
           .fontSize(15)
-          .fontColor(this.mutedText)
+          .fontColor($r('app.color.muted_text'))
           .width('100%')
           .padding({ left: 20, top: 8 });
         Blank();
@@ -52,7 +48,7 @@ export struct HistoryPanel {
           ListItem() {
             Text(item)
               .fontSize(16)
-              .fontColor(this.secondaryText)
+              .fontColor($r('app.color.secondary_text'))
               .textAlign(TextAlign.End)
               .width('100%')
               .padding({ left: 20, right: 20, top: 14, bottom: 14 })
@@ -74,7 +70,7 @@ export struct HistoryPanel {
           ListItem() {
             Text(groupDecimalDigits(item.toString()))
               .fontSize(24)
-              .fontColor(this.secondaryText)
+              .fontColor($r('app.color.secondary_text'))
               .textAlign(TextAlign.End)
               .width('100%')
               .padding({ left: 20, right: 20, top: 16 });
@@ -88,7 +84,7 @@ export struct HistoryPanel {
         Blank();
         Text($r('app.string.memory_empty'))
           .fontSize(15)
-          .fontColor(this.mutedText)
+          .fontColor($r('app.color.muted_text'))
           .width('100%')
           .padding({ left: 20, top: 8 });
         Blank();
@@ -155,7 +151,7 @@ export struct HistoryPanel {
     }
     .height('100%')
     .width(this.isUltraWide ? '32%' : '40%')
-    .backgroundColor(this.historyPaneBackground);
+    .backgroundColor($r('app.color.history_pane_background'));
   }
 }
 
@@ -164,9 +160,6 @@ export struct HistorySheetContent {
   @Link sidePaneTab: string;
   @Prop history: string[] = [];
   @Prop memoryStack: number[] = [];
-  @Prop primaryText: string = '#1A1A1A';
-  @Prop secondaryText: string = '#333333';
-  @Prop mutedText: string = '#999999';
   blue: string = '#0067C0';
   onRestoreHistory: (index: number) => void = (_index: number) => {};
   onClearHistory: () => void = () => {};
@@ -177,7 +170,7 @@ export struct HistorySheetContent {
     Column({ space: 8 }) {
       Text(label)
         .fontSize(16)
-        .fontColor(isActive ? this.primaryText : this.mutedText)
+        .fontColor(isActive ? $r('app.color.primary_text') : $r('app.color.muted_text'))
         .fontWeight(isActive ? FontWeight.Medium : FontWeight.Regular);
       Divider()
         .color(isActive ? this.blue : Color.Transparent)
@@ -206,7 +199,7 @@ export struct HistorySheetContent {
           Blank();
           Text($r('app.string.history_empty'))
             .fontSize(15)
-            .fontColor(this.mutedText)
+            .fontColor($r('app.color.muted_text'))
             .width('100%')
             .textAlign(TextAlign.Center);
           Blank();
@@ -219,7 +212,7 @@ export struct HistorySheetContent {
             ListItem() {
               Text(item)
                 .fontSize(17)
-                .fontColor(this.secondaryText)
+                .fontColor($r('app.color.secondary_text'))
                 .textAlign(TextAlign.End)
                 .width('100%')
                 .padding({ left: 16, right: 16, top: 16, bottom: 16 })
@@ -236,7 +229,7 @@ export struct HistorySheetContent {
             ListItem() {
               Text(groupDecimalDigits(item.toString()))
                 .fontSize(24)
-                .fontColor(this.secondaryText)
+                .fontColor($r('app.color.secondary_text'))
                 .textAlign(TextAlign.End)
                 .width('100%')
                 .padding({ left: 16, right: 16, top: 16 })
@@ -250,7 +243,7 @@ export struct HistorySheetContent {
           Blank();
           Text($r('app.string.memory_empty'))
             .fontSize(15)
-            .fontColor(this.mutedText)
+            .fontColor($r('app.color.muted_text'))
             .width('100%')
             .textAlign(TextAlign.Center);
           Blank();
@@ -264,7 +257,7 @@ export struct HistorySheetContent {
         Blank();
         SymbolGlyph($r('sys.symbol.trash'))
           .fontSize(18)
-          .fontColor([(this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.blue : this.mutedText])
+          .fontColor([(this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.blue : $r('app.color.muted_text')])
           .padding({ right: 20, bottom: 16 })
           .onClick(() => this.sidePaneTab === '历史记录' ? this.onClearHistory() : this.onClearMemory())
           .accessibilityText(this.sidePaneTab === '历史记录' ? $r('app.string.a11y_history_clear_all') : $r('app.string.a11y_memory_clear_all'));

@@ -11,10 +11,6 @@ export struct DateCalcView {
   @Prop dateDiffDisplay: string = '';
   @Prop dateOffsetDisplay: string = '';
   @Prop showDatePicker: number = 0;
-  @Prop primaryText: string = '#1A1A1A';
-  @Prop secondaryText: string = '#333333';
-  @Prop mutedText: string = '#999999';
-  @Prop cardBackground: string = '#FFFFFF';
   @Prop blue: string = '#0067C0';
   onToggleCalcType: () => void = () => {};
   onShowDatePicker: (which: number) => void = (_which: number) => {};
@@ -40,20 +36,20 @@ export struct DateCalcView {
       Button('-')
         .fontSize(16)
         .backgroundColor('#E9E9E9')
-        .fontColor(this.primaryText)
+        .fontColor($r('app.color.primary_text'))
         .width(40)
         .height(34)
         .onClick(() => onDec())
         .accessibilityText('减少' + label);
       Text(label + ': ' + value)
         .fontSize(14)
-        .fontColor(this.primaryText)
+        .fontColor($r('app.color.primary_text'))
         .layoutWeight(1)
         .textAlign(TextAlign.Center);
       Button('+')
         .fontSize(16)
         .backgroundColor('#E9E9E9')
-        .fontColor(this.primaryText)
+        .fontColor($r('app.color.primary_text'))
         .width(40)
         .height(34)
         .onClick(() => onInc())
@@ -68,13 +64,13 @@ export struct DateCalcView {
       Row({ space: 8 }) {
         Text($r('app.string.date_type'))
           .fontSize(14)
-          .fontColor(this.mutedText);
+          .fontColor($r('app.color.muted_text'));
         Text(this.dateCalcType === 'diff' ? $r('app.string.date_diff') : $r('app.string.date_offset'))
           .fontSize(15)
           .fontColor(this.blue)
           .fontWeight(FontWeight.Medium)
           .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-          .backgroundColor(this.cardBackground)
+          .backgroundColor($r('app.color.card_background'))
           .borderRadius(6)
           .onClick(() => this.onToggleCalcType())
           .accessibilityText('切换计算类型，当前' + (this.dateCalcType === 'diff' ? '日期差值' : '日期加减'));
@@ -88,12 +84,12 @@ export struct DateCalcView {
           Row({ space: 8 }) {
             Text($r('app.string.date_from'))
               .fontSize(16)
-              .fontColor(this.secondaryText);
+              .fontColor($r('app.color.secondary_text'));
             Text(this.formatDate(this.dateFrom))
               .fontSize(16)
               .fontColor(this.blue)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor(this.cardBackground)
+              .backgroundColor($r('app.color.card_background'))
               .borderRadius(6)
               .layoutWeight(1)
               .textAlign(TextAlign.Center)
@@ -104,12 +100,12 @@ export struct DateCalcView {
           Row({ space: 8 }) {
             Text($r('app.string.date_to'))
               .fontSize(16)
-              .fontColor(this.secondaryText);
+              .fontColor($r('app.color.secondary_text'));
             Text(this.formatDate(this.dateTo))
               .fontSize(16)
               .fontColor(this.blue)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor(this.cardBackground)
+              .backgroundColor($r('app.color.card_background'))
               .borderRadius(6)
               .layoutWeight(1)
               .textAlign(TextAlign.Center)
@@ -120,18 +116,18 @@ export struct DateCalcView {
           Column({ space: 6 }) {
             Text($r('app.string.date_difference'))
               .fontSize(14)
-              .fontColor(this.mutedText)
+              .fontColor($r('app.color.muted_text'))
               .width('100%');
             Text(this.dateDiffDisplay)
               .fontSize(22)
               .fontWeight(FontWeight.Medium)
-              .fontColor(this.primaryText)
+              .fontColor($r('app.color.primary_text'))
               .width('100%')
               .textAlign(TextAlign.Center);
           }
           .width('100%')
           .padding({ top: 12, bottom: 12 })
-          .backgroundColor(this.cardBackground)
+          .backgroundColor($r('app.color.card_background'))
           .borderRadius(8);
           if (this.showDatePicker > 0) {
             DatePicker({
@@ -162,12 +158,12 @@ export struct DateCalcView {
           Row({ space: 8 }) {
             Text($r('app.string.date_start'))
               .fontSize(16)
-              .fontColor(this.secondaryText);
+              .fontColor($r('app.color.secondary_text'));
             Text(this.formatDate(this.dateOffsetFrom))
               .fontSize(16)
               .fontColor(this.blue)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor(this.cardBackground)
+              .backgroundColor($r('app.color.card_background'))
               .borderRadius(6)
               .layoutWeight(1)
               .textAlign(TextAlign.Center)
@@ -178,18 +174,18 @@ export struct DateCalcView {
           Row({ space: 8 }) {
             Text(this.dateIsAdd ? $r('app.string.date_add') : $r('app.string.date_subtract'))
               .fontSize(16)
-              .fontColor(this.secondaryText);
+              .fontColor($r('app.color.secondary_text'));
             Text(this.dateYearOffset.toString() + ' ' + $r('app.string.date_year'))
               .fontSize(15)
-              .fontColor(this.mutedText)
+              .fontColor($r('app.color.muted_text'))
               .layoutWeight(1);
             Text(this.dateMonthOffset.toString() + ' ' + $r('app.string.date_month'))
               .fontSize(15)
-              .fontColor(this.mutedText)
+              .fontColor($r('app.color.muted_text'))
               .layoutWeight(1);
             Text(this.dateDayOffset.toString() + ' ' + $r('app.string.date_day'))
               .fontSize(15)
-              .fontColor(this.mutedText)
+              .fontColor($r('app.color.muted_text'))
               .layoutWeight(1);
           }
           .width('100%');
@@ -229,18 +225,18 @@ export struct DateCalcView {
           Column({ space: 6 }) {
             Text($r('app.string.date_result'))
               .fontSize(14)
-              .fontColor(this.mutedText)
+              .fontColor($r('app.color.muted_text'))
               .width('100%');
             Text(this.dateOffsetDisplay)
               .fontSize(20)
               .fontWeight(FontWeight.Medium)
-              .fontColor(this.primaryText)
+              .fontColor($r('app.color.primary_text'))
               .width('100%')
               .textAlign(TextAlign.Center);
           }
           .width('100%')
           .padding({ top: 12, bottom: 12 })
-          .backgroundColor(this.cardBackground)
+          .backgroundColor($r('app.color.card_background'))
           .borderRadius(8);
           if (this.showDatePicker === 3) {
             DatePicker({

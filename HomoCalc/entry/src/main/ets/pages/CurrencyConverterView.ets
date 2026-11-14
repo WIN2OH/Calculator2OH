@@ -14,12 +14,6 @@ export struct CurrencyConverterView {
   @Prop showFromPicker: boolean = false;
   @Prop showToPicker: boolean = false;
   @Prop isDocked: boolean = false;
-  @Prop primaryText: string = '#1A1A1A';
-  @Prop secondaryText: string = '#333333';
-  @Prop mutedText: string = '#999999';
-  @Prop functionBackground: string = '#E9E9E9';
-  @Prop cardBackground: string = '#FFFFFF';
-  @Prop dividerColor: string = '#E5E5E5';
   @Prop blue: string = '#0067C0';
   onCurrencyKey: (label: string, kind: string) => void = (_label: string, _kind: string) => {};
   onSetFromCurrency: (code: string) => void = (_code: string) => {};
@@ -46,11 +40,11 @@ export struct CurrencyConverterView {
         Text(isFrom ? this.fromCurrencyInfo().symbol : this.toCurrencyInfo().symbol)
           .fontSize(32)
           .fontWeight(FontWeight.Bold)
-          .fontColor(this.mutedText);
+          .fontColor($r('app.color.muted_text'));
         Text(groupDecimalDigits(isFrom ? this.currencyInput : this.currencyOutput))
           .fontSize(40)
           .fontWeight(isFrom ? FontWeight.Bold : FontWeight.Regular)
-          .fontColor(this.primaryText)
+          .fontColor($r('app.color.primary_text'))
           .textAlign(TextAlign.Start)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -61,10 +55,10 @@ export struct CurrencyConverterView {
       Row({ space: 8 }) {
         Text(isFrom ? this.fromCurrencyInfo().nameZh : this.toCurrencyInfo().nameZh)
           .fontSize(18)
-          .fontColor(this.secondaryText);
+          .fontColor($r('app.color.secondary_text'));
         Text('▾')
           .fontSize(14)
-          .fontColor(this.mutedText);
+          .fontColor($r('app.color.muted_text'));
       }
       .onClick(() => {
         if (isFrom) {
@@ -104,7 +98,7 @@ export struct CurrencyConverterView {
         ForEach(CURRENCIES, (currency: CurrencyInfo) => {
           Text(`${currency.nameZh} (${currency.code})`)
             .fontSize(16)
-            .fontColor(this.primaryText)
+            .fontColor($r('app.color.primary_text'))
             .width('100%')
             .padding({ left: 16, right: 16, top: 10, bottom: 10 })
             .onClick(() => {
@@ -128,16 +122,16 @@ export struct CurrencyConverterView {
   @Builder
   exchangeRateInfo() {
     Column({ space: 4 }) {
-      Divider().color(this.dividerColor).strokeWidth(1).width('100%');
+      Divider().color($r('app.color.divider_color')).strokeWidth(1).width('100%');
 
       Row({ space: 8 }) {
         Text(`1 ${this.fromCurrencyInfo().code} = ${this.engine.formatExchangeRate(this.engine.getExchangeRate())} ${this.toCurrencyInfo().code}`)
           .fontSize(14)
-          .fontColor(this.secondaryText);
+          .fontColor($r('app.color.secondary_text'));
         Blank();
         Text($r('app.string.currency_updated_at', this.currencyUpdatedAt))
           .fontSize(12)
-          .fontColor(this.isRateOld ? '#FF3B30' : this.mutedText)
+          .fontColor(this.isRateOld ? '#FF3B30' : $r('app.color.muted_text'))
           .fontWeight(this.isRateOld ? FontWeight.Bold : FontWeight.Regular);
       }
       .width('100%');
@@ -145,7 +139,7 @@ export struct CurrencyConverterView {
       if (this.isCurrencyOffline) {
         Text($r('app.string.currency_offline_hint'))
           .fontSize(12)
-          .fontColor(this.mutedText)
+          .fontColor($r('app.color.muted_text'))
           .width('100%');
       }
     }
@@ -171,9 +165,9 @@ export struct CurrencyConverterView {
     Button(label)
       .layoutWeight(1)
       .fontSize(20)
-      .fontColor(this.primaryText)
+      .fontColor($r('app.color.primary_text'))
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(kind === 'number' ? '#FFFFFF' : this.functionBackground)
+      .backgroundColor(kind === 'number' ? '#FFFFFF' : $r('app.color.function_background'))
       .borderRadius(5)
       .height('100%')
       .onClick(() => this.onCurrencyKey(label, kind))
