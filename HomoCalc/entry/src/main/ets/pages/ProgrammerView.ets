@@ -8,7 +8,7 @@ export struct ProgrammerView {
   @Prop progBitWidth: number = 64;
   @Prop progHexEnabled: boolean = false;
   @Prop progBits: number[] = [];
-  @Prop blue: string = '#0067C0';
+  @Prop accentColor: Resource = $r('app.color.accent_color');
   onKey: (label: string, kind: string) => void = (_label: string, _kind: string) => {};
   onSetRadix: (radix: number) => void = (_radix: number) => {};
   onSetBitWidth: (width: number) => void = (_width: number) => {};
@@ -20,7 +20,7 @@ export struct ProgrammerView {
       .fontSize(13)
       .fontColor(this.progRadix === radix ? '#FFFFFF' : '#333333')
       .fontWeight(this.progRadix === radix ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(this.progRadix === radix ? this.blue : $r('app.color.key_background'))
+      .backgroundColor(this.progRadix === radix ? this.accentColor : $r('app.color.key_background'))
       .borderRadius(6)
       .layoutWeight(1)
       .height(34)
@@ -34,7 +34,7 @@ export struct ProgrammerView {
       .fontSize(12)
       .fontColor(this.progBitWidth === width ? '#FFFFFF' : '#555555')
       .fontWeight(this.progBitWidth === width ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(this.progBitWidth === width ? '#0067C0' : $r('app.color.function_background'))
+      .backgroundColor(this.progBitWidth === width ? this.accentColor : $r('app.color.function_background'))
       .borderRadius(6)
       .layoutWeight(1)
       .height(30)
@@ -56,7 +56,7 @@ export struct ProgrammerView {
               .width(26)
               .height(22)
               .borderRadius(3)
-              .backgroundColor(this.progBits[bitArrayIndex] === 1 ? '#0067C0' : '#EEEEEE')
+              .backgroundColor(this.progBits[bitArrayIndex] === 1 ? this.accentColor : '#EEEEEE')
               .onClick(() => {
                 const bitPos: number = this.progBitWidth - 1 - bitArrayIndex;
                 this.onToggleBit(bitPos);
@@ -91,6 +91,12 @@ export struct ProgrammerView {
     Button(label)
       .layoutWeight(1)
       .fontSize(kind === 'equals' ? 22 : (kind === 'bitwise' ? 13 : 18))
+      .labelStyle({
+        maxLines: 1,
+        minFontSize: 11,
+        maxFontSize: kind === 'equals' ? 22 : (kind === 'bitwise' ? 13 : 18),
+        overflow: TextOverflow.Clip
+      })
       .fontColor(
         (kind === 'number' && !this.isHexDigitEnabled(label)) ? '#BBBBBB' :
         kind === 'equals' ? '#FFFFFF' : '#1A1A1A'
@@ -98,7 +104,7 @@ export struct ProgrammerView {
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
       .backgroundColor(
         (kind === 'number' && !this.isHexDigitEnabled(label)) ? '#F0F0F0' :
-        kind === 'equals' ? this.blue :
+        kind === 'equals' ? this.accentColor :
         kind === 'operator' ? $r('app.color.function_background') :
         kind === 'bitwise' ? '#D6E8FA' : $r('app.color.key_background')
       )

@@ -229,6 +229,12 @@ export struct ScientificView {
     Button(label)
       .layoutWeight(1)
       .fontSize(kind === 'equals' ? 22 : (kind === 'operator' ? 18 : 18))
+      .labelStyle({
+        maxLines: 1,
+        minFontSize: 13,
+        maxFontSize: kind === 'equals' ? 22 : 18,
+        overflow: TextOverflow.Clip
+      })
       .fontColor(kind === 'equals' ? '#FFFFFF' : '#1A1A1A')
       .backgroundColor(kind === 'equals' ? this.accentColor : (kind === 'number' ? $r('app.color.key_background') : $r('app.color.function_background')))
       .borderWidth(1)

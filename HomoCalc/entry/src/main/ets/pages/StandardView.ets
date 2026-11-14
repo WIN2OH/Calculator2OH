@@ -29,6 +29,12 @@ export struct StandardView {
     Button(label)
       .layoutWeight(1)
       .fontSize(kind === 'equals' ? 24 : 20)
+      .labelStyle({
+        maxLines: 1,
+        minFontSize: 16,
+        maxFontSize: kind === 'equals' ? 24 : 20,
+        overflow: TextOverflow.Clip
+      })
       .fontColor(kind === 'equals' ? '#FFFFFF' : $r('app.color.primary_text'))
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
       .backgroundColor(kind === 'equals' ? this.accentColor : (kind === 'operator' ? $r('app.color.function_background') : $r('app.color.key_background')))

@@ -14,7 +14,7 @@ export struct CurrencyConverterView {
   @Prop showFromPicker: boolean = false;
   @Prop showToPicker: boolean = false;
   @Prop isDocked: boolean = false;
-  @Prop blue: string = '#0067C0';
+  @Prop accentColor: Resource = $r('app.color.accent_color');
   onCurrencyKey: (label: string, kind: string) => void = (_label: string, _kind: string) => {};
   onSetFromCurrency: (code: string) => void = (_code: string) => {};
   onSetToCurrency: (code: string) => void = (_code: string) => {};
@@ -165,6 +165,12 @@ export struct CurrencyConverterView {
     Button(label)
       .layoutWeight(1)
       .fontSize(20)
+      .labelStyle({
+        maxLines: 1,
+        minFontSize: 16,
+        maxFontSize: 20,
+        overflow: TextOverflow.Clip
+      })
       .fontColor($r('app.color.primary_text'))
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
       .backgroundColor(kind === 'number' ? '#FFFFFF' : $r('app.color.function_background'))
