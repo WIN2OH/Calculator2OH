@@ -62,6 +62,7 @@ struct Index {
   @State unitOutput: string = '0';
   @State showUnitFromPicker: boolean = false;
   @State showUnitToPicker: boolean = false;
+  @State unitActiveSide: string = 'from';
   @State dateCalcType: string = 'diff';
   @State dateFrom: Date = new Date();
   @State dateTo: Date = new Date();
@@ -287,6 +288,7 @@ struct Index {
           unitOutput: this.unitOutput,
           showUnitFromPicker: this.showUnitFromPicker,
           showUnitToPicker: this.showUnitToPicker,
+          activeSide: this.unitActiveSide,
           isDocked: this.isDocked,
           onUnitKey: (label: string, kind: string) => this.handleUnitKey(label, kind),
           onSetUnitFrom: (key: string) => this.setUnitFrom(key),
@@ -300,7 +302,11 @@ struct Index {
             this.showUnitToPicker = !this.showUnitToPicker;
           },
           onCloseFromPicker: () => { this.showUnitFromPicker = false; },
-          onCloseToPicker: () => { this.showUnitToPicker = false; }
+          onCloseToPicker: () => { this.showUnitToPicker = false; },
+          onToggleActiveSide: (side: string) => {
+            this.unitActiveSide = side;
+            this.unitEngine.setActiveSide(side);
+          }
         })
       } else if (this.dateMode) {
         DateCalcView({

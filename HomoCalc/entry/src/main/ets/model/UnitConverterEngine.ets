@@ -167,6 +167,15 @@ export class UnitConverterEngine {
   private toUnitValue: UnitDefinition = lengthUnits[6];
   private inputValue: string = '0';
   private outputValue: string = '0';
+  private activeSideValue: string = 'from';
+
+  setActiveSide(side: string): void {
+    this.activeSideValue = side;
+  }
+
+  get activeSide(): string {
+    return this.activeSideValue;
+  }
 
   get category(): UnitCategory {
     return this.categoryValue;
@@ -223,38 +232,69 @@ export class UnitConverterEngine {
   }
 
   pressDigit(digit: string): void {
-    if (this.inputValue === '0') {
-      this.inputValue = digit === '.' ? '0.' : digit;
+    if (this.activeSideValue === 'to') {
+      // 编辑 to 值，反向换算 from
+      if (this.outputValue === '0') {
+        this.outputValue = digit === '.' ? '0.' : digit;
+      } else {
+        if (digit === '.' && this.outputValue.includes('.')) return;
+        this.outputValue += digit;
+      }
+      this.convertBack();
     } else {
-      if (digit === '.' && this.inputValue.includes('.')) return;
-      this.inputValue += digit;
+      if (this.inputValue === '0') {
+        this.inputValue = digit === '.' ? '0.' : digit;
+      } else {
+        if (digit === '.' && this.inputValue.includes('.')) return;
+        this.inputValue += digit;
+      }
+      this.convert();
     }
-    this.convert();
   }
 
   backspace(): void {
-    if (this.inputValue.length <= 1) {
-      this.inputValue = '0';
+    if (this.activeSideValue === 'to') {
+      if (this.outputValue.length <= 1) {
+        this.outputValue = '0';
+      } else {
+        this.outputValue = this.outputValue.slice(0, -1);
+        if (this.outputValue === '-') this.outputValue = '0';
+      }
+      this.convertBack();
     } else {
-      this.inputValue = this.inputValue.slice(0, -1);
-      if (this.inputValue === '-') this.inputValue = '0';
+      if (this.inputValue.length <= 1) {
+        this.inputValue = '0';
+      } else {
+        this.inputValue = this.inputValue.slice(0, -1);
+        if (this.inputValue === '-') this.inputValue = '0';
+      }
+      this.convert();
     }
-    this.convert();
   }
 
   clearInput(): void {
     this.inputValue = '0';
-    this.convert();
+    this.outputValue = '0';
   }
 
   negate(): void {
-    if (this.inputValue === '0') return;
-    if (this.inputValue.startsWith('-')) {
-      this.inputValue = this.inputValue.slice(1);
+    if (this.activeSideValue === 'to') {
+      if (this.outputValue === '0') return;
+      if (this.outputValue.startsWith('-')) {
+        this.outputValue = this.outputValue.slice(1);
+      } else {
+        this.outputValue = '-' + this.outputValue;
+      }
+      this.convertBack();
     } else {
-      this.inputValue = '-' + this.inputValue;
+      if (this.inputValue === '0') return;
+      if (this.inputValue.startsWith('-')) {
+        this.inputValue = this.inputValue.slice(1);
+      } else {
+        this.inputValue = '-' + this.inputValue;
+      }
+      this.convert();
     }
-    this.convert();
   }
 
   private convert(): void {
@@ -270,6 +310,21 @@ export class UnitConverterEngine {
       return;
     }
     this.outputValue = this.format(result);
+  }
+
+  private convertBack(): void {
+    const value = Number(this.outputValue);
+    if (isNaN(value)) {
+      this.inputValue = '无效输入';
+      return;
+    }
+    const inBase = value * this.toUnitValue.factor + this.toUnitValue.offset;
+    const result = (inBase - this.fromUnitValue.offset) / this.fromUnitValue.factor;
+    if (!isFinite(result)) {
+      this.inputValue = '无效输入';
+      return;
+    }
+    this.inputValue = this.format(result);
   }
 
   private format(value: number): string {

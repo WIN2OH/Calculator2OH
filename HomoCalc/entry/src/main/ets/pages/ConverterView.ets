@@ -10,6 +10,7 @@ export struct ConverterView {
   @Prop unitOutput: string = '0';
   @Prop showUnitFromPicker: boolean = false;
   @Prop showUnitToPicker: boolean = false;
+  @Prop activeSide: string = 'from';
   @Prop isDocked: boolean = false;
   onUnitKey: (label: string, kind: string) => void = (_label: string, _kind: string) => {};
   onSetUnitFrom: (key: string) => void = (_key: string) => {};
@@ -18,6 +19,7 @@ export struct ConverterView {
   onToggleToPicker: () => void = () => {};
   onCloseFromPicker: () => void = () => {};
   onCloseToPicker: () => void = () => {};
+  onToggleActiveSide: (side: string) => void = (_side: string) => {};
 
   private currentCategoryUnits(): UnitDefinition[] {
     const category = UNIT_CATEGORIES.find((c): boolean => c.label === this.unitCategory);
@@ -29,48 +31,78 @@ export struct ConverterView {
   }
 
   @Builder
-  converterValue(isFrom: boolean) {
-    Column({ space: 4 }) {
-      Text(groupDecimalDigits(isFrom ? this.unitInput : this.unitOutput))
-        .fontSize(40)
-        .fontWeight(isFrom ? FontWeight.Bold : FontWeight.Regular)
-        .fontColor($r('app.color.primary_text'))
-        .textAlign(TextAlign.Start)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .width('100%');
-      Text((isFrom ? this.unitFrom : this.unitTo) + ' ▾')
-        .fontSize(18)
-        .fontColor($r('app.color.secondary_text'))
-        .onClick(() => {
-          if (isFrom) {
-            this.onToggleFromPicker();
-          } else {
-            this.onToggleToPicker();
-          }
-        })
-        .accessibilityText('选择目标单位，当前' + (isFrom ? this.unitFrom : this.unitTo))
-        .bindPopup(isFrom ? this.showUnitFromPicker : this.showUnitToPicker, {
-          builder: () => { this.converterUnitPicker(isFrom); },
-          placement: Placement.Bottom,
-          autoCancel: true,
-          popupColor: '#FFFFFF',
-          onStateChange: (event) => {
-            if (!event.isVisible) {
-              if (isFrom) {
-                this.onCloseFromPicker();
-              } else {
-                this.onCloseToPicker();
+  converterDisplay() {
+    Column() {
+      Column({ space: 4 }) {
+        Text(groupDecimalDigits(this.unitInput))
+          .fontSize(40)
+          .fontWeight(this.activeSide === 'from' ? FontWeight.Bold : FontWeight.Regular)
+          .fontColor($r('app.color.primary_text'))
+          .textAlign(TextAlign.Start)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%');
+        Row({ space: 8 }) {
+          Text(this.unitFrom + ' ▾')
+            .fontSize(18)
+            .fontColor($r('app.color.secondary_text'))
+            .onClick(() => { this.onToggleFromPicker(); })
+            .accessibilityText('选择源单位，当前' + this.unitFrom)
+            .bindPopup(this.showUnitFromPicker, {
+              builder: () => { this.converterUnitPicker(true); },
+              placement: Placement.Bottom,
+              autoCancel: true,
+              popupColor: '#FFFFFF',
+              onStateChange: (event) => {
+                if (!event.isVisible) { this.onCloseFromPicker(); }
               }
-            }
-          }
-        });
+            });
+        }
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .justifyContent(FlexAlign.Center)
+      .padding({ left: 8, right: 8 })
+      .onClick(() => { this.onToggleActiveSide('from'); });
+
+      Column({ space: 4 }) {
+        Text(groupDecimalDigits(this.unitOutput))
+          .fontSize(40)
+          .fontWeight(this.activeSide === 'to' ? FontWeight.Bold : FontWeight.Regular)
+          .fontColor($r('app.color.primary_text'))
+          .textAlign(TextAlign.Start)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%');
+        Row({ space: 8 }) {
+          Text(this.unitTo + ' ▾')
+            .fontSize(18)
+            .fontColor($r('app.color.secondary_text'))
+            .onClick(() => { this.onToggleToPicker(); })
+            .accessibilityText('选择目标单位，当前' + this.unitTo)
+            .bindPopup(this.showUnitToPicker, {
+              builder: () => { this.converterUnitPicker(false); },
+              placement: Placement.Bottom,
+              autoCancel: true,
+              popupColor: '#FFFFFF',
+              onStateChange: (event) => {
+                if (!event.isVisible) { this.onCloseToPicker(); }
+              }
+            });
+        }
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .justifyContent(FlexAlign.Center)
+      .padding({ left: 8, right: 8 })
+      .onClick(() => { this.onToggleActiveSide('to'); });
     }
-    .width('100%')
     .layoutWeight(1)
-    .alignItems(HorizontalAlign.Start)
-    .justifyContent(FlexAlign.Center)
-    .padding({ left: 8, right: 8 });
+    .height(this.isDocked ? '100%' : undefined)
+    .width(this.isDocked ? undefined : '100%')
+    .alignItems(HorizontalAlign.Start);
   }
 
   @Builder
@@ -99,18 +131,6 @@ export struct ConverterView {
     .constraintSize({ maxHeight: 320 })
     .scrollable(ScrollDirection.Vertical)
     .scrollBar(BarState.Auto);
-  }
-
-  @Builder
-  converterDisplay() {
-    Column() {
-      this.converterValue(true);
-      this.converterValue(false);
-    }
-    .layoutWeight(1)
-    .height(this.isDocked ? '100%' : undefined)
-    .width(this.isDocked ? undefined : '100%')
-    .alignItems(HorizontalAlign.Start);
   }
 
   @Builder
