@@ -53,7 +53,7 @@ export default class EntryAbility extends UIAbility {
           windowClass.setWindowDecorVisible(false); //设置系统标题栏在窗口中隐藏。
           windowClass.setWindowTitleButtonVisible(false, false, false); //设置窗口标题栏按钮可见性
         } catch (error) {
-          hilog.info(error, 'testTag', 'Failed to setWindowDecorVisible. Cause: %{public}s'); // TODO: 隐藏失败
+          hilog.info(error, 'testTag', 'Failed to setWindowDecorVisible. Cause: %{public}s'); //  设置系统标题栏在窗口中隐藏失败
         }
       }
     })
