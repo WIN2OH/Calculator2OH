@@ -6,7 +6,7 @@ export struct HistoryPanel {
   @Prop history: string[] = [];
   @Prop memoryStack: number[] = [];
   @Prop isUltraWide: boolean = false;
-  blue: string = '#0067C0';
+  @Prop accentColor: Resource = $r('app.color.accent_color');
   onRestoreHistory: (index: number) => void = (_index: number) => {};
   onClearHistory: () => void = () => {};
   onClearMemory: () => void = () => {};
@@ -20,7 +20,7 @@ export struct HistoryPanel {
         .fontColor(isActive ? $r('app.color.primary_text') : $r('app.color.muted_text'))
         .fontWeight(isActive ? FontWeight.Medium : FontWeight.Regular);
       Divider()
-        .color(isActive ? this.blue : Color.Transparent)
+        .color(isActive ? this.accentColor : Color.Transparent)
         .strokeWidth(3)
         .width(24);
     }
@@ -32,7 +32,6 @@ export struct HistoryPanel {
   historyContent() {
     if (this.history.length === 0) {
       Column() {
-        Blank();
         Text($r('app.string.history_empty'))
           .fontSize(15)
           .fontColor($r('app.color.muted_text'))
@@ -81,7 +80,6 @@ export struct HistoryPanel {
       .width('100%');
     } else {
       Column() {
-        Blank();
         Text($r('app.string.memory_empty'))
           .fontSize(15)
           .fontColor($r('app.color.muted_text'))
@@ -117,7 +115,7 @@ export struct HistoryPanel {
               Blank();
               SymbolGlyph($r('sys.symbol.trash'))
                 .fontSize(18)
-                .fontColor([this.blue])
+                .fontColor([this.accentColor])
                 .padding({ right: 20, bottom: 16 })
                 .onClick(() => this.onClearHistory())
                 .accessibilityText($r('app.string.a11y_history_clear_all'));
@@ -137,7 +135,7 @@ export struct HistoryPanel {
               Blank();
               SymbolGlyph($r('sys.symbol.trash'))
                 .fontSize(18)
-                .fontColor([this.blue])
+                .fontColor([this.accentColor])
                 .padding({ right: 20, bottom: 16 })
                 .onClick(() => this.onClearMemory())
                 .accessibilityText($r('app.string.a11y_memory_clear_all'));
@@ -151,7 +149,7 @@ export struct HistoryPanel {
     }
     .height('100%')
     .width(this.isUltraWide ? '32%' : '40%')
-    .backgroundColor($r('app.color.history_pane_background'));
+    .backgroundColor(Color.Transparent);
   }
 }
 
@@ -160,7 +158,7 @@ export struct HistorySheetContent {
   @Link sidePaneTab: string;
   @Prop history: string[] = [];
   @Prop memoryStack: number[] = [];
-  blue: string = '#0067C0';
+  @Prop accentColor: Resource = $r('app.color.accent_color');
   onRestoreHistory: (index: number) => void = (_index: number) => {};
   onClearHistory: () => void = () => {};
   onClearMemory: () => void = () => {};
@@ -173,7 +171,7 @@ export struct HistorySheetContent {
         .fontColor(isActive ? $r('app.color.primary_text') : $r('app.color.muted_text'))
         .fontWeight(isActive ? FontWeight.Medium : FontWeight.Regular);
       Divider()
-        .color(isActive ? this.blue : Color.Transparent)
+        .color(isActive ? this.accentColor : Color.Transparent)
         .strokeWidth(3)
         .width(24);
     }
@@ -257,7 +255,7 @@ export struct HistorySheetContent {
         Blank();
         SymbolGlyph($r('sys.symbol.trash'))
           .fontSize(18)
-          .fontColor([(this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.blue : $r('app.color.muted_text')])
+          .fontColor([(this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.accentColor : $r('app.color.muted_text')])
           .padding({ right: 20, bottom: 16 })
           .onClick(() => this.sidePaneTab === '历史记录' ? this.onClearHistory() : this.onClearMemory())
           .accessibilityText(this.sidePaneTab === '历史记录' ? $r('app.string.a11y_history_clear_all') : $r('app.string.a11y_memory_clear_all'));

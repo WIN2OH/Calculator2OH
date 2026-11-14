@@ -11,7 +11,7 @@ export struct DateCalcView {
   @Prop dateDiffDisplay: string = '';
   @Prop dateOffsetDisplay: string = '';
   @Prop showDatePicker: number = 0;
-  @Prop blue: string = '#0067C0';
+  @Prop accentColor: Resource = $r('app.color.accent_color');
   onToggleCalcType: () => void = () => {};
   onShowDatePicker: (which: number) => void = (_which: number) => {};
   onHideDatePicker: () => void = () => {};
@@ -67,7 +67,7 @@ export struct DateCalcView {
           .fontColor($r('app.color.muted_text'));
         Text(this.dateCalcType === 'diff' ? $r('app.string.date_diff') : $r('app.string.date_offset'))
           .fontSize(15)
-          .fontColor(this.blue)
+          .fontColor(this.accentColor)
           .fontWeight(FontWeight.Medium)
           .padding({ left: 10, right: 10, top: 4, bottom: 4 })
           .backgroundColor($r('app.color.card_background'))
@@ -87,7 +87,7 @@ export struct DateCalcView {
               .fontColor($r('app.color.secondary_text'));
             Text(this.formatDate(this.dateFrom))
               .fontSize(16)
-              .fontColor(this.blue)
+              .fontColor(this.accentColor)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .backgroundColor($r('app.color.card_background'))
               .borderRadius(6)
@@ -103,7 +103,7 @@ export struct DateCalcView {
               .fontColor($r('app.color.secondary_text'));
             Text(this.formatDate(this.dateTo))
               .fontSize(16)
-              .fontColor(this.blue)
+              .fontColor(this.accentColor)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .backgroundColor($r('app.color.card_background'))
               .borderRadius(6)
@@ -146,7 +146,7 @@ export struct DateCalcView {
             Button($r('app.string.date_confirm'))
               .width('100%')
               .fontSize(16)
-              .backgroundColor(this.blue)
+              .backgroundColor(this.accentColor)
               .onClick(() => { this.onHideDatePicker(); })
               .accessibilityText($r('app.string.a11y_date_confirm'));
           }
@@ -161,7 +161,7 @@ export struct DateCalcView {
               .fontColor($r('app.color.secondary_text'));
             Text(this.formatDate(this.dateOffsetFrom))
               .fontSize(16)
-              .fontColor(this.blue)
+              .fontColor(this.accentColor)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .backgroundColor($r('app.color.card_background'))
               .borderRadius(6)
@@ -205,7 +205,7 @@ export struct DateCalcView {
             Button($r('app.string.date_add'))
               .fontSize(14)
               .fontColor(this.dateIsAdd ? '#FFFFFF' : '#333333')
-              .backgroundColor(this.dateIsAdd ? this.blue : '#E9E9E9')
+              .backgroundColor(this.dateIsAdd ? this.accentColor : '#E9E9E9')
               .borderRadius(6)
               .layoutWeight(1)
               .height(34)
@@ -214,7 +214,7 @@ export struct DateCalcView {
             Button($r('app.string.date_subtract'))
               .fontSize(14)
               .fontColor(!this.dateIsAdd ? '#FFFFFF' : '#333333')
-              .backgroundColor(!this.dateIsAdd ? this.blue : '#E9E9E9')
+              .backgroundColor(!this.dateIsAdd ? this.accentColor : '#E9E9E9')
               .borderRadius(6)
               .layoutWeight(1)
               .height(34)
@@ -251,7 +251,7 @@ export struct DateCalcView {
             Button($r('app.string.date_confirm'))
               .width('100%')
               .fontSize(16)
-              .backgroundColor(this.blue)
+              .backgroundColor(this.accentColor)
               .onClick(() => { this.onHideDatePicker(); })
               .accessibilityText($r('app.string.a11y_date_confirm'));
           }

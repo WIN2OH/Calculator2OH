@@ -2,23 +2,23 @@
   "color": [
     {
       "name": "start_window_background",
-      "value": "#FFFFFF"
+      "value": "#80F2F2F2"
     },
     {
       "name": "page_background",
-      "value": "#F7F7F7"
+      "value": "#B0FFFFFF"
     },
     {
       "name": "key_background",
-      "value": "#FFFFFF"
+      "value": "#A0FFFFFF"
     },
     {
       "name": "function_background",
-      "value": "#E9E9E9"
+      "value": "#60FFFFFF"
     },
     {
       "name": "sidebar_background",
-      "value": "#F7F7F7"
+      "value": "#A0FFFFFF"
     },
     {
       "name": "card_background",
@@ -26,11 +26,11 @@
     },
     {
       "name": "divider_color",
-      "value": "#E5E5E5"
+      "value": "#E0E0E0"
     },
     {
       "name": "primary_text",
-      "value": "#1A1A1A"
+      "value": "#000000"
     },
     {
       "name": "secondary_text",
@@ -38,11 +38,23 @@
     },
     {
       "name": "muted_text",
-      "value": "#999999"
+      "value": "#858585"
     },
     {
       "name": "history_pane_background",
-      "value": "#F1F1F8"
+      "value": "#80F2F2F2"
+    },
+    {
+      "name": "accent_color",
+      "value": "#0063B1"
+    },
+    {
+      "name": "operator_panel_background",
+      "value": "#80F2F2F2"
+    },
+    {
+      "name": "button_outline",
+      "value": "#60808080"
     }
   ]
 }

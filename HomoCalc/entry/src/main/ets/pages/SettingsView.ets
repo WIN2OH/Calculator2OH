@@ -8,7 +8,7 @@ export struct SettingsView {
   @Prop mutedText: string = '#999999';
   @Prop cardBackground: string = '#FFFFFF';
   @Prop dividerColor: string = '#E5E5E5';
-  @Prop blue: string = '#0067C0';
+  @Prop accentColor: Resource = $r('app.color.accent_color');
   onThemeChange: (theme: string) => void = (_theme: string) => {};
   onLanguageChange: (language: LanguageSetting) => void = (_language: LanguageSetting) => {};
 
@@ -167,7 +167,7 @@ export struct SettingsView {
 
           Text($r('app.string.settings_feedback'))
             .fontSize(15)
-            .fontColor(this.blue)
+            .fontColor(this.accentColor)
             .width('100%')
             .padding({ left: 20, top: 24, bottom: 8 });
 
@@ -179,6 +179,7 @@ export struct SettingsView {
         }
         .width('100%');
       }
+      .edgeEffect(EdgeEffect.Spring)
       .align(Alignment.Top)
       .layoutWeight(1)
       .width('100%');

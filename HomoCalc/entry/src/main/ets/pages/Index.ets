@@ -191,13 +191,14 @@ struct Index {
       .width(280)
       .height('100%')
       .backgroundColor($r('app.color.sidebar_background'))
+      .backdropBlur(100)
       .padding({ bottom: 16 });
 
       Stack() {
       Row() {
       Column() {
         Row() {
-          Text('☰')
+          Text('󰄿')
             .fontSize(24)
             .fontColor($r('app.color.secondary_text'))
             .width(36)
@@ -403,7 +404,7 @@ struct Index {
         })
       }
     }
-      .backgroundColor($r('app.color.page_background'))
+      .backgroundColor(Color.Transparent)
       .width(this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode ? (this.isUltraWide ? '68%' : '60%') : '100%')
       .height('100%')
       .padding({ top: 8 });
@@ -422,7 +423,7 @@ struct Index {
         })
       }
     }
-    .backgroundColor($r('app.color.page_background'))
+    .backgroundColor(Color.Transparent)
     .width('100%')
     .height('100%')
     .alignItems(VerticalAlign.Top);
@@ -430,19 +431,25 @@ struct Index {
           Column()
             .width('100%')
             .height('100%')
-            .backgroundColor('#33000000')
+            .backgroundColor('#20000000')
             .transition(TransitionEffect.OPACITY.animation({ duration: 220, curve: Curve.EaseInOut }))
+            .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
             .onClick(() => { this.showSideBar = false; });
         }
       }
+      .backgroundColor("#00FFFFFF")
       .width('100%')
-      .height('100%');
+      .height('100%')
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
     }
+    .showSideBarWithGesture(false)
+    .backgroundColor($r('app.color.page_background'))
     .showSideBar(this.showSideBar)
     .showControlButton(false)
     .sideBarWidth(280)
     .width('100%')
     .height('100%')
+    .backdropBlur(100)
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .onAreaChange((_oldValue: Area, _newValue: Area) => {
       const widthBreakpoint = this.getUIContext().getWindowWidthBreakpoint();
@@ -656,7 +663,7 @@ struct Index {
     } else if (key === 'area') {
       SymbolGlyph($r('sys.symbol.square_grid_2x2')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'speed' || key === 'pressure') {
-      SymbolGlyph($r('sys.symbol.gauge_with_dots_needle_33percent')).fontSize(20).fontColor([color]).width(24);
+      SymbolGlyph($r('sys.symbol.figure_run_1')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'time') {
       SymbolGlyph($r('sys.symbol.clock')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'power') {
