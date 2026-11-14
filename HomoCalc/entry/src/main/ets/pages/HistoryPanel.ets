@@ -3,6 +3,7 @@ import { groupDecimalDigits } from '../model/NumberDisplay';
 @Component
 export struct HistoryPanel {
   @Prop sidePaneTab: string = '历史记录';
+  @State currentTab: string = '历史记录';
   @Prop history: string[] = [];
   @Prop memoryStack: number[] = [];
   @Prop isUltraWide: boolean = false;
@@ -11,6 +12,10 @@ export struct HistoryPanel {
   onClearHistory: () => void = () => {};
   onClearMemory: () => void = () => {};
   onTabChange: (tab: string) => void = (_tab: string) => {};
+
+  aboutToAppear(): void {
+    this.currentTab = this.sidePaneTab;
+  }
 
   @Builder
   tabItem(label: string, isActive: boolean) {
@@ -24,7 +29,10 @@ export struct HistoryPanel {
         .strokeWidth(3)
         .width(24);
     }
-    .onClick(() => { this.onTabChange(label); })
+    .onClick(() => {
+      this.currentTab = label;
+      this.onTabChange(label);
+    })
     .accessibilityText('切换到' + label + '标签')
   }
 
@@ -96,8 +104,32 @@ export struct HistoryPanel {
     Column() {
       // Tab bar - text-based tabs matching original design
       Row({ space: 24 }) {
-        this.tabItem('历史记录', this.sidePaneTab === '历史记录');
-        this.tabItem('记忆', this.sidePaneTab === '记忆');
+        Column({ space: 8 }) {
+          Text('历史记录')
+            .fontSize(16)
+            .fontColor(this.currentTab === '历史记录' ? $r('app.color.primary_text') : $r('app.color.muted_text'))
+            .fontWeight(this.currentTab === '历史记录' ? FontWeight.Medium : FontWeight.Regular);
+          Divider()
+            .color(this.currentTab === '历史记录' ? this.accentColor : Color.Transparent)
+            .strokeWidth(3)
+            .width(24);
+        }
+        .onClick(() => { this.currentTab = '历史记录'; this.onTabChange('历史记录'); })
+        .accessibilityText('切换到历史记录标签')
+
+        Column({ space: 8 }) {
+          Text('记忆')
+            .fontSize(16)
+            .fontColor(this.currentTab === '记忆' ? $r('app.color.primary_text') : $r('app.color.muted_text'))
+            .fontWeight(this.currentTab === '记忆' ? FontWeight.Medium : FontWeight.Regular);
+          Divider()
+            .color(this.currentTab === '记忆' ? this.accentColor : Color.Transparent)
+            .strokeWidth(3)
+            .width(24);
+        }
+        .onClick(() => { this.currentTab = '记忆'; this.onTabChange('记忆'); })
+        .accessibilityText('切换到记忆标签')
+
         Blank();
       }
       .height(50)
@@ -105,7 +137,7 @@ export struct HistoryPanel {
       .padding({ left: 20, right: 16, top: 6 });
 
       // Content area
-      if (this.sidePaneTab === '历史记录') {
+      if (this.currentTab === '历史记录') {
         Column() {
           this.historyContent();
 
