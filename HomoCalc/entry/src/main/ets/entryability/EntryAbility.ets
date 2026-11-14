@@ -33,28 +33,32 @@ export default class EntryAbility extends UIAbility {
       hilog.error(DOMAIN, 'testTag', 'Failed to set colorMode. Cause: %{public}s', JSON.stringify(err));
     }
     windowStage.getMainWindow(async (err: BusinessError, data) => {
-      let windowClass = windowStage.getMainWindowSync();
+      try {
+        let windowClass = windowStage.getMainWindowSync();
+        if (deviceInfo.deviceType == '2in1') {
+          windowClass.setWindowLimits({
+            maxWidth: Infinity,
+            minWidth: 1024,
+            maxHeight: Infinity,
+            minHeight: 768
+          }).catch((err: number) => {
+            hilog.error(err, 'testTag', 'Failed to setWindowLimits. Cause: %{public}s'); // 窗口尺寸失败
+          })
+          try {
+            windowClass.setWindowDecorVisible(false); //设置系统标题栏在窗口中隐藏。
+            windowClass.setWindowTitleButtonVisible(false, false, false); //设置窗口标题栏按钮可见性
+          } catch (error) {
+            hilog.info(error, 'testTag', 'Failed to setWindowDecorVisible. Cause: %{public}s'); //  设置系统标题栏在窗口中隐藏失败
+          }
+        }
+      } catch (error) {
+        // Handle the error.
+      }
       try { // 设置窗口背景色
         data.setWindowBackgroundColor('#00000000')
         data.setWindowContainerColor('#00000000', '#808080')
       } catch (error) {
         hilog.error(error, 'testTag', 'Failed to set window background color. Cause: %{public}s', JSON.stringify(err));
-      }
-      if (deviceInfo.deviceType == '2in1') {
-        windowClass.setWindowLimits({
-          maxWidth: Infinity,
-          minWidth: 1024,
-          maxHeight: Infinity,
-          minHeight: 768
-        }).catch((err: number) => {
-          hilog.error(err, 'testTag', 'Failed to setWindowLimits. Cause: %{public}s'); // 窗口尺寸失败
-        })
-        try {
-          windowClass.setWindowDecorVisible(false); //设置系统标题栏在窗口中隐藏。
-          windowClass.setWindowTitleButtonVisible(false, false, false); //设置窗口标题栏按钮可见性
-        } catch (error) {
-          hilog.info(error, 'testTag', 'Failed to setWindowDecorVisible. Cause: %{public}s'); //  设置系统标题栏在窗口中隐藏失败
-        }
       }
     })
   }
