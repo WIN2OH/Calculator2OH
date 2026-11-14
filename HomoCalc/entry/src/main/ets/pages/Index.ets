@@ -157,6 +157,16 @@ struct Index {
   build() {
     SideBarContainer(SideBarContainerType.Overlay) {
       Column() {
+        Row() {
+          SymbolGlyph($r('sys.symbol.line_3_horizontal'))
+            .fontSize(22)
+            .fontColor([$r('app.color.secondary_text')])
+            .padding({ left: 16, top: 16, bottom: 8 })
+            .onClick(() => { this.showSideBar = false; })
+            .accessibilityText($r('app.string.a11y_close_sidebar'));
+          Blank();
+        }
+        .width('100%');
         Scroll() {
           Column() {
             Text($r('app.string.sidebar_calculator'))
