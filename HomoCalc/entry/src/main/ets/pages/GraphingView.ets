@@ -13,6 +13,9 @@ export struct GraphingView {
   @State isValid: boolean = true;
   @State viewMode: string = 'graph'; // 'graph' | 'expression'
   @State secondActive: boolean = false; // 2nd 功能键（预留）
+  @State showTrigMenu: boolean = false;
+  @State showIneqMenu: boolean = false;
+  @State showFuncMenu: boolean = false;
   @State viewport: Viewport = new Viewport(-10, 10, -10, 10);
   private engine: FunctionPlotterEngine = new FunctionPlotterEngine();
   private canvasContext: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
@@ -333,16 +336,16 @@ export struct GraphingView {
   @Builder
   categoryRow() {
     Row({ space: 20 }) {
-      this.categoryItem('三角学', '△');
-      this.categoryItem('不等式', '≤');
-      this.categoryItem('函数', 'f');
+      this.categoryItem('三角学', '△', this.showTrigMenu);
+      this.categoryItem('不等式', '≤', this.showIneqMenu);
+      this.categoryItem('函数', 'f', this.showFuncMenu);
     }
     .width('100%')
     .padding({ left: 12, right: 12, top: 6, bottom: 6 });
   }
 
   @Builder
-  categoryItem(label: string, glyph: string) {
+  categoryItem(label: string, glyph: string, showMenu: boolean) {
     Row({ space: 4 }) {
       Text(glyph)
         .fontSize(15)
@@ -357,7 +360,73 @@ export struct GraphingView {
     }
     .padding({ left: 6, right: 6, top: 4, bottom: 4 })
     .borderRadius(6)
-    .onClick(() => { this.handleKey(label, 'category'); });
+    .bindPopup(showMenu, {
+      builder: () => { this.categoryMenuContent(label); },
+      placement: Placement.Bottom,
+      autoCancel: true,
+      popupColor: '#FFFFFF'
+    })
+    .onClick(() => {
+      if (label === '三角学') {
+        this.showTrigMenu = !this.showTrigMenu;
+        this.showIneqMenu = false;
+        this.showFuncMenu = false;
+      } else if (label === '不等式') {
+        this.showIneqMenu = !this.showIneqMenu;
+        this.showTrigMenu = false;
+        this.showFuncMenu = false;
+      } else if (label === '函数') {
+        this.showFuncMenu = !this.showFuncMenu;
+        this.showTrigMenu = false;
+        this.showIneqMenu = false;
+      }
+    });
+  }
+
+  @Builder
+  categoryMenuContent(category: string) {
+    Column() {
+      if (category === '三角学') {
+        ForEach(['sin', 'cos', 'tan', 'sinh', 'cosh', 'tanh'], (func: string) => {
+          Text(func)
+            .fontSize(14)
+            .fontColor($r('app.color.primary_text'))
+            .width('100%')
+            .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+            .onClick(() => {
+              this.appendToExpression(func + '(');
+              this.showTrigMenu = false;
+            });
+        }, (func: string) => func)
+      } else if (category === '不等式') {
+        ForEach(['<', '>', '≤', '≥'], (op: string) => {
+          Text(op)
+            .fontSize(14)
+            .fontColor($r('app.color.primary_text'))
+            .width('100%')
+            .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+            .onClick(() => {
+              this.appendToExpression(op);
+              this.showIneqMenu = false;
+            });
+        }, (op: string) => op)
+      } else {
+        ForEach(['log', 'ln', 'sqrt', 'abs', 'exp'], (func: string) => {
+          Text(func)
+            .fontSize(14)
+            .fontColor($r('app.color.primary_text'))
+            .width('100%')
+            .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+            .onClick(() => {
+              this.appendToExpression(func + '(');
+              this.showFuncMenu = false;
+            });
+        }, (func: string) => func)
+      }
+    }
+    .width(120)
+    .backgroundColor($r('app.color.card_background'))
+    .borderRadius(8)
   }
 
   // ============ 科学键盘 ============
@@ -470,7 +539,13 @@ export struct GraphingView {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.page_background'));
+    .backgroundColor($r('app.color.page_background'))
+    .onAreaChange((_oldValue: Area, _newValue: Area) => {
+      const widthBreakpoint = this.getUIContext().getWindowWidthBreakpoint();
+      this.isDocked = widthBreakpoint === WidthBreakpoint.WIDTH_MD ||
+        widthBreakpoint === WidthBreakpoint.WIDTH_LG ||
+        widthBreakpoint === WidthBreakpoint.WIDTH_XL;
+    });
   }
 
   // ============ 绘图逻辑 ============
