@@ -25,6 +25,7 @@ export struct GraphingView {
   private canvasHeight: number = 0;
 
   aboutToAppear(): void {
+    this.expression = 'x^2';
     this.isValid = this.engine.parseExpression(this.expression);
   }
 
@@ -61,7 +62,12 @@ export struct GraphingView {
   }
 
   private confirmExpression(): void {
-    this.isValid = this.engine.parseExpression(this.expression);
+    const isIneq = this.engine.detectInequality(this.expression);
+    if (isIneq) {
+      this.isValid = true;
+    } else {
+      this.isValid = this.engine.parseExpression(this.expression);
+    }
     this.viewMode = 'graph';
     this.drawGraph();
   }
@@ -103,11 +109,7 @@ export struct GraphingView {
       this.secondActive = !this.secondActive;
       return;
     }
-    if (kind === 'category') {
-      // 函数分类下拉：Phase 4 实现
-      return;
-    }
-    this.appendToExpression(this.tokenFor(label));
+    this.appendToExpression(this.keyboardTokenFor(label));
   }
 
   // ============ 视图控制 ============
@@ -327,7 +329,12 @@ export struct GraphingView {
         .margin({ left: 8 })
         .onChange((value: string) => {
           this.expression = value;
-          this.isValid = this.engine.parseExpression(value);
+          const isIneq = this.engine.detectInequality(value);
+          if (isIneq) {
+            this.isValid = true;
+          } else {
+            this.isValid = this.engine.parseExpression(value);
+          }
           if (this.isDocked) { this.drawGraph(); }
         })
         .onSubmit(() => { this.confirmExpression(); });
@@ -439,17 +446,39 @@ export struct GraphingView {
   }
 
   private ineqLabel(index: number): string {
-    const labels: string[] = ['<', '>', '≤', '≥'];
+    const labels: string[] = ['<', '≤', '=', '≥', '>'];
     return labels[index];
   }
 
   private funcLabel(index: number): string {
-    const labels: string[][] = [
-      ['|x|', '⌊x⌋', '⌈x⌉', 'rand'],
-      ['log₂', 'logᵧ', 'ⁿ√x', 'exp']
-    ];
-    const row = this.trigShift ? 1 : 0;
-    return labels[row][index];
+    const labels: string[] = ['|x|', '⌊x⌋', '⌈x⌉'];
+    return labels[index];
+  }
+
+  private keyboardDisplayLabel(label: string): string {
+    if (!this.secondActive) return label;
+    switch (label) {
+      case 'x²': return 'x³';
+      case '√': return '³√';
+      case 'xʸ': return 'ˣ√';
+      case '10ˣ': return '2ˣ';
+      case 'log': return 'logᵧx';
+      case 'ln': return 'eˣ';
+      default: return label;
+    }
+  }
+
+  private keyboardTokenFor(label: string): string {
+    if (!this.secondActive) return this.tokenFor(label);
+    switch (label) {
+      case 'x²': return '^3';
+      case '√': return '^(1/3';
+      case 'xʸ': return '^(1/';
+      case '10ˣ': return '2^';
+      case 'log': return 'log(';
+      case 'ln': return 'exp(';
+      default: return this.tokenFor(label);
+    }
   }
 
   @Builder
@@ -516,7 +545,7 @@ export struct GraphingView {
       .height(96);
     } else if (category === '不等式') {
       Row({ space: 8 }) {
-        ForEach([0, 1, 2, 3], (i: number) => {
+        ForEach([0, 1, 2, 3, 4], (i: number) => {
           Button(this.ineqLabel(i))
             .fontSize(16)
             .fontColor($r('app.color.primary_text'))
@@ -531,10 +560,10 @@ export struct GraphingView {
         }, (i: number) => 'ineq' + i.toString());
       }
       .padding(8)
-      .width(200)
+      .width(240)
     } else {
       Row({ space: 8 }) {
-        ForEach([0, 1, 2, 3], (i: number) => {
+        ForEach([0, 1, 2], (i: number) => {
           Button(this.funcLabel(i))
             .fontSize(14)
             .fontColor($r('app.color.primary_text'))
@@ -547,17 +576,12 @@ export struct GraphingView {
               if (label === '|x|') this.appendToExpression('abs(');
               else if (label === '⌊x⌋') this.appendToExpression('floor(');
               else if (label === '⌈x⌉') this.appendToExpression('ceil(');
-              else if (label === 'exp') this.appendToExpression('exp(');
-              else if (label === 'log₂') this.appendToExpression('log2(');
-              else if (label === 'logᵧ') this.appendToExpression('log(');
-              else if (label === 'ⁿ√x') this.appendToExpression('^(1/');
-              else if (label === 'rand') this.appendToExpression('rand()');
               this.showFuncMenu = false;
             });
         }, (i: number) => 'func' + i.toString());
       }
       .padding(8)
-      .width(280)
+      .width(200)
     }
   }
 
@@ -571,27 +595,27 @@ export struct GraphingView {
         [50, 50, 50, 50, 50]
       );
       this.keyboardRow(
-        [['x²', 'scientific'], ['1/x', 'scientific'], ['|x|', 'scientific'], ['x', 'variable'], ['y', 'variable']],
+        [[this.keyboardDisplayLabel('x²'), 'scientific'], ['1/x', 'scientific'], ['|x|', 'scientific'], ['x', 'variable'], ['y', 'variable']],
         [50, 50, 50, 50, 50]
       );
       this.keyboardRow(
-        [['√', 'scientific'], ['(', 'scientific'], [')', 'scientific'], ['=', 'scientific'], ['÷', 'operator']],
+        [[this.keyboardDisplayLabel('√'), 'scientific'], ['(', 'scientific'], [')', 'scientific'], ['=', 'scientific'], ['÷', 'operator']],
         [50, 50, 50, 50, 50]
       );
       this.keyboardRow(
-        [['xʸ', 'scientific'], ['7', 'number'], ['8', 'number'], ['9', 'number'], ['×', 'operator']],
+        [[this.keyboardDisplayLabel('xʸ'), 'scientific'], ['7', 'number'], ['8', 'number'], ['9', 'number'], ['×', 'operator']],
         [50, 50, 50, 50, 50]
       );
       this.keyboardRow(
-        [['10ˣ', 'scientific'], ['4', 'number'], ['5', 'number'], ['6', 'number'], ['−', 'operator']],
+        [[this.keyboardDisplayLabel('10ˣ'), 'scientific'], ['4', 'number'], ['5', 'number'], ['6', 'number'], ['−', 'operator']],
         [50, 50, 50, 50, 50]
       );
       this.keyboardRow(
-        [['log', 'scientific'], ['1', 'number'], ['2', 'number'], ['3', 'number'], ['+', 'operator']],
+        [[this.keyboardDisplayLabel('log'), 'scientific'], ['1', 'number'], ['2', 'number'], ['3', 'number'], ['+', 'operator']],
         [50, 50, 50, 50, 50]
       );
       this.keyboardRow(
-        [['ln', 'scientific'], ['(−)', 'scientific'], ['0', 'number'], ['.', 'number'], ['↵', 'enter']],
+        [[this.keyboardDisplayLabel('ln'), 'scientific'], ['(−)', 'scientific'], ['0', 'number'], ['.', 'number'], ['↵', 'enter']],
         [50, 50, 50, 50, 50]
       );
     }
@@ -690,9 +714,69 @@ export struct GraphingView {
 
     ctx.clearRect(0, 0, w, h);
     this.drawGrid(ctx, w, h);
-    if (this.isValid) {
+
+    if (!this.isValid) return;
+
+    // 检测是否为不等式
+    const isIneq = this.engine.detectInequality(this.expression);
+    if (isIneq) {
+      this.drawInequalityRegion(ctx, w, h);
+    } else {
       this.drawCurve(ctx, w, h);
     }
+  }
+
+  /**
+   * 绘制不等式区域（网格点填充）
+   */
+  private drawInequalityRegion(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+    const vp = this.viewport;
+    const dotSpacing = 8; // 每 8 像素一个采样点
+    const dotSize = 2;
+
+    ctx.fillStyle = '#0063B1';
+
+    for (let px = 0; px < w; px += dotSpacing) {
+      for (let py = 0; py < h; py += dotSpacing) {
+        // 屏幕坐标转世界坐标
+        const worldX = vp.xMin + (px / w) * (vp.xMax - vp.xMin);
+        const worldY = vp.yMax - (py / h) * (vp.yMax - vp.yMin);
+
+        // 判断是否满足不等式
+        if (this.engine.evaluateInequalityAt(worldX, worldY)) {
+          ctx.fillRect(px, py, dotSize, dotSize);
+        }
+      }
+    }
+
+    // 绘制边界线
+    const op = this.engine.getInequalityOperator();
+    if (op === '<=' || op === '>=') {
+      // 实线
+      ctx.setLineDash([]);
+    } else {
+      // 虚线
+      ctx.setLineDash([5, 5]);
+    }
+    ctx.strokeStyle = '#0063B1';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+
+    // 绘制边界曲线（将不等式改为等式）
+    for (let px = 0; px <= w; px += 2) {
+      const x = vp.xMin + (px / w) * (vp.xMax - vp.xMin);
+      const y = this.engine.evaluateAt(x);
+      if (!isNaN(y) && isFinite(y)) {
+        const sy = this.worldToScreenY(y, h);
+        if (px === 0) {
+          ctx.moveTo(px, sy);
+        } else {
+          ctx.lineTo(px, sy);
+        }
+      }
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 
   private drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number): void {

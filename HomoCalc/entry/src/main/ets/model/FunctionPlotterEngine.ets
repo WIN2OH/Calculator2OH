@@ -94,6 +94,13 @@ export class FunctionPlotterEngine {
         continue;
       }
 
+      // 变量 y
+      if (char === 'y' || char === 'Y') {
+        tokens.push(new Token('variable', 'y'));
+        i++;
+        continue;
+      }
+
       // 常量 π
       if (char === 'π') {
         tokens.push(new Token('constant', 'π'));
@@ -349,5 +356,234 @@ export class FunctionPlotterEngine {
    */
   isExpressionValid(): boolean {
     return this.isValid;
+  }
+
+  /**
+   * 不等式信息
+   */
+  private isInequalityMode: boolean = false;
+  private inequalityOperator: string = '';
+  private leftTokens: Token[] = [];
+  private rightTokens: Token[] = [];
+
+  /**
+   * 检测并解析不等式表达式
+   * 支持: <, >, ≤, ≥ (<=, >=)
+   * 返回 true 如果是不等式
+   */
+  detectInequality(expr: string): boolean {
+    // 查找不等式符号
+    const operators = ['<=', '>=', '<', '>'];
+    let opIndex = -1;
+    let opLength = 0;
+
+    for (const op of operators) {
+      const idx = expr.indexOf(op);
+      if (idx !== -1 && (opIndex === -1 || idx < opIndex)) {
+        opIndex = idx;
+        opLength = op.length;
+      }
+    }
+
+    if (opIndex === -1) {
+      this.isInequalityMode = false;
+      return false;
+    }
+
+    // 分割左右表达式
+    const leftExpr = expr.substring(0, opIndex).trim();
+    const rightExpr = expr.substring(opIndex + opLength).trim();
+
+    this.inequalityOperator = expr.substring(opIndex, opIndex + opLength);
+    this.isInequalityMode = true;
+
+    // 解析左右表达式
+    try {
+      this.leftTokens = this.tokenize(leftExpr);
+      this.rightTokens = this.tokenize(rightExpr);
+      return true;
+    } catch (error) {
+      this.isInequalityMode = false;
+      return false;
+    }
+  }
+
+  /**
+   * 判断 (x, y) 点是否满足不等式
+   * 如果不是不等式，返回 false
+   */
+  evaluateInequalityAt(x: number, y: number): boolean {
+    if (!this.isInequalityMode) return false;
+
+    try {
+      const left = this.evalAddSubWithY(this.leftTokens, 0, x, y).value;
+      const right = this.evalAddSubWithY(this.rightTokens, 0, x, y).value;
+
+      switch (this.inequalityOperator) {
+        case '<': return left < right;
+        case '>': return left > right;
+        case '<=': return left <= right;
+        case '>=': return left >= right;
+        default: return false;
+      }
+    } catch (error) {
+      return false;
+    }
+  }
+
+  /**
+   * 带有 y 变量的求值方法（用于不等式）
+   */
+  private evalAddSubWithY(tokens: Token[], pos: number, x: number, y: number): EvalResult {
+    const left = this.evalMulDivWithY(tokens, pos, x, y);
+    let currentPos = left.end;
+    let value = left.value;
+
+    while (currentPos < tokens.length && (tokens[currentPos].value === '+' || tokens[currentPos].value === '-')) {
+      const op = tokens[currentPos].value;
+      currentPos++;
+      const right = this.evalMulDivWithY(tokens, currentPos, x, y);
+      currentPos = right.end;
+
+      if (op === '+') {
+        value = value + right.value;
+      } else {
+        value = value - right.value;
+      }
+    }
+
+    return new EvalResult(value, currentPos);
+  }
+
+  private evalMulDivWithY(tokens: Token[], pos: number, x: number, y: number): EvalResult {
+    const left = this.evalPowerWithY(tokens, pos, x, y);
+    let currentPos = left.end;
+    let value = left.value;
+
+    while (currentPos < tokens.length && (tokens[currentPos].value === '*' || tokens[currentPos].value === '/')) {
+      const op = tokens[currentPos].value;
+      currentPos++;
+      const right = this.evalPowerWithY(tokens, currentPos, x, y);
+      currentPos = right.end;
+
+      if (op === '*') {
+        value = value * right.value;
+      } else {
+        if (right.value === 0) {
+          value = NaN;
+        } else {
+          value = value / right.value;
+        }
+      }
+    }
+
+    return new EvalResult(value, currentPos);
+  }
+
+  private evalPowerWithY(tokens: Token[], pos: number, x: number, y: number): EvalResult {
+    const left = this.evalAtomWithY(tokens, pos, x, y);
+    let currentPos = left.end;
+    let value = left.value;
+
+    while (currentPos < tokens.length && tokens[currentPos].value === '^') {
+      currentPos++;
+      const right = this.evalAtomWithY(tokens, currentPos, x, y);
+      currentPos = right.end;
+      value = Math.pow(value, right.value);
+    }
+
+    return new EvalResult(value, currentPos);
+  }
+
+  private evalAtomWithY(tokens: Token[], pos: number, x: number, y: number): EvalResult {
+    if (pos >= tokens.length) {
+      return new EvalResult(NaN, pos);
+    }
+
+    const token = tokens[pos];
+
+    if (token.type === 'number') {
+      return new EvalResult(parseFloat(token.value), pos + 1);
+    }
+
+    if (token.type === 'variable') {
+      if (token.value === 'x') {
+        return new EvalResult(x, pos + 1);
+      }
+      if (token.value === 'y') {
+        return new EvalResult(y, pos + 1);
+      }
+    }
+
+    if (token.type === 'constant') {
+      if (token.value === 'π') {
+        return new EvalResult(Math.PI, pos + 1);
+      }
+      if (token.value === 'e') {
+        return new EvalResult(Math.E, pos + 1);
+      }
+    }
+
+    if (token.type === 'operator' && token.value === '-') {
+      const operand = this.evalAtomWithY(tokens, pos + 1, x, y);
+      return new EvalResult(-operand.value, operand.end);
+    }
+
+    if (token.type === 'parenthesis' && token.value === '(') {
+      const inner = this.evalAddSubWithY(tokens, pos + 1, x, y);
+      let endPos = inner.end;
+      if (endPos < tokens.length && tokens[endPos].value === ')') {
+        endPos++;
+      }
+      return new EvalResult(inner.value, endPos);
+    }
+
+    if (token.type === 'function') {
+      const funcName = token.value;
+      let endPos = pos + 1;
+
+      if (endPos < tokens.length && tokens[endPos].value === '(') {
+        endPos++;
+        const arg = this.evalAddSubWithY(tokens, endPos, x, y);
+        endPos = arg.end;
+
+        if (endPos < tokens.length && tokens[endPos].value === ')') {
+          endPos++;
+        }
+
+        const value = this.applyFunction(funcName, arg.value);
+        return new EvalResult(value, endPos);
+      }
+
+      const arg = this.evalAtomWithY(tokens, endPos, x, y);
+      const value = this.applyFunction(funcName, arg.value);
+      return new EvalResult(value, arg.end);
+    }
+
+    return new EvalResult(NaN, pos + 1);
+  }
+
+  /**
+   * 获取不等式运算符
+   */
+  getInequalityOperator(): string {
+    return this.inequalityOperator;
+  }
+
+  /**
+   * 检查是否为不等式模式
+   */
+  isInequalityExpression(): boolean {
+    return this.isInequalityMode;
+  }
+
+  /**
+   * 重置不等式状态（用于解析新的普通表达式）
+   */
+  private resetInequalityState(): void {
+    this.isInequalityMode = false;
+    this.inequalityOperator = '';
+    this.leftTokens = [];
+    this.rightTokens = [];
   }
 }
