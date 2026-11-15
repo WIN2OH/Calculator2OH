@@ -160,7 +160,7 @@ export class FunctionPlotterEngine {
           i++;
         }
         const lowerFunc = func.toLowerCase();
-        const validFunctions = ['sin', 'cos', 'tan', 'ln', 'log', 'sqrt', 'abs', 'exp'];
+        const validFunctions: string[] = ['sin', 'cos', 'tan', 'ln', 'log', 'sqrt', 'abs', 'exp', 'floor', 'ceil', 'round', 'sign'];
         if (validFunctions.includes(lowerFunc)) {
           tokens.push(new Token('function', lowerFunc));
         } else {
@@ -387,6 +387,10 @@ export class FunctionPlotterEngine {
       case 'sqrt': return x >= 0 ? Math.sqrt(x) : NaN;
       case 'abs': return Math.abs(x);
       case 'exp': return Math.exp(x);
+      case 'floor': return Math.floor(x);
+      case 'ceil': return Math.ceil(x);
+      case 'round': return Math.round(x);
+      case 'sign': return Math.sign(x);
       default: return NaN;
     }
   }

@@ -172,5 +172,24 @@ export default function functionPlotterEngineTest() {
       expect(engine.parseExpression('x(x+1)')).assertTrue();
       expect(engine.evaluateAt(2)).assertEqual(6);
     });
+
+    it('supports floor and ceil functions', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('floor(x)')).assertTrue();
+      expect(engine.evaluateAt(2.7)).assertEqual(2);
+      expect(engine.evaluateAt(-2.3)).assertEqual(-3);
+      expect(engine.parseExpression('ceil(x)')).assertTrue();
+      expect(engine.evaluateAt(2.1)).assertEqual(3);
+      expect(engine.evaluateAt(-2.7)).assertEqual(-2);
+    });
+
+    it('supports round and sign functions', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('round(x)')).assertTrue();
+      expect(engine.evaluateAt(2.6)).assertEqual(3);
+      expect(engine.parseExpression('sign(x)')).assertTrue();
+      expect(engine.evaluateAt(-5)).assertEqual(-1);
+      expect(engine.evaluateAt(0)).assertEqual(0);
+    });
   });
 }
