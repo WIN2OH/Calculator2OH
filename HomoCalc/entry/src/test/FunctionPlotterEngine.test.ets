@@ -122,6 +122,16 @@ export default function functionPlotterEngineTest() {
       expect(engine.evaluateAt(2)).assertEqual(-4);
     });
 
+    it('unary minus has lower precedence than power', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('(-2)^2')).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(4);
+      expect(engine.parseExpression('2^-1')).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(0.5);
+      expect(engine.parseExpression('-2x')).assertTrue();
+      expect(engine.evaluateAt(3)).assertEqual(-6);
+    });
+
     it('rejects operator sequences like 9+//', 0, () => {
       const engine = new FunctionPlotterEngine();
       expect(engine.parseExpression('9+//')).assertFalse();

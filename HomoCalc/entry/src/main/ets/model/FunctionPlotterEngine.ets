@@ -320,9 +320,9 @@ export class FunctionPlotterEngine {
       }
     }
 
-    // 一元负号
+    // 一元负号：优先级低于幂运算，-x^2 解析为 -(x^2)
     if (token.type === 'operator' && token.value === '-') {
-      const operand = this.evalAtom(tokens, pos + 1, x);
+      const operand = this.evalPower(tokens, pos + 1, x);
       return new EvalResult(-operand.value, operand.end);
     }
 
@@ -589,7 +589,7 @@ export class FunctionPlotterEngine {
     }
 
     if (token.type === 'operator' && token.value === '-') {
-      const operand = this.evalAtomWithY(tokens, pos + 1, x, y);
+      const operand = this.evalPowerWithY(tokens, pos + 1, x, y);
       return new EvalResult(-operand.value, operand.end);
     }
 
