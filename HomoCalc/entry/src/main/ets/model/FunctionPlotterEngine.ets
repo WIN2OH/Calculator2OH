@@ -155,7 +155,30 @@ export class FunctionPlotterEngine {
       throw new Error(`Invalid character: ${char}`);
     }
 
-    return tokens;
+    return this.insertImplicitMultiplication(tokens);
+  }
+
+  /**
+   * 插入隐式乘法：当两个 token 之间需要乘法但没有显式运算符时自动插入
+   * 规则：
+   *   数字/常量/变量/右括号 后跟 变量/常量/函数/左括号 → 插入 *
+   *   右括号 后跟 左括号 → 插入 *
+   *   左括号 不触发（避免在 ( 前插入）
+   */
+  private insertImplicitMultiplication(tokens: Token[]): Token[] {
+    const result: Token[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+      result.push(tokens[i]);
+      if (i + 1 >= tokens.length) break;
+      const curr = tokens[i];
+      const next = tokens[i + 1];
+      const currNeedsMul = curr.type === 'number' || curr.type === 'constant' || curr.type === 'variable' || (curr.type === 'parenthesis' && curr.value === ')');
+      const nextNeedsMul = next.type === 'variable' || next.type === 'constant' || next.type === 'function' || (next.type === 'parenthesis' && next.value === '(');
+      if (currNeedsMul && nextNeedsMul) {
+        result.push(new Token('operator', '*'));
+      }
+    }
+    return result;
   }
 
   /**
