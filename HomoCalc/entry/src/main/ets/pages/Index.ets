@@ -91,7 +91,13 @@ struct Index {
   @State showFromPicker: boolean = false;
   @State showToPicker: boolean = false;
 
-  private engine: CalculatorEngine = new CalculatorEngine();
+  private standardEngine: CalculatorEngine = new CalculatorEngine();
+  private scientificEngine: CalculatorEngine = new CalculatorEngine();
+
+  /** 当前活跃的计算器引擎：标准与科学各自维护独立的历史与记忆 */
+  private activeEngine(): CalculatorEngine {
+    return this.scientificMode ? this.scientificEngine : this.standardEngine;
+  }
   private programmerEngine: ProgrammerEngine = new ProgrammerEngine();
   private unitEngine: UnitConverterEngine = new UnitConverterEngine();
   private dateEngine: DateCalcEngine = new DateCalcEngine();
@@ -514,7 +520,7 @@ struct Index {
     });
   }
   private handleKey(label: string): void {
-    this.engine.press(label);
+    this.activeEngine().press(label);
     this.syncEngineState();
   }
 
@@ -540,17 +546,17 @@ struct Index {
   private handleScientificRowKey(label: string, kind: string): void {
     if (label === '2nd') return;
     if (label === '(') {
-      this.engine.pressParenthesis(true);
+      this.activeEngine().pressParenthesis(true);
       this.syncEngineState();
       return;
     }
     if (label === ')') {
-      this.engine.pressParenthesis(false);
+      this.activeEngine().pressParenthesis(false);
       this.syncEngineState();
       return;
     }
     if (kind === 'scientific') {
-      this.engine.pressScientific(label);
+      this.activeEngine().pressScientific(label);
       this.syncEngineState();
       return;
     }
@@ -559,17 +565,17 @@ struct Index {
 
   private toggleAngleMode(): void {
     const nextMode: string = this.angleMode === 'DEG' ? 'RAD' : 'DEG';
-    this.engine.setAngleMode(nextMode);
+    this.activeEngine().setAngleMode(nextMode);
     this.angleMode = nextMode;
   }
 
   private toggleScientificNotation(): void {
-    this.engine.toggleScientificNotation();
+    this.activeEngine().toggleScientificNotation();
     this.syncEngineState();
   }
 
   private syncEngineState(): void {
-    const snapshot = this.engine.getSnapshot();
+    const snapshot = this.activeEngine().getSnapshot();
     this.display = snapshot.display;
     this.expression = snapshot.expression;
     this.history = snapshot.history;
@@ -582,12 +588,12 @@ struct Index {
   }
 
   private clearMemory(): void {
-    this.engine.memoryClear();
+    this.activeEngine().memoryClear();
     this.syncEngineState();
   }
 
   private memoryStore(): void {
-    this.engine.memoryStore();
+    this.activeEngine().memoryStore();
     this.syncEngineState();
   }
 
@@ -601,15 +607,15 @@ struct Index {
   }
 
   private memoryAdd(): void {
-    this.engine.memoryAdd();
+    this.activeEngine().memoryAdd();
     this.syncEngineState();
   }
   private memorySubtract(): void {
-    this.engine.memorySubtract();
+    this.activeEngine().memorySubtract();
     this.syncEngineState();
   }
   private recallMemory(): void {
-    this.engine.memoryRecall();
+    this.activeEngine().memoryRecall();
     this.syncEngineState();
   }
   private toggleHistoryPanel(): void {
@@ -622,12 +628,12 @@ struct Index {
   }
 
   private clearHistory(): void {
-    this.engine.clearHistory();
+    this.activeEngine().clearHistory();
     this.syncEngineState();
   }
 
   private restoreHistoryItem(index: number): void {
-    this.engine.restoreHistoryItem(index);
+    this.activeEngine().restoreHistoryItem(index);
     this.syncEngineState();
     this.showHistoryPanel = false;
   }
@@ -794,6 +800,10 @@ struct Index {
     }
     if (this.currencyMode) {
       this.syncCurrencyState();
+    }
+    // 标准/科学切换时同步显示状态，使历史与记忆反映对应引擎
+    if (mode === '标准' || mode === '科学') {
+      this.syncEngineState();
     }
     this.showModeMenu = false;
     this.showHistoryPanel = false;
