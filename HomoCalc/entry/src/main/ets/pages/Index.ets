@@ -49,6 +49,7 @@ struct Index {
   @State converterMode: boolean = false;
   @State dateMode: boolean = false;
   @State graphingMode: boolean = false;
+  @State graphViewMode: string = 'graph';
   @State currencyMode: boolean = false;
   @State progDisplay: string = '0';
   @State progExpression: string = '';
@@ -225,6 +226,36 @@ struct Index {
             .fontColor($r('app.color.primary_text'))
             .margin({ left: 8 });
           Blank();
+          // 函数绘图模式：窄屏下显示视图切换按钮
+          if (this.graphingMode && !this.isDocked) {
+            Row({ space: 4 }) {
+              Row() {
+                SymbolGlyph($r('sys.symbol.data_line'))
+                  .fontSize(18)
+                  .fontColor([this.graphViewMode === 'graph' ? Color.White : $r('app.color.secondary_text')]);
+              }
+              .width(36)
+              .height(30)
+              .borderRadius(6)
+              .justifyContent(FlexAlign.Center)
+              .backgroundColor(this.graphViewMode === 'graph' ? $r('app.color.accent_color') : Color.Transparent)
+              .onClick(() => { this.graphViewMode = 'graph'; })
+              .accessibilityText('图形视图');
+
+              Text('fx')
+                .fontSize(16)
+                .fontStyle(FontStyle.Italic)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.graphViewMode === 'expression' ? Color.White : $r('app.color.secondary_text'))
+                .width(36)
+                .height(30)
+                .textAlign(TextAlign.Center)
+                .borderRadius(6)
+                .backgroundColor(this.graphViewMode === 'expression' ? $r('app.color.accent_color') : $r('app.color.function_background'))
+                .onClick(() => { this.graphViewMode = 'expression'; })
+                .accessibilityText('表达式视图');
+            }
+          }
           if (!this.settingsMode && !this.converterMode && !this.dateMode && !this.currencyMode && !this.graphingMode && !this.isDocked) {
             Text('󰏕')
               .fontSize(23)
@@ -254,7 +285,7 @@ struct Index {
         }
 
       if (this.graphingMode) {
-        GraphingView({ isDocked: this.isDocked })
+        GraphingView({ isDocked: this.isDocked, viewMode: this.graphViewMode, onToggleViewMode: (mode: string) => { this.graphViewMode = mode; } })
       } else if (this.currencyMode) {
         CurrencyConverterView({
           fromCurrencyCode: this.fromCurrencyCode,

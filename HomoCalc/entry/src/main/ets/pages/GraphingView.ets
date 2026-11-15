@@ -9,9 +9,10 @@ import { FunctionPlotterEngine } from '../model/FunctionPlotterEngine';
 @Component
 export struct GraphingView {
   @Prop isDocked: boolean = false;
+  @Prop viewMode: string = 'graph'; // 'graph' | 'expression'
+  onToggleViewMode: (mode: string) => void = (_mode: string) => {};
   @State expression: string = 'x^2';
   @State isValid: boolean = true;
-  @State viewMode: string = 'graph'; // 'graph' | 'expression'
   @State secondActive: boolean = false; // 2nd 功能键（预留）
   @State showTrigMenu: boolean = false;
   @State showIneqMenu: boolean = false;
@@ -145,63 +146,6 @@ export struct GraphingView {
       centerY - yRange / 2, centerY + yRange / 2
     );
     this.drawGraph();
-  }
-
-  // ============ 顶部标题栏 ============
-
-  @Builder
-  headerBar() {
-    Row() {
-      SymbolGlyph($r('sys.symbol.line_3_horizontal'))
-        .fontSize(22)
-        .fontColor([$r('app.color.secondary_text')])
-        .width(36)
-        .accessibilityText($r('app.string.a11y_open_sidebar'));
-
-      Text('绘图')
-        .fontSize(20)
-        .fontWeight(FontWeight.Medium)
-        .fontColor($r('app.color.primary_text'))
-        .margin({ left: 8 });
-
-      Blank();
-
-      // 宽屏下隐藏视图切换按钮（宽屏始终同时显示图表和表达式）
-      if (!this.isDocked) {
-        // 图形视图切换按钮
-        Row() {
-          SymbolGlyph($r('sys.symbol.data_line'))
-            .fontSize(20)
-            .fontColor([this.viewMode === 'graph' ? Color.White : $r('app.color.secondary_text')]);
-        }
-        .width(44)
-        .height(34)
-        .borderRadius(6)
-        .justifyContent(FlexAlign.Center)
-        .backgroundColor(this.viewMode === 'graph' ? $r('app.color.accent_color') : Color.Transparent)
-        .onClick(() => { this.viewMode = 'graph'; })
-        .accessibilityText('图形视图');
-
-        // f_x 表达式视图切换按钮
-        Row() {
-          Text('fx')
-            .fontSize(17)
-            .fontStyle(FontStyle.Italic)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(this.viewMode === 'expression' ? Color.White : $r('app.color.secondary_text'));
-        }
-        .width(44)
-        .height(34)
-        .borderRadius(6)
-        .justifyContent(FlexAlign.Center)
-        .backgroundColor(this.viewMode === 'expression' ? $r('app.color.accent_color') : $r('app.color.function_background'))
-        .onClick(() => { this.viewMode = 'expression'; })
-        .accessibilityText('表达式视图');
-      }
-    }
-    .height(54)
-    .width('100%')
-    .padding({ left: 12, right: 12, top: 10 });
   }
 
   // ============ Canvas 绘图区 ============
@@ -665,8 +609,6 @@ export struct GraphingView {
 
   build() {
     Column() {
-      this.headerBar();
-
       if (this.isDocked) {
         // 宽屏：左右分栏
         Row() {
