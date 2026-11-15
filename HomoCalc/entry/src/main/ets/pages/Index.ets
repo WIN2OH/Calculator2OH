@@ -48,6 +48,7 @@ struct Index {
   @State programmerMode: boolean = false;
   @State converterMode: boolean = false;
   @State dateMode: boolean = false;
+  @State graphingMode: boolean = false;
   @State currencyMode: boolean = false;
   @State progDisplay: string = '0';
   @State progExpression: string = '';
@@ -155,12 +156,7 @@ struct Index {
     LanguageManager.getInstance().applyLanguage(language);
   }
 
-  @State tempShowGraphing: boolean = false;
-
   build() {
-    if (this.tempShowGraphing) {
-      GraphingView();
-    } else {
     SideBarContainer(SideBarContainerType.Overlay) {
       Column() {
         Row() {
@@ -183,6 +179,7 @@ struct Index {
             this.sideBarItem('标准', 'calculator');
             this.sideBarItem('科学', 'science');
             this.sideBarItem('程序员', 'programmer');
+            this.sideBarItem('函数绘图', 'graph');
             this.sideBarItem('日期计算', 'date');
             this.sideBarItem('货币', 'currency');
             Text($r('app.string.sidebar_converter'))
@@ -228,7 +225,7 @@ struct Index {
             .fontColor($r('app.color.primary_text'))
             .margin({ left: 8 });
           Blank();
-          if (!this.settingsMode && !this.converterMode && !this.dateMode && !this.currencyMode && !this.isDocked) {
+          if (!this.settingsMode && !this.converterMode && !this.dateMode && !this.currencyMode && !this.graphingMode && !this.isDocked) {
             Text('󰏕')
               .fontSize(23)
               .fontColor(this.history.length > 0 ? $r('app.color.primary_text') : $r('app.color.muted_text'))
@@ -256,7 +253,9 @@ struct Index {
           })
         }
 
-      if (this.currencyMode) {
+      if (this.graphingMode) {
+        GraphingView({ isDocked: this.isDocked })
+      } else if (this.currencyMode) {
         CurrencyConverterView({
           fromCurrencyCode: this.fromCurrencyCode,
           toCurrencyCode: this.toCurrencyCode,
@@ -427,10 +426,10 @@ struct Index {
       }
     }
       .backgroundColor(Color.Transparent)
-      .width(this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode ? (this.isUltraWide ? '68%' : '60%') : '100%')
+      .width(this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode && !this.graphingMode ? (this.isUltraWide ? '68%' : '60%') : '100%')
       .height('100%')
       .padding({ top: 8 });
-      if (this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode) {
+      if (this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode && !this.graphingMode) {
         HistoryPanel({
           sidePaneTab: this.sidePaneTab,
           history: this.history,
@@ -481,7 +480,6 @@ struct Index {
       this.isUltraWide = widthBreakpoint === WidthBreakpoint.WIDTH_LG ||
         widthBreakpoint === WidthBreakpoint.WIDTH_XL;
     });
-    }
   }
   private handleKey(label: string): void {
     this.engine.press(label);
@@ -745,6 +743,7 @@ struct Index {
     if (this.scientificMode) return '科学';
     if (this.converterMode) return '转换器';
     if (this.dateMode) return '日期计算';
+    if (this.graphingMode) return '函数绘图';
     return '标准';
   }
 
@@ -754,6 +753,7 @@ struct Index {
     this.converterMode = mode === '转换器';
     this.dateMode = mode === '日期计算';
     this.currencyMode = mode === '货币';
+    this.graphingMode = mode === '函数绘图';
     if (this.converterMode) {
       this.syncUnitState();
     }
