@@ -11,6 +11,7 @@ import { ProgrammerView } from './ProgrammerView';
 import { ConverterView } from './ConverterView';
 import { DateCalcView } from './DateCalcView';
 import { CurrencyConverterView } from './CurrencyConverterView';
+import { GraphingView } from './GraphingView';
 import { CurrencyConverterEngine } from '../model/CurrencyConverterEngine';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
@@ -154,7 +155,12 @@ struct Index {
     LanguageManager.getInstance().applyLanguage(language);
   }
 
+  @State tempShowGraphing: boolean = true;
+
   build() {
+    if (this.tempShowGraphing) {
+      GraphingView();
+    } else {
     SideBarContainer(SideBarContainerType.Overlay) {
       Column() {
         Row() {
@@ -475,6 +481,7 @@ struct Index {
       this.isUltraWide = widthBreakpoint === WidthBreakpoint.WIDTH_LG ||
         widthBreakpoint === WidthBreakpoint.WIDTH_XL;
     });
+    }
   }
   private handleKey(label: string): void {
     this.engine.press(label);

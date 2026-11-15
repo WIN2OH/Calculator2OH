@@ -4,6 +4,7 @@ import unitConverterEngineTest from './UnitConverterEngine.test';
 import dateCalcEngineTest from './DateCalcEngine.test';
 import programmerEngineTest from './ProgrammerEngine.test';
 import numberDisplayTest from './NumberDisplay.test';
+import functionPlotterEngineTest from './FunctionPlotterEngine.test';
 
 export default function testsuite() {
   localUnitTest();
@@ -12,4 +13,5 @@ export default function testsuite() {
   dateCalcEngineTest();
   programmerEngineTest();
   numberDisplayTest();
+  functionPlotterEngineTest();
 }

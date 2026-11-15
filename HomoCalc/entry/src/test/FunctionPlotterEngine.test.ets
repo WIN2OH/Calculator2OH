@@ -1,0 +1,125 @@
+import { describe, it, expect } from '@ohos/hypium';
+import { FunctionPlotterEngine } from '../main/ets/model/FunctionPlotterEngine';
+
+export default function functionPlotterEngineTest() {
+  describe('FunctionPlotterEngine', () => {
+    it('parses and evaluates x squared', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('x^2')).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(0);
+      expect(engine.evaluateAt(1)).assertEqual(1);
+      expect(engine.evaluateAt(2)).assertEqual(4);
+      expect(engine.evaluateAt(3)).assertEqual(9);
+    });
+
+    it('evaluates polynomial with coefficients', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('2*x + 1')).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(1);
+      expect(engine.evaluateAt(1)).assertEqual(3);
+      expect(engine.evaluateAt(5)).assertEqual(11);
+    });
+
+    it('strips y= prefix', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('y=x^2+1')).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(1);
+      expect(engine.evaluateAt(1)).assertEqual(2);
+      expect(engine.evaluateAt(2)).assertEqual(5);
+    });
+
+    it('strips f(x)= prefix', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('f(x)=x*2')).assertTrue();
+      expect(engine.evaluateAt(1)).assertEqual(2);
+      expect(engine.evaluateAt(3)).assertEqual(6);
+    });
+
+    it('evaluates sin function', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('sin(x)')).assertTrue();
+      const y0 = engine.evaluateAt(0);
+      const yPi2 = engine.evaluateAt(Math.PI / 2);
+      const yPi = engine.evaluateAt(Math.PI);
+      expect(Math.abs(y0 - 0) < 1e-10).assertTrue();
+      expect(Math.abs(yPi2 - 1) < 1e-10).assertTrue();
+      expect(Math.abs(yPi - 0) < 1e-10).assertTrue();
+    });
+
+    it('evaluates cos function', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('cos(x)')).assertTrue();
+      expect(Math.abs(engine.evaluateAt(0) - 1) < 1e-10).assertTrue();
+      expect(Math.abs(engine.evaluateAt(Math.PI) - (-1)) < 1e-10).assertTrue();
+    });
+
+    it('returns NaN for 1/x at x=0', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('1/x')).assertTrue();
+      const result = engine.evaluateAt(0);
+      expect(isNaN(result)).assertTrue();
+      expect(engine.evaluateAt(1)).assertEqual(1);
+      expect(engine.evaluateAt(2)).assertEqual(0.5);
+    });
+
+    it('returns NaN for sqrt of negative', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('sqrt(x)')).assertTrue();
+      expect(isNaN(engine.evaluateAt(-1))).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(0);
+      expect(engine.evaluateAt(4)).assertEqual(2);
+    });
+
+    it('returns NaN for ln of non-positive', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('ln(x)')).assertTrue();
+      expect(isNaN(engine.evaluateAt(0))).assertTrue();
+      expect(isNaN(engine.evaluateAt(-5))).assertTrue();
+      expect(engine.evaluateAt(1)).assertEqual(0);
+    });
+
+    it('evaluates cubic polynomial', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('x^3 - 2*x')).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(0);
+      expect(engine.evaluateAt(1)).assertEqual(-1);
+      expect(engine.evaluateAt(2)).assertEqual(4);
+    });
+
+    it('evaluates composite trig expression', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('2*sin(x) + cos(x)')).assertTrue();
+      const y0 = engine.evaluateAt(0);
+      expect(Math.abs(y0 - 1) < 1e-10).assertTrue();
+    });
+
+    it('evaluates pi constant', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('π*x')).assertTrue();
+      const y1 = engine.evaluateAt(1);
+      expect(Math.abs(y1 - Math.PI) < 1e-10).assertTrue();
+    });
+
+    it('sampleRange returns correct array length', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('x^2')).assertTrue();
+      const samples = engine.sampleRange(0, 10, 10);
+      expect(samples.length).assertEqual(11);
+      expect(samples[0]).assertEqual(0);
+      expect(samples[10]).assertEqual(100);
+    });
+
+    it('rejects invalid expression', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      const result = engine.parseExpression('x + + +');
+      expect(result).assertFalse();
+    });
+
+    it('handles unary minus', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('-x^2')).assertTrue();
+      expect(engine.evaluateAt(1)).assertEqual(-1);
+      expect(engine.evaluateAt(2)).assertEqual(-4);
+    });
+  });
+}
