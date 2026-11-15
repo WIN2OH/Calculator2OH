@@ -1,10 +1,18 @@
 import { FunctionPlotterEngine } from '../model/FunctionPlotterEngine';
 
-@Entry
+/**
+ * 函数绘图页 - 按原版 Windows Calculator「绘图」模式重构
+ *
+ * 窄屏：顶部标题栏 + 视图模式切换（图形 / f_x）+ Canvas 或 表达式键盘
+ * 宽屏（isDocked）：左侧 Canvas（55%）+ 右侧 表达式输入 + 键盘（45%）
+ */
 @Component
 export struct GraphingView {
+  @Prop isDocked: boolean = false;
   @State expression: string = 'x^2';
   @State isValid: boolean = true;
+  @State viewMode: string = 'graph'; // 'graph' | 'expression'
+  @State secondActive: boolean = false; // 2nd 功能键（预留）
   @State viewport: Viewport = new Viewport(-10, 10, -10, 10);
   private engine: FunctionPlotterEngine = new FunctionPlotterEngine();
   private canvasContext: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
@@ -12,157 +20,509 @@ export struct GraphingView {
   private canvasHeight: number = 0;
 
   aboutToAppear(): void {
-    this.engine.parseExpression(this.expression);
+    this.isValid = this.engine.parseExpression(this.expression);
   }
+
+  // ============ 工具方法 ============
+
+  /** 曲线颜色：accent_color 的 Canvas 可用色值（Canvas 不接受 $r 资源） */
+  private curveColor(): string {
+    return '#0063B1';
+  }
+
+  // ============ 键盘处理 ============
+
+  private appendToExpression(token: string): void {
+    this.expression += token;
+    this.isValid = this.engine.parseExpression(this.expression);
+    if (this.isDocked) {
+      // 宽屏：输入即时绘图
+      this.drawGraph();
+    }
+  }
+
+  private clearExpression(): void {
+    this.expression = '';
+    this.isValid = false;
+  }
+
+  private backspace(): void {
+    if (this.expression.length === 0) return;
+    this.expression = this.expression.substring(0, this.expression.length - 1);
+    this.isValid = this.engine.parseExpression(this.expression);
+    if (this.isDocked) {
+      this.drawGraph();
+    }
+  }
+
+  private confirmExpression(): void {
+    this.isValid = this.engine.parseExpression(this.expression);
+    this.viewMode = 'graph';
+    this.drawGraph();
+  }
+
+  /** 键盘显示标签 → 追加到表达式的引擎 token */
+  private tokenFor(label: string): string {
+    switch (label) {
+      case 'x²': return '^2';
+      case '1/x': return '1/';
+      case '|x|': return 'abs(';
+      case '√': return 'sqrt(';
+      case 'xʸ': return '^';
+      case '10ˣ': return '10^';
+      case 'log': return 'log(';
+      case 'ln': return 'ln(';
+      case '(−)': return '-';
+      case '=': return '';
+      case '×': return '*';
+      case '÷': return '/';
+      case '−': return '-';
+      default: return label;
+    }
+  }
+
+  private handleKey(label: string, kind: string): void {
+    if (kind === 'enter') {
+      this.confirmExpression();
+      return;
+    }
+    if (kind === 'clear') {
+      this.clearExpression();
+      return;
+    }
+    if (kind === 'backspace') {
+      this.backspace();
+      return;
+    }
+    if (kind === 'second') {
+      this.secondActive = !this.secondActive;
+      return;
+    }
+    if (kind === 'category') {
+      // 函数分类下拉：Phase 4 实现
+      return;
+    }
+    this.appendToExpression(this.tokenFor(label));
+  }
+
+  // ============ 视图控制 ============
+
+  private resetView(): void {
+    this.viewport = new Viewport(-10, 10, -10, 10);
+    this.drawGraph();
+  }
+
+  private zoomIn(): void {
+    const vp = this.viewport;
+    const centerX = (vp.xMin + vp.xMax) / 2;
+    const centerY = (vp.yMin + vp.yMax) / 2;
+    const xRange = (vp.xMax - vp.xMin) / 2;
+    const yRange = (vp.yMax - vp.yMin) / 2;
+    this.viewport = new Viewport(
+      centerX - xRange / 2, centerX + xRange / 2,
+      centerY - yRange / 2, centerY + yRange / 2
+    );
+    this.drawGraph();
+  }
+
+  private zoomOut(): void {
+    const vp = this.viewport;
+    const centerX = (vp.xMin + vp.xMax) / 2;
+    const centerY = (vp.yMin + vp.yMax) / 2;
+    const xRange = (vp.xMax - vp.xMin) * 2;
+    const yRange = (vp.yMax - vp.yMin) * 2;
+    this.viewport = new Viewport(
+      centerX - xRange / 2, centerX + xRange / 2,
+      centerY - yRange / 2, centerY + yRange / 2
+    );
+    this.drawGraph();
+  }
+
+  // ============ 顶部标题栏 ============
+
+  @Builder
+  headerBar() {
+    Row() {
+      SymbolGlyph($r('sys.symbol.line_3_horizontal'))
+        .fontSize(22)
+        .fontColor([$r('app.color.secondary_text')])
+        .width(36)
+        .accessibilityText($r('app.string.a11y_open_sidebar'));
+
+      Text('绘图')
+        .fontSize(20)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.primary_text'))
+        .margin({ left: 8 });
+
+      Blank();
+
+      // 图形视图切换按钮
+      Row() {
+        SymbolGlyph($r('sys.symbol.data_line'))
+          .fontSize(20)
+          .fontColor([this.viewMode === 'graph' ? Color.White : $r('app.color.secondary_text')]);
+      }
+      .width(44)
+      .height(34)
+      .borderRadius(6)
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor(this.viewMode === 'graph' ? $r('app.color.accent_color') : Color.Transparent)
+      .onClick(() => { this.viewMode = 'graph'; })
+      .accessibilityText('图形视图');
+
+      // f_x 表达式视图切换按钮
+      Row() {
+        Text('fx')
+          .fontSize(17)
+          .fontStyle(FontStyle.Italic)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.viewMode === 'expression' ? Color.White : $r('app.color.secondary_text'));
+      }
+      .width(44)
+      .height(34)
+      .borderRadius(6)
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor(this.viewMode === 'expression' ? $r('app.color.accent_color') : $r('app.color.function_background'))
+      .onClick(() => { this.viewMode = 'expression'; })
+      .accessibilityText('表达式视图');
+    }
+    .height(54)
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 10 });
+  }
+
+  // ============ Canvas 绘图区 ============
+
+  @Builder
+  graphCanvas() {
+    Stack() {
+      Canvas(this.canvasContext)
+        .width('100%')
+        .height('100%')
+        .backgroundColor($r('app.color.card_background'))
+        .onReady(() => {
+          this.canvasWidth = this.canvasContext.width;
+          this.canvasHeight = this.canvasContext.height;
+          this.drawGraph();
+        })
+        .onAreaChange((_old: Area, newArea: Area) => {
+          this.canvasWidth = newArea.width as number;
+          this.canvasHeight = newArea.height as number;
+          this.drawGraph();
+        })
+        .gesture(
+          PinchGesture({ fingers: 2 })
+            .onActionUpdate((event: PinchGestureEvent) => { this.handlePinch(event.scale); })
+        )
+        .parallelGesture(
+          PanGesture()
+            .onActionUpdate((event: PanGestureEvent) => { this.handlePan(event.offsetX, event.offsetY); })
+        );
+
+      // 右上角工具按钮
+      Row({ space: 4 }) {
+        this.canvasToolButton('sys.symbol.chevron_forward', '选择');
+        this.canvasToolButton('sys.symbol.arrow_counterclockwise', '重置视图');
+        this.canvasToolButton('sys.symbol.gearshape', '设置');
+      }
+      .padding(6)
+      .borderRadius(8)
+      .backgroundColor($r('app.color.function_background'))
+      .position({ x: '100%', y: 8 })
+      .markAnchor({ x: '100%', y: 0 })
+      .translate({ x: -8 });
+
+      // 右下角缩放控制
+      Column() {
+        this.zoomButton('sys.symbol.plus', '放大');
+        Divider().color($r('app.color.divider_color')).margin({ left: 6, right: 6 });
+        this.zoomButton('sys.symbol.minus', '缩小');
+        Divider().color($r('app.color.divider_color')).margin({ left: 6, right: 6 });
+        this.zoomButton('sys.symbol.dot_circle', '重置视图');
+      }
+      .width(44)
+      .borderRadius(8)
+      .backgroundColor($r('app.color.function_background'))
+      .position({ x: '100%', y: '100%' })
+      .markAnchor({ x: '100%', y: '100%' })
+      .translate({ x: -8, y: -8 });
+    }
+    .layoutWeight(1)
+    .width('100%');
+  }
+
+  @Builder
+  canvasToolButton(symbol: string, a11y: string) {
+    Row() {
+      SymbolGlyph($r(symbol))
+        .fontSize(18)
+        .fontColor([$r('app.color.secondary_text')]);
+    }
+    .width(34)
+    .height(34)
+    .borderRadius(6)
+    .justifyContent(FlexAlign.Center)
+    .onClick(() => {
+      if (a11y === '重置视图') { this.resetView(); }
+    })
+    .accessibilityText(a11y);
+  }
+
+  @Builder
+  zoomButton(symbol: string, a11y: string) {
+    Row() {
+      SymbolGlyph($r(symbol))
+        .fontSize(18)
+        .fontColor([$r('app.color.secondary_text')]);
+    }
+    .width(44)
+    .height(40)
+    .justifyContent(FlexAlign.Center)
+    .onClick(() => {
+      if (a11y === '放大') { this.zoomIn(); }
+      else if (a11y === '缩小') { this.zoomOut(); }
+      else { this.resetView(); }
+    })
+    .accessibilityText(a11y);
+  }
+
+  // ============ 表达式输入区 ============
+
+  @Builder
+  expressionInputArea() {
+    Row() {
+      // 灰色圆角 f 图标
+      Row() {
+        Text('f')
+          .fontSize(24)
+          .fontStyle(FontStyle.Italic)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(Color.White);
+      }
+      .width(48)
+      .height(48)
+      .borderRadius(8)
+      .backgroundColor($r('app.color.muted_text'))
+      .justifyContent(FlexAlign.Center);
+
+      TextInput({ text: this.expression, placeholder: '输入表达式' })
+        .fontSize(16)
+        .fontColor($r('app.color.primary_text'))
+        .placeholderColor($r('app.color.muted_text'))
+        .placeholderFont({ size: 16 })
+        .backgroundColor(Color.Transparent)
+        .border({ width: 1, color: this.isValid ? $r('app.color.divider_color') : $r('app.color.accent_color') })
+        .borderRadius(4)
+        .height(48)
+        .layoutWeight(1)
+        .margin({ left: 8 })
+        .onChange((value: string) => {
+          this.expression = value;
+          this.isValid = this.engine.parseExpression(value);
+          if (this.isDocked) { this.drawGraph(); }
+        })
+        .onSubmit(() => { this.confirmExpression(); });
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 12, bottom: 12 });
+  }
+
+  // ============ 函数分类行 ============
+
+  @Builder
+  categoryRow() {
+    Row({ space: 20 }) {
+      this.categoryItem('三角学', '△');
+      this.categoryItem('不等式', '≤');
+      this.categoryItem('函数', 'f');
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 6, bottom: 6 });
+  }
+
+  @Builder
+  categoryItem(label: string, glyph: string) {
+    Row({ space: 4 }) {
+      Text(glyph)
+        .fontSize(15)
+        .fontStyle(FontStyle.Italic)
+        .fontColor($r('app.color.secondary_text'));
+      Text(label)
+        .fontSize(14)
+        .fontColor($r('app.color.primary_text'));
+      SymbolGlyph($r('sys.symbol.chevron_down'))
+        .fontSize(12)
+        .fontColor([$r('app.color.muted_text')]);
+    }
+    .padding({ left: 6, right: 6, top: 4, bottom: 4 })
+    .borderRadius(6)
+    .onClick(() => { this.handleKey(label, 'category'); });
+  }
+
+  // ============ 科学键盘 ============
+
+  @Builder
+  scientificKeyboard() {
+    Column({ space: 4 }) {
+      this.keyboardRow(
+        [['2ⁿᵈ', 'second'], ['π', 'number'], ['e', 'number'], ['C', 'clear'], ['⌫', 'backspace']],
+        [50, 50, 50, 50, 50]
+      );
+      this.keyboardRow(
+        [['x²', 'scientific'], ['1/x', 'scientific'], ['|x|', 'scientific'], ['x', 'variable'], ['y', 'variable']],
+        [50, 50, 50, 50, 50]
+      );
+      this.keyboardRow(
+        [['√', 'scientific'], ['(', 'scientific'], [')', 'scientific'], ['=', 'scientific'], ['÷', 'operator']],
+        [50, 50, 50, 50, 50]
+      );
+      this.keyboardRow(
+        [['xʸ', 'scientific'], ['7', 'number'], ['8', 'number'], ['9', 'number'], ['×', 'operator']],
+        [50, 50, 50, 50, 50]
+      );
+      this.keyboardRow(
+        [['10ˣ', 'scientific'], ['4', 'number'], ['5', 'number'], ['6', 'number'], ['−', 'operator']],
+        [50, 50, 50, 50, 50]
+      );
+      this.keyboardRow(
+        [['log', 'scientific'], ['1', 'number'], ['2', 'number'], ['3', 'number'], ['+', 'operator']],
+        [50, 50, 50, 50, 50]
+      );
+      this.keyboardRow(
+        [['ln', 'scientific'], ['(−)', 'scientific'], ['0', 'number'], ['.', 'number'], ['↵', 'enter']],
+        [50, 50, 50, 50, 50]
+      );
+    }
+    .width('100%')
+    .padding({ left: 6, right: 6, top: 4, bottom: 8 });
+  }
+
+  @Builder
+  keyboardRow(keys: string[][], _weights: number[]) {
+    Row({ space: 4 }) {
+      ForEach(keys, (item: string[]) => {
+        this.keyboardKey(item[0], item[1]);
+      }, (item: string[]) => item[0] + '_' + item[1]);
+    }
+    .width('100%');
+  }
+
+  @Builder
+  keyboardKey(label: string, kind: string) {
+    Row() {
+      Text(label)
+        .fontSize(kind === 'enter' ? 20 : 16)
+        .fontWeight(kind === 'number' ? FontWeight.Normal : FontWeight.Medium)
+        .fontColor(kind === 'enter' ? Color.White : $r('app.color.primary_text'));
+    }
+    .height(42)
+    .layoutWeight(1)
+    .borderRadius(6)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(kind === 'enter' ? $r('app.color.accent_color') : $r('app.color.function_background'))
+    .onClick(() => { this.handleKey(label, kind); })
+    .accessibilityText(label);
+  }
+
+  // ============ 主 build ============
 
   build() {
     Column() {
-      // 方程输入区
-      Row({ space: 8 }) {
-        Text('y =')
-          .fontSize(18)
-          .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.primary_text'));
+      this.headerBar();
 
-        TextInput({ text: this.expression })
-          .fontSize(16)
-          .fontColor($r('app.color.primary_text'))
-          .backgroundColor($r('app.color.card_background'))
-          .borderRadius(8)
-          .border({ width: 1, color: this.isValid ? $r('app.color.divider_color') : '#FF3B30' })
-          .layoutWeight(1)
-          .onChange((value: string) => {
-            this.expression = value;
-            this.isValid = this.engine.parseExpression(value);
-            this.drawGraph();
-          });
+      if (this.isDocked) {
+        // 宽屏：左右分栏
+        Row() {
+          Column() {
+            this.graphCanvas();
+          }
+          .width('55%')
+          .height('100%');
 
-        Button('Plot')
-          .fontSize(14)
-          .backgroundColor($r('app.color.accent_color'))
-          .fontColor(Color.White)
-          .onClick(() => {
-            this.drawGraph();
-          });
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 8 });
-
-      // 错误提示
-      if (!this.isValid && this.expression.length > 0) {
-        Text(`Invalid expression: ${this.engine.getParseError()}`)
-          .fontSize(12)
-          .fontColor('#FF3B30')
-          .width('100%')
-          .padding({ left: 16, bottom: 4 });
-      }
-
-      // Canvas 绘图区
-      Stack() {
-        Canvas(this.canvasContext)
-          .width('100%')
+          Column() {
+            this.expressionInputArea();
+            Blank();
+            this.categoryRow();
+            this.scientificKeyboard();
+          }
+          .width('45%')
           .height('100%')
-          .backgroundColor($r('app.color.card_background'))
-          .onReady(() => {
-            this.canvasWidth = this.canvasContext.width;
-            this.canvasHeight = this.canvasContext.height;
-            this.drawGraph();
-          })
-          .onAreaChange((_old: Area, newArea: Area) => {
-            this.canvasWidth = newArea.width as number;
-            this.canvasHeight = newArea.height as number;
-            this.drawGraph();
-          })
-          .gesture(
-            PinchGesture({ fingers: 2 })
-              .onActionUpdate((event: PinchGestureEvent) => {
-                this.handlePinch(event.scale);
-              })
-          )
-          .parallelGesture(
-            PanGesture()
-              .onActionUpdate((event: PanGestureEvent) => {
-                this.handlePan(event.offsetX, event.offsetY);
-              })
-          )
-          .onClick(() => {
-            // 双击重置视口（简化：单击重置）
-            this.viewport = new Viewport(-10, 10, -10, 10);
-            this.drawGraph();
-          });
+          .backgroundColor($r('app.color.page_background'));
+        }
+        .layoutWeight(1)
+        .width('100%');
+      } else {
+        // 窄屏：根据 viewMode 切换
+        if (this.viewMode === 'graph') {
+          this.graphCanvas();
+        } else {
+          Column() {
+            this.expressionInputArea();
+            Blank();
+            this.categoryRow();
+            this.scientificKeyboard();
+          }
+          .layoutWeight(1)
+          .width('100%');
+        }
       }
-      .layoutWeight(1)
-      .width('100%');
-
-      // 快捷函数按钮
-      Row({ space: 8 }) {
-        ForEach(['x^2', 'sin(x)', 'cos(x)', '1/x', 'sqrt(x)'], (expr: string) => {
-          Button(expr)
-            .fontSize(12)
-            .backgroundColor($r('app.color.function_background'))
-            .fontColor($r('app.color.primary_text'))
-            .onClick(() => {
-              this.expression = expr;
-              this.engine.parseExpression(expr);
-              this.isValid = true;
-              this.drawGraph();
-            });
-        }, (expr: string) => expr)
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 8, bottom: 16 });
     }
     .width('100%')
     .height('100%')
     .backgroundColor($r('app.color.page_background'));
   }
 
-  /**
-   * 绘制图表
-   */
+  // ============ 绘图逻辑 ============
+
   private drawGraph(): void {
     const ctx = this.canvasContext;
     const w = this.canvasWidth;
     const h = this.canvasHeight;
     if (w === 0 || h === 0) return;
 
-    // 清除画布
     ctx.clearRect(0, 0, w, h);
-
-    // 绘制网格和坐标轴
     this.drawGrid(ctx, w, h);
-
-    // 绘制曲线
     if (this.isValid) {
       this.drawCurve(ctx, w, h);
     }
   }
 
-  /**
-   * 绘制网格和坐标轴
-   */
   private drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number): void {
     const vp = this.viewport;
-
-    // 计算合适的网格间距
     const xStep = this.calculateStep(vp.xMax - vp.xMin);
     const yStep = this.calculateStep(vp.yMax - vp.yMin);
 
-    // 绘制网格线
+    // 次网格线
     ctx.strokeStyle = '#E5E5E5';
     ctx.lineWidth = 1;
 
-    // 垂直线
     const xStart = Math.ceil(vp.xMin / xStep) * xStep;
+    ctx.font = '12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    // 垂直网格线 + x 轴标签
     for (let x = xStart; x <= vp.xMax; x += xStep) {
       const sx = this.worldToScreenX(x, w);
       ctx.beginPath();
       ctx.moveTo(sx, 0);
       ctx.lineTo(sx, h);
       ctx.stroke();
+
+      const label = this.formatTick(x);
+      if (x !== 0 && label !== '') {
+        const axisY = (vp.yMin <= 0 && vp.yMax >= 0)
+          ? Math.min(Math.max(this.worldToScreenY(0, h) + 4, 2), h - 16)
+          : 2;
+        ctx.fillStyle = '#858585';
+        ctx.fillText(label, sx, axisY);
+      }
     }
 
-    // 水平线
+    // 水平网格线 + y 轴标签
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
     const yStart = Math.ceil(vp.yMin / yStep) * yStep;
     for (let y = yStart; y <= vp.yMax; y += yStep) {
       const sy = this.worldToScreenY(y, h);
@@ -170,13 +530,21 @@ export struct GraphingView {
       ctx.moveTo(0, sy);
       ctx.lineTo(w, sy);
       ctx.stroke();
+
+      const label = this.formatTick(y);
+      if (y !== 0 && label !== '') {
+        const axisX = (vp.xMin <= 0 && vp.xMax >= 0)
+          ? Math.min(Math.max(this.worldToScreenX(0, w) - 6, 22), w - 2)
+          : w - 2;
+        ctx.fillStyle = '#858585';
+        ctx.fillText(label, axisX, sy);
+      }
     }
 
-    // 绘制坐标轴（x=0 和 y=0）
-    ctx.strokeStyle = '#999999';
+    // 坐标轴
+    ctx.strokeStyle = '#666666';
     ctx.lineWidth = 1.5;
 
-    // X 轴（y=0）
     if (vp.yMin <= 0 && vp.yMax >= 0) {
       const yZero = this.worldToScreenY(0, h);
       ctx.beginPath();
@@ -185,7 +553,6 @@ export struct GraphingView {
       ctx.stroke();
     }
 
-    // Y 轴（x=0）
     if (vp.xMin <= 0 && vp.xMax >= 0) {
       const xZero = this.worldToScreenX(0, w);
       ctx.beginPath();
@@ -193,17 +560,38 @@ export struct GraphingView {
       ctx.lineTo(xZero, h);
       ctx.stroke();
     }
+
+    // 原点标 0
+    if (vp.xMin <= 0 && vp.xMax >= 0 && vp.yMin <= 0 && vp.yMax >= 0) {
+      ctx.fillStyle = '#666666';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText('0', this.worldToScreenX(0, w) - 4, this.worldToScreenY(0, h) + 4);
+    }
+
+    // x / y 轴名
+    ctx.fillStyle = '#333333';
+    ctx.font = 'italic 14px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('x', w - 4, (vp.yMin <= 0 && vp.yMax >= 0) ? this.worldToScreenY(0, h) - 6 : h - 4);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('y', (vp.xMin <= 0 && vp.xMax >= 0) ? this.worldToScreenX(0, w) + 6 : 4, 4);
   }
 
-  /**
-   * 绘制函数曲线
-   */
+  private formatTick(value: number): string {
+    if (Math.abs(value) < 1e-9) return '';
+    if (Number.isInteger(value)) return value.toString();
+    return parseFloat(value.toFixed(4)).toString();
+  }
+
   private drawCurve(ctx: CanvasRenderingContext2D, w: number, h: number): void {
     const vp = this.viewport;
-    const samples = Math.floor(w / 2); // 每 2 像素采样一次
+    const samples = Math.floor(w / 2);
     const xStep = (vp.xMax - vp.xMin) / samples;
 
-    ctx.strokeStyle = $r('app.color.accent_color').toString();
+    ctx.strokeStyle = this.curveColor();
     ctx.lineWidth = 2;
     ctx.beginPath();
 
@@ -214,7 +602,6 @@ export struct GraphingView {
       const y = this.engine.evaluateAt(x);
 
       if (isNaN(y) || !isFinite(y) || y < vp.yMin - 100 || y > vp.yMax + 100) {
-        // 定义域外或超出视口，抬起画笔
         penDown = false;
         continue;
       }
@@ -233,25 +620,16 @@ export struct GraphingView {
     ctx.stroke();
   }
 
-  /**
-   * 世界坐标 X → 屏幕坐标 X
-   */
   private worldToScreenX(worldX: number, canvasWidth: number): number {
     const vp = this.viewport;
     return ((worldX - vp.xMin) / (vp.xMax - vp.xMin)) * canvasWidth;
   }
 
-  /**
-   * 世界坐标 Y → 屏幕坐标 Y（Y 轴翻转）
-   */
   private worldToScreenY(worldY: number, canvasHeight: number): number {
     const vp = this.viewport;
     return canvasHeight - ((worldY - vp.yMin) / (vp.yMax - vp.yMin)) * canvasHeight;
   }
 
-  /**
-   * 计算合适的网格间距
-   */
   private calculateStep(range: number): number {
     const rawStep = range / 10;
     const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
@@ -269,9 +647,6 @@ export struct GraphingView {
     return step * magnitude;
   }
 
-  /**
-   * 处理双指缩放
-   */
   private handlePinch(scale: number): void {
     const vp = this.viewport;
     const centerX = (vp.xMin + vp.xMax) / 2;
@@ -280,27 +655,20 @@ export struct GraphingView {
     const yRange = (vp.yMax - vp.yMin) / scale;
 
     this.viewport = new Viewport(
-      centerX - xRange / 2,
-      centerX + xRange / 2,
-      centerY - yRange / 2,
-      centerY + yRange / 2
+      centerX - xRange / 2, centerX + xRange / 2,
+      centerY - yRange / 2, centerY + yRange / 2
     );
     this.drawGraph();
   }
 
-  /**
-   * 处理拖拽平移
-   */
   private handlePan(offsetX: number, offsetY: number): void {
     const vp = this.viewport;
     const xShift = -(offsetX / this.canvasWidth) * (vp.xMax - vp.xMin);
     const yShift = (offsetY / this.canvasHeight) * (vp.yMax - vp.yMin);
 
     this.viewport = new Viewport(
-      vp.xMin + xShift,
-      vp.xMax + xShift,
-      vp.yMin + yShift,
-      vp.yMax + yShift
+      vp.xMin + xShift, vp.xMax + xShift,
+      vp.yMin + yShift, vp.yMax + yShift
     );
     this.drawGraph();
   }
