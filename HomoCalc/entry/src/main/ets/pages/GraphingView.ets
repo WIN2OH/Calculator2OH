@@ -21,6 +21,7 @@ export struct GraphingView {
   @State trigHyp: boolean = false;
   @State viewport: Viewport = new Viewport(-10, 10, -10, 10);
   @State caretPos: number = 0;
+  private programmaticEdit: boolean = false;
   private textInputController: TextInputController = new TextInputController();
   private panStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
   private pinchStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
@@ -45,39 +46,60 @@ export struct GraphingView {
   // ============ 键盘处理 ============
 
   private appendToExpression(token: string): void {
+    // 通过控制器在光标处插入，显式指定 offset，避免依赖聚焦后的光标位置
     const pos = Math.max(0, Math.min(this.caretPos, this.expression.length));
-    this.expression = this.expression.substring(0, pos) + token + this.expression.substring(pos);
-    this.caretPos = pos + token.length;
-    this.isValid = this.engine.parseExpression(this.expression);
-    this.syncCaret();
-    if (this.isDocked) {
-      // 宽屏：输入即时绘图
-      this.drawGraph();
-    }
+    this.beginProgrammaticEdit();
+    const options: TextContentControllerOptions = { offset: pos };
+    const newPos = this.textInputController.addText(token, options);
+    this.caretPos = (typeof newPos === 'number' && newPos >= 0) ? newPos : pos + token.length;
+    this.endProgrammaticEdit();
   }
 
   private clearExpression(): void {
     this.expression = '';
     this.caretPos = 0;
     this.isValid = false;
-    this.syncCaret();
   }
 
   private backspace(): void {
     if (this.expression.length === 0) return;
     const pos = Math.max(0, Math.min(this.caretPos, this.expression.length));
     if (pos === 0) return;
-    this.expression = this.expression.substring(0, pos - 1) + this.expression.substring(pos);
+    this.beginProgrammaticEdit();
+    const range: TextRange = { start: pos - 1, end: pos };
+    this.textInputController.deleteText(range);
     this.caretPos = pos - 1;
-    this.isValid = this.engine.parseExpression(this.expression);
-    this.syncCaret();
+    this.endProgrammaticEdit();
+  }
+
+  /** 开始程序化编辑：期间忽略组件回传的光标变化，避免光标被重置到末尾 */
+  private beginProgrammaticEdit(): void {
+    this.programmaticEdit = true;
+  }
+
+  private endProgrammaticEdit(): void {
+    const target = this.caretPos;
+    this.textInputController.caretPosition(target);
+    setTimeout(() => {
+      this.programmaticEdit = false;
+    }, 80);
+  }
+
+  /** 文本变化后统一刷新解析状态与绘图 */
+  private onExpressionEdited(value: string): void {
+    this.expression = value;
+    if (this.caretPos > value.length) {
+      this.caretPos = value.length;
+    }
+    const isIneq = this.engine.detectInequality(value);
+    if (isIneq) {
+      this.isValid = true;
+    } else {
+      this.isValid = this.engine.parseExpression(value);
+    }
     if (this.isDocked) {
       this.drawGraph();
     }
-  }
-
-  private syncCaret(): void {
-    this.textInputController.caretPosition(this.caretPos);
   }
 
   private confirmExpression(): void {
@@ -282,6 +304,7 @@ export struct GraphingView {
 
       // 表达式输入框：错误时浅红背景
       TextInput({ text: this.expression, placeholder: '输入表达式', controller: this.textInputController })
+        .id('graphingExpressionInput')
         .fontSize(16)
         .fontColor($r('app.color.primary_text'))
         .placeholderColor($r('app.color.muted_text'))
@@ -290,18 +313,12 @@ export struct GraphingView {
         .borderRadius(4)
         .height(48)
         .layoutWeight(1)
-        .onTextSelectionChange((selectionStart: number, selectionEnd: number) => {
+        .onTextSelectionChange((_selectionStart: number, selectionEnd: number) => {
+          if (this.programmaticEdit) return;
           this.caretPos = selectionEnd;
         })
         .onChange((value: string) => {
-          this.expression = value;
-          const isIneq = this.engine.detectInequality(value);
-          if (isIneq) {
-            this.isValid = true;
-          } else {
-            this.isValid = this.engine.parseExpression(value);
-          }
-          if (this.isDocked) { this.drawGraph(); }
+          this.onExpressionEdited(value);
         })
         .onSubmit(() => { this.confirmExpression(); });
 
