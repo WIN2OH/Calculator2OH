@@ -16,6 +16,8 @@ export struct GraphingView {
   @State showTrigMenu: boolean = false;
   @State showIneqMenu: boolean = false;
   @State showFuncMenu: boolean = false;
+  @State trigShift: boolean = false;
+  @State trigHyp: boolean = false;
   @State viewport: Viewport = new Viewport(-10, 10, -10, 10);
   private engine: FunctionPlotterEngine = new FunctionPlotterEngine();
   private canvasContext: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
@@ -423,50 +425,140 @@ export struct GraphingView {
     .padding({ left: 12, right: 12, top: 6, bottom: 6 });
   }
 
+  private trigLabel(index: number): string {
+    const base: string[][] = [
+      ['sin', 'cos', 'tan', 'sec', 'csc', 'cot'],
+      ['sinh', 'cosh', 'tanh', 'sech', 'csch', 'coth'],
+      ['sin⁻¹', 'cos⁻¹', 'tan⁻¹', 'sec⁻¹', 'csc⁻¹', 'cot⁻¹'],
+      ['sinh⁻¹', 'cosh⁻¹', 'tanh⁻¹', 'sech⁻¹', 'csch⁻¹', 'coth⁻¹']
+    ];
+    let row = 0;
+    if (this.trigHyp) row += 1;
+    if (this.trigShift) row += 2;
+    return base[row][index];
+  }
+
+  private ineqLabel(index: number): string {
+    const labels: string[] = ['<', '>', '≤', '≥'];
+    return labels[index];
+  }
+
+  private funcLabel(index: number): string {
+    const labels: string[][] = [
+      ['|x|', '⌊x⌋', '⌈x⌉', 'rand'],
+      ['log₂', 'logᵧ', 'ⁿ√x', 'exp']
+    ];
+    const row = this.trigShift ? 1 : 0;
+    return labels[row][index];
+  }
+
   @Builder
   categoryMenuContent(category: string) {
-    Column() {
-      if (category === '三角学') {
-        ForEach(['sin', 'cos', 'tan', 'sinh', 'cosh', 'tanh'], (func: string) => {
-          Text(func)
+    if (category === '三角学') {
+      // 三角学：左侧 2nd/hyp 切换列 + 右侧 3×2 函数网格
+      Row({ space: 8 }) {
+        Column({ space: 6 }) {
+          Button(this.trigShift ? '2ⁿᵈ' : '⁻¹')
             .fontSize(14)
             .fontColor($r('app.color.primary_text'))
+            .backgroundColor(this.trigShift ? '#CFE8FF' : '#FFFFFF')
+            .borderRadius(5)
+            .layoutWeight(1)
             .width('100%')
-            .padding({ left: 16, right: 16, top: 10, bottom: 10 })
-            .onClick(() => {
-              this.appendToExpression(func + '(');
-              this.showTrigMenu = false;
-            });
-        }, (func: string) => func)
-      } else if (category === '不等式') {
-        ForEach(['<', '>', '≤', '≥'], (op: string) => {
-          Text(op)
+            .onClick(() => { this.trigShift = !this.trigShift; });
+          Button('hyp')
             .fontSize(14)
             .fontColor($r('app.color.primary_text'))
+            .backgroundColor(this.trigHyp ? '#CFE8FF' : '#FFFFFF')
+            .borderRadius(5)
+            .layoutWeight(1)
             .width('100%')
-            .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+            .onClick(() => { this.trigHyp = !this.trigHyp; });
+        }
+        .layoutWeight(1)
+        .height('100%');
+
+        ForEach([0, 1, 2], (col: number) => {
+          Column({ space: 6 }) {
+            Button(this.trigLabel(col))
+              .fontSize(14)
+              .fontColor($r('app.color.primary_text'))
+              .backgroundColor($r('app.color.card_background'))
+              .borderRadius(5)
+              .layoutWeight(1)
+              .width('100%')
+              .onClick(() => {
+                this.appendToExpression(this.trigLabel(col) + '(');
+                this.showTrigMenu = false;
+                this.trigShift = false;
+                this.trigHyp = false;
+              });
+            Button(this.trigLabel(col + 3))
+              .fontSize(14)
+              .fontColor($r('app.color.primary_text'))
+              .backgroundColor($r('app.color.card_background'))
+              .borderRadius(5)
+              .layoutWeight(1)
+              .width('100%')
+              .onClick(() => {
+                this.appendToExpression(this.trigLabel(col + 3) + '(');
+                this.showTrigMenu = false;
+                this.trigShift = false;
+                this.trigHyp = false;
+              });
+          }
+          .layoutWeight(1)
+          .height('100%');
+        }, (col: number) => 'trigcol' + col.toString());
+      }
+      .padding(8)
+      .width(300)
+      .height(96);
+    } else if (category === '不等式') {
+      Row({ space: 8 }) {
+        ForEach([0, 1, 2, 3], (i: number) => {
+          Button(this.ineqLabel(i))
+            .fontSize(16)
+            .fontColor($r('app.color.primary_text'))
+            .backgroundColor($r('app.color.card_background'))
+            .borderRadius(5)
+            .layoutWeight(1)
+            .height(44)
             .onClick(() => {
-              this.appendToExpression(op);
+              this.appendToExpression(this.ineqLabel(i));
               this.showIneqMenu = false;
             });
-        }, (op: string) => op)
-      } else {
-        ForEach(['log', 'ln', 'sqrt', 'abs', 'exp'], (func: string) => {
-          Text(func)
+        }, (i: number) => 'ineq' + i.toString());
+      }
+      .padding(8)
+      .width(200)
+    } else {
+      Row({ space: 8 }) {
+        ForEach([0, 1, 2, 3], (i: number) => {
+          Button(this.funcLabel(i))
             .fontSize(14)
             .fontColor($r('app.color.primary_text'))
-            .width('100%')
-            .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+            .backgroundColor($r('app.color.card_background'))
+            .borderRadius(5)
+            .layoutWeight(1)
+            .height(44)
             .onClick(() => {
-              this.appendToExpression(func + '(');
+              const label = this.funcLabel(i);
+              if (label === '|x|') this.appendToExpression('abs(');
+              else if (label === '⌊x⌋') this.appendToExpression('floor(');
+              else if (label === '⌈x⌉') this.appendToExpression('ceil(');
+              else if (label === 'exp') this.appendToExpression('exp(');
+              else if (label === 'log₂') this.appendToExpression('log2(');
+              else if (label === 'logᵧ') this.appendToExpression('log(');
+              else if (label === 'ⁿ√x') this.appendToExpression('^(1/');
+              else if (label === 'rand') this.appendToExpression('rand()');
               this.showFuncMenu = false;
             });
-        }, (func: string) => func)
+        }, (i: number) => 'func' + i.toString());
       }
+      .padding(8)
+      .width(280)
     }
-    .width(120)
-    .backgroundColor($r('app.color.card_background'))
-    .borderRadius(8)
   }
 
   // ============ 科学键盘 ============
