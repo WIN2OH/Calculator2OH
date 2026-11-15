@@ -8,7 +8,22 @@
 - `calculator/` — Windows Calculator reference implementation, including XAML, C++ engine, view models, tests, and resources.
 - Repository root — Git root and the recommended working directory.
 
-The current migration target is to reproduce the Windows Calculator UI and behavior in HarmonyOS, starting with Standard mode and expanding to Scientific, Programmer, Converter, History, and other modes later.
+The current migration target is to reproduce the Windows Calculator UI and behavior in HarmonyOS. The following modes are implemented:
+
+| Mode | Sidebar entry | Entry component |
+|------|---------------|-----------------|
+| Standard | 标准 | `StandardView` |
+| Scientific | 科学 | `ScientificView` |
+| Programmer | 程序员 | `ProgrammerView` |
+| Graphing | 函数绘图 | `GraphingView` |
+| Unit Converter | 转换器 (12 sub-categories) | `ConverterView` |
+| Date Calculator | 日期计算 | `DateCalcView` |
+| Currency | 货币 | `CurrencyConverterView` |
+| Settings | 设置 | `SettingsView` |
+
+`Index.ets` owns sidebar navigation (`SideBarContainer` + Overlay), mode state flags
+(`scientificMode`, `programmerMode`, `converterMode`, `dateMode`, `currencyMode`,
+`graphingMode`, `settingsMode`), and routes to the matching entry component.
 
 ## Current implementation status
 
@@ -122,6 +137,7 @@ When adding ArkUI builders or helper methods, avoid naming methods `key`, becaus
 5. After UI changes, verify on a real device or emulator and inspect a screenshot, not only the compiler output.
 6. For ArkUI `ForEach`, provide a key generator where practical to avoid performance lint warnings.
 7. Keep user-visible labels and UI behavior consistent with the Windows reference unless the HarmonyOS interaction model requires an explicit adaptation.
+8. To debug a specific page in isolation, temporarily set `@State tempShowGraphing: boolean = true` in `Index.ets` and route to the target view component instead of the standard `SideBarContainer`. Change `GraphingView()` to whichever view needs debugging (e.g. `ConverterView({ isDocked: this.isDocked })`). Revert to `false` before committing.
 
 ## Git and remote
 
