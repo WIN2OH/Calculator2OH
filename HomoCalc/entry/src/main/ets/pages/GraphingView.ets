@@ -160,35 +160,38 @@ export struct GraphingView {
 
       Blank();
 
-      // 图形视图切换按钮
-      Row() {
-        SymbolGlyph($r('sys.symbol.data_line'))
-          .fontSize(20)
-          .fontColor([this.viewMode === 'graph' ? Color.White : $r('app.color.secondary_text')]);
-      }
-      .width(44)
-      .height(34)
-      .borderRadius(6)
-      .justifyContent(FlexAlign.Center)
-      .backgroundColor(this.viewMode === 'graph' ? $r('app.color.accent_color') : Color.Transparent)
-      .onClick(() => { this.viewMode = 'graph'; })
-      .accessibilityText('图形视图');
+      // 宽屏下隐藏视图切换按钮（宽屏始终同时显示图表和表达式）
+      if (!this.isDocked) {
+        // 图形视图切换按钮
+        Row() {
+          SymbolGlyph($r('sys.symbol.data_line'))
+            .fontSize(20)
+            .fontColor([this.viewMode === 'graph' ? Color.White : $r('app.color.secondary_text')]);
+        }
+        .width(44)
+        .height(34)
+        .borderRadius(6)
+        .justifyContent(FlexAlign.Center)
+        .backgroundColor(this.viewMode === 'graph' ? $r('app.color.accent_color') : Color.Transparent)
+        .onClick(() => { this.viewMode = 'graph'; })
+        .accessibilityText('图形视图');
 
-      // f_x 表达式视图切换按钮
-      Row() {
-        Text('fx')
-          .fontSize(17)
-          .fontStyle(FontStyle.Italic)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.viewMode === 'expression' ? Color.White : $r('app.color.secondary_text'));
+        // f_x 表达式视图切换按钮
+        Row() {
+          Text('fx')
+            .fontSize(17)
+            .fontStyle(FontStyle.Italic)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.viewMode === 'expression' ? Color.White : $r('app.color.secondary_text'));
+        }
+        .width(44)
+        .height(34)
+        .borderRadius(6)
+        .justifyContent(FlexAlign.Center)
+        .backgroundColor(this.viewMode === 'expression' ? $r('app.color.accent_color') : $r('app.color.function_background'))
+        .onClick(() => { this.viewMode = 'expression'; })
+        .accessibilityText('表达式视图');
       }
-      .width(44)
-      .height(34)
-      .borderRadius(6)
-      .justifyContent(FlexAlign.Center)
-      .backgroundColor(this.viewMode === 'expression' ? $r('app.color.accent_color') : $r('app.color.function_background'))
-      .onClick(() => { this.viewMode = 'expression'; })
-      .accessibilityText('表达式视图');
     }
     .height(54)
     .width('100%')
@@ -336,51 +339,88 @@ export struct GraphingView {
   @Builder
   categoryRow() {
     Row({ space: 20 }) {
-      this.categoryItem('三角学', '△', this.showTrigMenu);
-      this.categoryItem('不等式', '≤', this.showIneqMenu);
-      this.categoryItem('函数', 'f', this.showFuncMenu);
-    }
-    .width('100%')
-    .padding({ left: 12, right: 12, top: 6, bottom: 6 });
-  }
-
-  @Builder
-  categoryItem(label: string, glyph: string, showMenu: boolean) {
-    Row({ space: 4 }) {
-      Text(glyph)
-        .fontSize(15)
-        .fontStyle(FontStyle.Italic)
-        .fontColor($r('app.color.secondary_text'));
-      Text(label)
-        .fontSize(14)
-        .fontColor($r('app.color.primary_text'));
-      SymbolGlyph($r('sys.symbol.chevron_down'))
-        .fontSize(12)
-        .fontColor([$r('app.color.muted_text')]);
-    }
-    .padding({ left: 6, right: 6, top: 4, bottom: 4 })
-    .borderRadius(6)
-    .bindPopup(showMenu, {
-      builder: () => { this.categoryMenuContent(label); },
-      placement: Placement.Bottom,
-      autoCancel: true,
-      popupColor: '#FFFFFF'
-    })
-    .onClick(() => {
-      if (label === '三角学') {
+      // 三角学按钮（内联渲染以响应 showTrigMenu @State）
+      Row({ space: 4 }) {
+        Text('△')
+          .fontSize(15)
+          .fontStyle(FontStyle.Italic)
+          .fontColor($r('app.color.secondary_text'));
+        Text('三角学')
+          .fontSize(14)
+          .fontColor($r('app.color.primary_text'));
+        SymbolGlyph($r('sys.symbol.chevron_down'))
+          .fontSize(12)
+          .fontColor([$r('app.color.muted_text')]);
+      }
+      .padding({ left: 6, right: 6, top: 4, bottom: 4 })
+      .borderRadius(6)
+      .bindPopup(this.showTrigMenu, {
+        builder: () => { this.categoryMenuContent('三角学'); },
+        placement: Placement.Bottom,
+        autoCancel: true,
+        popupColor: '#FFFFFF'
+      })
+      .onClick(() => {
         this.showTrigMenu = !this.showTrigMenu;
         this.showIneqMenu = false;
         this.showFuncMenu = false;
-      } else if (label === '不等式') {
+      });
+
+      // 不等式按钮
+      Row({ space: 4 }) {
+        Text('≤')
+          .fontSize(15)
+          .fontColor($r('app.color.secondary_text'));
+        Text('不等式')
+          .fontSize(14)
+          .fontColor($r('app.color.primary_text'));
+        SymbolGlyph($r('sys.symbol.chevron_down'))
+          .fontSize(12)
+          .fontColor([$r('app.color.muted_text')]);
+      }
+      .padding({ left: 6, right: 6, top: 4, bottom: 4 })
+      .borderRadius(6)
+      .bindPopup(this.showIneqMenu, {
+        builder: () => { this.categoryMenuContent('不等式'); },
+        placement: Placement.Bottom,
+        autoCancel: true,
+        popupColor: '#FFFFFF'
+      })
+      .onClick(() => {
         this.showIneqMenu = !this.showIneqMenu;
         this.showTrigMenu = false;
         this.showFuncMenu = false;
-      } else if (label === '函数') {
+      });
+
+      // 函数按钮
+      Row({ space: 4 }) {
+        Text('f')
+          .fontSize(15)
+          .fontStyle(FontStyle.Italic)
+          .fontColor($r('app.color.secondary_text'));
+        Text('函数')
+          .fontSize(14)
+          .fontColor($r('app.color.primary_text'));
+        SymbolGlyph($r('sys.symbol.chevron_down'))
+          .fontSize(12)
+          .fontColor([$r('app.color.muted_text')]);
+      }
+      .padding({ left: 6, right: 6, top: 4, bottom: 4 })
+      .borderRadius(6)
+      .bindPopup(this.showFuncMenu, {
+        builder: () => { this.categoryMenuContent('函数'); },
+        placement: Placement.Bottom,
+        autoCancel: true,
+        popupColor: '#FFFFFF'
+      })
+      .onClick(() => {
         this.showFuncMenu = !this.showFuncMenu;
         this.showTrigMenu = false;
         this.showIneqMenu = false;
-      }
-    });
+      });
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 6, bottom: 6 });
   }
 
   @Builder
