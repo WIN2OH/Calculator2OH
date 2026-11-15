@@ -155,7 +155,7 @@ struct Index {
     LanguageManager.getInstance().applyLanguage(language);
   }
 
-  @State tempShowGraphing: boolean = true;
+  @State tempShowGraphing: boolean = false;
 
   build() {
     if (this.tempShowGraphing) {
