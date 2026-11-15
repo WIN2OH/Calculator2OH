@@ -28,6 +28,7 @@ export class FunctionPlotterEngine {
   private tokens: Token[] = [];
   private isValid: boolean = false;
   private parseError: string = '';
+  private syntaxError: boolean = false;
 
   /**
    * 解析表达式字符串
@@ -47,17 +48,48 @@ export class FunctionPlotterEngine {
 
     this.expression = cleanExpr;
 
+    // 空表达式：不视为错误（输入框显示占位提示）
+    if (cleanExpr.length === 0) {
+      this.tokens = [];
+      this.isValid = false;
+      this.parseError = '';
+      return false;
+    }
+
     // 词法分析
     try {
       this.tokens = this.tokenize(cleanExpr);
-      this.isValid = this.tokens.length > 0;
     } catch (error) {
       this.isValid = false;
       this.parseError = error instanceof Error ? error.message : 'Parse failed';
       return false;
     }
 
+    if (this.tokens.length === 0) {
+      this.isValid = false;
+      return false;
+    }
+
+    // 语法校验：实际走一遍解析器，检查是否消耗全部 token 且无结构性错误
+    this.isValid = this.validateSyntax();
+    if (!this.isValid) {
+      this.parseError = '表达式语法错误';
+    }
     return this.isValid;
+  }
+
+  /**
+   * 语法校验：运行解析器并检查结构合法性
+   * 返回 true 表示表达式语法正确（不判断定义域/数值有效性）
+   */
+  private validateSyntax(): boolean {
+    this.syntaxError = false;
+    const result = this.evalAddSub(this.tokens, 0, 1);
+    // 必须消耗全部 token
+    if (result.end !== this.tokens.length) {
+      this.syntaxError = true;
+    }
+    return !this.syntaxError;
   }
 
   /**
@@ -262,6 +294,7 @@ export class FunctionPlotterEngine {
 
   private evalAtom(tokens: Token[], pos: number, x: number): EvalResult {
     if (pos >= tokens.length) {
+      this.syntaxError = true;
       return new EvalResult(NaN, pos);
     }
 
@@ -299,6 +332,9 @@ export class FunctionPlotterEngine {
       let endPos = inner.end;
       if (endPos < tokens.length && tokens[endPos].value === ')') {
         endPos++;
+      } else {
+        // 缺少右括号
+        this.syntaxError = true;
       }
       return new EvalResult(inner.value, endPos);
     }
@@ -317,6 +353,9 @@ export class FunctionPlotterEngine {
         // 期望右括号
         if (endPos < tokens.length && tokens[endPos].value === ')') {
           endPos++;
+        } else {
+          // 函数缺少右括号
+          this.syntaxError = true;
         }
 
         // 计算函数值
@@ -330,6 +369,8 @@ export class FunctionPlotterEngine {
       return new EvalResult(value, arg.end);
     }
 
+    // 非法的原子位置（运算符、右括号等）
+    this.syntaxError = true;
     return new EvalResult(NaN, pos + 1);
   }
 

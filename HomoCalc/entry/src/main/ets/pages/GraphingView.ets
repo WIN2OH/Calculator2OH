@@ -249,8 +249,8 @@ export struct GraphingView {
 
   @Builder
   expressionInputArea() {
-    Row() {
-      // 灰色圆角 f 图标
+    Row({ space: 8 }) {
+      // f 图标：正常=灰色，错误=红底
       Row() {
         Text('f')
           .fontSize(24)
@@ -261,20 +261,19 @@ export struct GraphingView {
       .width(48)
       .height(48)
       .borderRadius(8)
-      .backgroundColor($r('app.color.muted_text'))
+      .backgroundColor(this.isValid ? $r('app.color.muted_text') : '#E81123')
       .justifyContent(FlexAlign.Center);
 
+      // 表达式输入框：错误时浅红背景
       TextInput({ text: this.expression, placeholder: '输入表达式' })
         .fontSize(16)
         .fontColor($r('app.color.primary_text'))
         .placeholderColor($r('app.color.muted_text'))
         .placeholderFont({ size: 16 })
-        .backgroundColor(Color.Transparent)
-        .border({ width: 1, color: this.isValid ? $r('app.color.divider_color') : $r('app.color.accent_color') })
+        .backgroundColor(this.isValid ? Color.Transparent : '#FFF0F0')
         .borderRadius(4)
         .height(48)
         .layoutWeight(1)
-        .margin({ left: 8 })
         .onChange((value: string) => {
           this.expression = value;
           const isIneq = this.engine.detectInequality(value);
@@ -286,6 +285,24 @@ export struct GraphingView {
           if (this.isDocked) { this.drawGraph(); }
         })
         .onSubmit(() => { this.confirmExpression(); });
+
+      // 错误状态下显示警告图标 + 删除按钮
+      if (!this.isValid && this.expression.length > 0) {
+        SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
+          .fontSize(20)
+          .fontColor(['#E81123'])
+          .accessibilityText('表达式无效');
+
+        SymbolGlyph($r('sys.symbol.trash'))
+          .fontSize(20)
+          .fontColor([$r('app.color.muted_text')])
+          .onClick(() => {
+            this.expression = '';
+            this.isValid = false;
+            this.drawGraph();
+          })
+          .accessibilityText('删除表达式');
+      }
     }
     .width('100%')
     .padding({ left: 12, right: 12, top: 12, bottom: 12 });

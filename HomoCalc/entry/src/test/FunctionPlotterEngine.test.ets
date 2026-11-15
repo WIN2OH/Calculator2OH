@@ -121,5 +121,46 @@ export default function functionPlotterEngineTest() {
       expect(engine.evaluateAt(1)).assertEqual(-1);
       expect(engine.evaluateAt(2)).assertEqual(-4);
     });
+
+    it('rejects operator sequences like 9+//', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('9+//')).assertFalse();
+    });
+
+    it('rejects trailing operator like x+', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('x+')).assertFalse();
+    });
+
+    it('rejects unclosed parenthesis', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('(x+1')).assertFalse();
+    });
+
+    it('rejects extra closing parenthesis', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('x+1)')).assertFalse();
+    });
+
+    it('treats empty expression as non-error invalid', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('')).assertFalse();
+      expect(engine.getParseError()).assertEqual('');
+    });
+
+    it('accepts domain-limited expression as syntactically valid', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('sqrt(x-5)')).assertTrue();
+      expect(isNaN(engine.evaluateAt(1))).assertTrue();
+      expect(engine.evaluateAt(9)).assertEqual(2);
+    });
+
+    it('parses implicit multiplication', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('2x')).assertTrue();
+      expect(engine.evaluateAt(3)).assertEqual(6);
+      expect(engine.parseExpression('x(x+1)')).assertTrue();
+      expect(engine.evaluateAt(2)).assertEqual(6);
+    });
   });
 }
