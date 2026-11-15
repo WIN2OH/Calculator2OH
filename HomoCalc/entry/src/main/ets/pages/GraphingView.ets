@@ -21,6 +21,7 @@ export struct GraphingView {
   @State trigHyp: boolean = false;
   @State viewport: Viewport = new Viewport(-10, 10, -10, 10);
   @State caretPos: number = 0;
+  @State InputOnFocus: boolean = false;
   private programmaticEdit: boolean = false;
   private textInputController: TextInputController = new TextInputController();
   private panStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
@@ -303,42 +304,52 @@ export struct GraphingView {
       .justifyContent(FlexAlign.Center);
 
       // 表达式输入框：错误时浅红背景
-      TextInput({ text: this.expression, placeholder: '输入表达式', controller: this.textInputController })
-        .id('graphingExpressionInput')
-        .fontSize(16)
-        .fontColor($r('app.color.primary_text'))
-        .placeholderColor($r('app.color.muted_text'))
-        .placeholderFont({ size: 16 })
-        .backgroundColor(this.isValid ? Color.Transparent : '#FFF0F0')
-        .borderRadius(4)
-        .height(48)
-        .layoutWeight(1)
-        .onTextSelectionChange((_selectionStart: number, selectionEnd: number) => {
-          if (this.programmaticEdit) return;
-          this.caretPos = selectionEnd;
-        })
-        .onChange((value: string) => {
-          this.onExpressionEdited(value);
-        })
-        .onSubmit(() => { this.confirmExpression(); });
-
-      // 错误状态下显示警告图标 + 删除按钮
-      if (!this.isValid && this.expression.length > 0) {
-        SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
-          .fontSize(20)
-          .fontColor(['#E81123'])
-          .accessibilityText('表达式无效');
-
-        SymbolGlyph($r('sys.symbol.trash'))
-          .fontSize(20)
-          .fontColor([$r('app.color.muted_text')])
-          .onClick(() => {
-            this.expression = '';
-            this.isValid = false;
-            this.drawGraph();
+      Stack({
+        alignContent: Alignment.End
+      }){
+        TextInput({ text: this.expression, placeholder: '输入表达式', controller: this.textInputController })
+          .id('graphingExpressionInput')
+          .fontSize(16)
+          .fontColor($r('app.color.primary_text'))
+          .placeholderColor($r('app.color.muted_text'))
+          .placeholderFont({ size: 16 })
+          .backgroundColor(this.isValid ? this.InputOnFocus ? $r('app.color.key_background') : $r('app.color.function_background') : '#FFF0F0')
+          .borderRadius(4)
+          .height(48)
+          .layoutWeight(1)
+          .onTextSelectionChange((_selectionStart: number, selectionEnd: number) => {
+            if (this.programmaticEdit) return;
+            this.caretPos = selectionEnd;
           })
-          .accessibilityText('删除表达式');
+          .onChange((value: string) => {
+            this.onExpressionEdited(value);
+          })
+          .onSubmit(() => { this.confirmExpression(); })
+          .onBlur(() => { this.InputOnFocus = false; })
+          .onFocus(() => { this.InputOnFocus = true; });
+
+        // 错误状态下显示警告图标 + 删除按钮
+        if (!this.isValid && this.expression.length > 0) {
+          Row(){
+            SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
+              .fontSize(20)
+              .fontColor(['#E81123'])
+              .accessibilityText('表达式无效');
+
+            SymbolGlyph($r('sys.symbol.trash'))
+              .fontSize(20)
+              .fontColor([$r('app.color.muted_text')])
+              .onClick(() => {
+                this.expression = '';
+                this.isValid = false;
+                this.drawGraph();
+              })
+              .accessibilityText('删除表达式');
+          }
+        }
       }
+      .layoutWeight(1)
+
     }
     .width('100%')
     .padding({ left: 12, right: 12, top: 12, bottom: 12 });
@@ -652,6 +663,7 @@ export struct GraphingView {
     .backgroundColor(
       kind === 'enter' ? $r('app.color.accent_color') :
       (kind === 'second' && this.secondActive) ? $r('app.color.accent_color') :
+        kind === 'number' ? $r('app.color.key_background') :
       $r('app.color.function_background')
     )
     .onClick(() => { this.handleKey(label, kind); })
@@ -668,7 +680,7 @@ export struct GraphingView {
           Column() {
             this.graphCanvas();
           }
-          .width('55%')
+          .width('65%')
           .height('100%');
 
           Column() {
@@ -677,9 +689,9 @@ export struct GraphingView {
             this.categoryRow();
             this.scientificKeyboard();
           }
-          .width('45%')
+          .width('35%')
           .height('100%')
-          .backgroundColor($r('app.color.page_background'));
+          .backgroundColor(Color.Transparent)
         }
         .layoutWeight(1)
         .width('100%');
@@ -701,7 +713,7 @@ export struct GraphingView {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.page_background'))
+    .backgroundColor(Color.Transparent)
     .onAreaChange((_oldValue: Area, _newValue: Area) => {
       const widthBreakpoint = this.getUIContext().getWindowWidthBreakpoint();
       this.isDocked = widthBreakpoint === WidthBreakpoint.WIDTH_MD ||
