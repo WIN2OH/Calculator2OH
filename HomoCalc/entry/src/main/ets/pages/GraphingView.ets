@@ -20,6 +20,8 @@ export struct GraphingView {
   @State trigShift: boolean = false;
   @State trigHyp: boolean = false;
   @State viewport: Viewport = new Viewport(-10, 10, -10, 10);
+  @State caretPos: number = 0;
+  private textInputController: TextInputController = new TextInputController();
   private panStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
   private pinchStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
   private engine: FunctionPlotterEngine = new FunctionPlotterEngine();
@@ -29,6 +31,7 @@ export struct GraphingView {
 
   aboutToAppear(): void {
     this.expression = 'x^2';
+    this.caretPos = this.expression.length;
     this.isValid = this.engine.parseExpression(this.expression);
   }
 
@@ -42,8 +45,11 @@ export struct GraphingView {
   // ============ 键盘处理 ============
 
   private appendToExpression(token: string): void {
-    this.expression += token;
+    const pos = Math.max(0, Math.min(this.caretPos, this.expression.length));
+    this.expression = this.expression.substring(0, pos) + token + this.expression.substring(pos);
+    this.caretPos = pos + token.length;
     this.isValid = this.engine.parseExpression(this.expression);
+    this.syncCaret();
     if (this.isDocked) {
       // 宽屏：输入即时绘图
       this.drawGraph();
@@ -52,16 +58,26 @@ export struct GraphingView {
 
   private clearExpression(): void {
     this.expression = '';
+    this.caretPos = 0;
     this.isValid = false;
+    this.syncCaret();
   }
 
   private backspace(): void {
     if (this.expression.length === 0) return;
-    this.expression = this.expression.substring(0, this.expression.length - 1);
+    const pos = Math.max(0, Math.min(this.caretPos, this.expression.length));
+    if (pos === 0) return;
+    this.expression = this.expression.substring(0, pos - 1) + this.expression.substring(pos);
+    this.caretPos = pos - 1;
     this.isValid = this.engine.parseExpression(this.expression);
+    this.syncCaret();
     if (this.isDocked) {
       this.drawGraph();
     }
+  }
+
+  private syncCaret(): void {
+    this.textInputController.caretPosition(this.caretPos);
   }
 
   private confirmExpression(): void {
@@ -265,7 +281,7 @@ export struct GraphingView {
       .justifyContent(FlexAlign.Center);
 
       // 表达式输入框：错误时浅红背景
-      TextInput({ text: this.expression, placeholder: '输入表达式' })
+      TextInput({ text: this.expression, placeholder: '输入表达式', controller: this.textInputController })
         .fontSize(16)
         .fontColor($r('app.color.primary_text'))
         .placeholderColor($r('app.color.muted_text'))
@@ -274,6 +290,9 @@ export struct GraphingView {
         .borderRadius(4)
         .height(48)
         .layoutWeight(1)
+        .onTextSelectionChange((selectionStart: number, selectionEnd: number) => {
+          this.caretPos = selectionEnd;
+        })
         .onChange((value: string) => {
           this.expression = value;
           const isIneq = this.engine.detectInequality(value);
