@@ -19,6 +19,8 @@ export struct GraphingView {
   @State trigShift: boolean = false;
   @State trigHyp: boolean = false;
   @State viewport: Viewport = new Viewport(-10, 10, -10, 10);
+  private panStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
+  private pinchStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
   private engine: FunctionPlotterEngine = new FunctionPlotterEngine();
   private canvasContext: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private canvasWidth: number = 0;
@@ -223,10 +225,12 @@ export struct GraphingView {
         })
         .gesture(
           PinchGesture({ fingers: 2 })
+            .onActionStart((_event: PinchGestureEvent) => { this.pinchStartViewport = new Viewport(this.viewport.xMin, this.viewport.xMax, this.viewport.yMin, this.viewport.yMax); })
             .onActionUpdate((event: PinchGestureEvent) => { this.handlePinch(event.scale); })
         )
         .parallelGesture(
           PanGesture()
+            .onActionStart((_event: PanGestureEvent) => { this.panStartViewport = new Viewport(this.viewport.xMin, this.viewport.xMax, this.viewport.yMin, this.viewport.yMax); })
             .onActionUpdate((event: PanGestureEvent) => { this.handlePan(event.offsetX, event.offsetY); })
         );
 
@@ -595,27 +599,27 @@ export struct GraphingView {
         [50, 50, 50, 50, 50]
       );
       this.keyboardRow(
-        [[this.keyboardDisplayLabel('x²'), 'scientific'], ['1/x', 'scientific'], ['|x|', 'scientific'], ['x', 'variable'], ['y', 'variable']],
+        [['x²', 'scientific'], ['1/x', 'scientific'], ['|x|', 'scientific'], ['x', 'variable'], ['y', 'variable']],
         [50, 50, 50, 50, 50]
       );
       this.keyboardRow(
-        [[this.keyboardDisplayLabel('√'), 'scientific'], ['(', 'scientific'], [')', 'scientific'], ['=', 'scientific'], ['÷', 'operator']],
+        [['√', 'scientific'], ['(', 'scientific'], [')', 'scientific'], ['=', 'scientific'], ['÷', 'operator']],
         [50, 50, 50, 50, 50]
       );
       this.keyboardRow(
-        [[this.keyboardDisplayLabel('xʸ'), 'scientific'], ['7', 'number'], ['8', 'number'], ['9', 'number'], ['×', 'operator']],
+        [['xʸ', 'scientific'], ['7', 'number'], ['8', 'number'], ['9', 'number'], ['×', 'operator']],
         [50, 50, 50, 50, 50]
       );
       this.keyboardRow(
-        [[this.keyboardDisplayLabel('10ˣ'), 'scientific'], ['4', 'number'], ['5', 'number'], ['6', 'number'], ['−', 'operator']],
+        [['10ˣ', 'scientific'], ['4', 'number'], ['5', 'number'], ['6', 'number'], ['−', 'operator']],
         [50, 50, 50, 50, 50]
       );
       this.keyboardRow(
-        [[this.keyboardDisplayLabel('log'), 'scientific'], ['1', 'number'], ['2', 'number'], ['3', 'number'], ['+', 'operator']],
+        [['log', 'scientific'], ['1', 'number'], ['2', 'number'], ['3', 'number'], ['+', 'operator']],
         [50, 50, 50, 50, 50]
       );
       this.keyboardRow(
-        [[this.keyboardDisplayLabel('ln'), 'scientific'], ['(−)', 'scientific'], ['0', 'number'], ['.', 'number'], ['↵', 'enter']],
+        [['ln', 'scientific'], ['(−)', 'scientific'], ['0', 'number'], ['.', 'number'], ['↵', 'enter']],
         [50, 50, 50, 50, 50]
       );
     }
@@ -636,16 +640,20 @@ export struct GraphingView {
   @Builder
   keyboardKey(label: string, kind: string) {
     Row() {
-      Text(label)
+      Text(kind === 'scientific' ? this.keyboardDisplayLabel(label) : label)
         .fontSize(kind === 'enter' ? 20 : 16)
         .fontWeight(kind === 'number' ? FontWeight.Normal : FontWeight.Medium)
-        .fontColor(kind === 'enter' ? Color.White : $r('app.color.primary_text'));
+        .fontColor(kind === 'enter' ? Color.White : (kind === 'second' && this.secondActive ? Color.White : $r('app.color.primary_text')));
     }
     .height(42)
     .layoutWeight(1)
     .borderRadius(6)
     .justifyContent(FlexAlign.Center)
-    .backgroundColor(kind === 'enter' ? $r('app.color.accent_color') : $r('app.color.function_background'))
+    .backgroundColor(
+      kind === 'enter' ? $r('app.color.accent_color') :
+      (kind === 'second' && this.secondActive) ? $r('app.color.accent_color') :
+      $r('app.color.function_background')
+    )
     .onClick(() => { this.handleKey(label, kind); })
     .accessibilityText(label);
   }
@@ -939,7 +947,7 @@ export struct GraphingView {
   }
 
   private handlePinch(scale: number): void {
-    const vp = this.viewport;
+    const vp = this.pinchStartViewport;
     const centerX = (vp.xMin + vp.xMax) / 2;
     const centerY = (vp.yMin + vp.yMax) / 2;
     const xRange = (vp.xMax - vp.xMin) / scale;
@@ -953,7 +961,7 @@ export struct GraphingView {
   }
 
   private handlePan(offsetX: number, offsetY: number): void {
-    const vp = this.viewport;
+    const vp = this.panStartViewport;
     const xShift = -(offsetX / this.canvasWidth) * (vp.xMax - vp.xMin);
     const yShift = (offsetY / this.canvasHeight) * (vp.yMax - vp.yMin);
 
