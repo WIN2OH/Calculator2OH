@@ -4,6 +4,9 @@ import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 export struct SettingsView {
   @Prop appTheme: string = '系统';
   @Prop appLanguage: LanguageSetting = 'auto';
+  @State themeExpanded: boolean = false;
+  @State languageExpanded: boolean = false;
+  @State aboutExpanded: boolean = false;
   @Prop primaryText: string = '#1A1A1A';
   @Prop mutedText: string = '#999999';
   @Prop cardBackground: string = '#FFFFFF';
@@ -34,7 +37,8 @@ export struct SettingsView {
         .fontColor($r('app.color.primary_text'));
       Blank();
     }
-    .width('100%');
+    .width('100%')
+    .padding({ top: 8, bottom: 8 });
   }
 
   @Builder
@@ -53,7 +57,47 @@ export struct SettingsView {
         .fontColor($r('app.color.primary_text'));
       Blank();
     }
-    .width('100%');
+    .width('100%')
+    .padding({ top: 8, bottom: 8 });
+  }
+
+  /**
+   * Header row for a collapsible settings group, mirroring the Windows
+   * `toolkit:SettingsExpander` header: leading icon, title, current value and
+   * a chevron that rotates when expanded.
+   */
+  @Builder
+  expanderHeader(
+    icon: Resource,
+    title: ResourceStr,
+    currentValue: ResourceStr,
+    expanded: boolean,
+    onToggle: () => void
+  ) {
+    Row({ space: 12 }) {
+      SymbolGlyph(icon)
+        .fontSize(20)
+        .fontColor([$r('app.color.muted_text')]);
+      Text(title)
+        .fontSize(16)
+        .fontColor($r('app.color.primary_text'));
+      Blank();
+      Text(currentValue)
+        .fontSize(14)
+        .fontColor($r('app.color.muted_text'));
+      SymbolGlyph(expanded ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
+        .fontSize(14)
+        .fontColor([$r('app.color.muted_text')]);
+    }
+    .width('100%')
+    .height(56)
+    .padding({ left: 16, right: 16 })
+    .onClick(() => onToggle())
+    .accessibilityRole(AccessibilityRoleType.BUTTON)
+    .accessibilityText(`${title}, ${currentValue}`)
+    .accessibilityDescription(
+      expanded ? $r('app.string.a11y_settings_expander_collapse') : $r('app.string.a11y_settings_expander_expand')
+    );
   }
 
   build() {
@@ -69,33 +113,30 @@ export struct SettingsView {
         Column() {
           Text($r('app.string.settings_appearance'))
             .fontSize(14)
+            .fontWeight(FontWeight.Medium)
             .fontColor($r('app.color.muted_text'))
             .width('100%')
             .padding({ left: 20, top: 8, bottom: 8 });
 
+          // App theme expander
           Column() {
-            Row() {
-              Text($r('app.string.settings_app_theme'))
-                .fontSize(16)
-                .fontColor($r('app.color.primary_text'));
-              Blank();
-              Text(this.themeLabel(this.appTheme))
-                .fontSize(14)
-                .fontColor($r('app.color.muted_text'));
+            this.expanderHeader(
+              $r('sys.symbol.paintpalette'),
+              $r('app.string.settings_app_theme'),
+              this.themeLabel(this.appTheme),
+              this.themeExpanded,
+              () => { this.themeExpanded = !this.themeExpanded; }
+            );
+            if (this.themeExpanded) {
+              Divider().color($r('app.color.divider_color')).strokeWidth(1);
+              Column() {
+                this.themeRadioButton('浅色', '浅色');
+                this.themeRadioButton('深色', '深色');
+                this.themeRadioButton('系统', '系统');
+              }
+              .width('100%')
+              .padding({ left: 16, right: 16, top: 4, bottom: 12 });
             }
-            .width('100%')
-            .height(48)
-            .padding({ left: 16, right: 16 });
-
-            Divider().color($r('app.color.divider_color')).strokeWidth(1);
-
-            Column({ space: 4 }) {
-              this.themeRadioButton('浅色', '浅色');
-              this.themeRadioButton('深色', '深色');
-              this.themeRadioButton('系统', '系统');
-            }
-            .width('100%')
-            .padding({ left: 16, top: 8, bottom: 8 });
           }
           .backgroundColor($r('app.color.card_background'))
           .borderRadius(8)
@@ -103,33 +144,30 @@ export struct SettingsView {
 
           Text($r('app.string.settings_language'))
             .fontSize(14)
+            .fontWeight(FontWeight.Medium)
             .fontColor($r('app.color.muted_text'))
             .width('100%')
             .padding({ left: 20, top: 24, bottom: 8 });
 
+          // Language expander
           Column() {
-            Row() {
-              Text($r('app.string.settings_language'))
-                .fontSize(16)
-                .fontColor($r('app.color.primary_text'));
-              Blank();
-              Text(LanguageManager.getInstance().getLanguageDisplayName(this.appLanguage))
-                .fontSize(14)
-                .fontColor($r('app.color.muted_text'));
+            this.expanderHeader(
+              $r('sys.symbol.globe_and_keyboard'),
+              $r('app.string.settings_language'),
+              LanguageManager.getInstance().getLanguageDisplayName(this.appLanguage),
+              this.languageExpanded,
+              () => { this.languageExpanded = !this.languageExpanded; }
+            );
+            if (this.languageExpanded) {
+              Divider().color($r('app.color.divider_color')).strokeWidth(1);
+              Column() {
+                this.languageRadioButton('自动（跟随系统）', 'auto');
+                this.languageRadioButton('简体中文', 'zh');
+                this.languageRadioButton('English', 'en');
+              }
+              .width('100%')
+              .padding({ left: 16, right: 16, top: 4, bottom: 12 });
             }
-            .width('100%')
-            .height(48)
-            .padding({ left: 16, right: 16 });
-
-            Divider().color($r('app.color.divider_color')).strokeWidth(1);
-
-            Column({ space: 4 }) {
-              this.languageRadioButton('自动（跟随系统）', 'auto');
-              this.languageRadioButton('简体中文', 'zh');
-              this.languageRadioButton('English', 'en');
-            }
-            .width('100%')
-            .padding({ left: 16, top: 8, bottom: 8 });
           }
           .backgroundColor($r('app.color.card_background'))
           .borderRadius(8)
@@ -143,23 +181,32 @@ export struct SettingsView {
 
           Text($r('app.string.settings_about'))
             .fontSize(14)
+            .fontWeight(FontWeight.Medium)
             .fontColor($r('app.color.muted_text'))
             .width('100%')
             .padding({ left: 20, top: 24, bottom: 8 });
 
+          // About expander
           Column() {
-            Row() {
-              Text($r('app.string.settings_app_name'))
-                .fontSize(16)
-                .fontColor($r('app.color.primary_text'));
-              Blank();
-              Text($r('app.string.settings_version'))
-                .fontSize(14)
-                .fontColor($r('app.color.muted_text'));
+            this.expanderHeader(
+              $r('sys.symbol.info_circle'),
+              $r('app.string.settings_app_name'),
+              $r('app.string.settings_version'),
+              this.aboutExpanded,
+              () => { this.aboutExpanded = !this.aboutExpanded; }
+            );
+            if (this.aboutExpanded) {
+              Divider().color($r('app.color.divider_color')).strokeWidth(1);
+              Column() {
+                Text($r('app.string.settings_version'))
+                  .fontSize(14)
+                  .fontColor($r('app.color.muted_text'))
+                  .width('100%');
+              }
+              .width('100%')
+              .alignItems(HorizontalAlign.Start)
+              .padding({ left: 16, right: 16, top: 12, bottom: 16 });
             }
-            .width('100%')
-            .height(48)
-            .padding({ left: 16, right: 16 });
           }
           .backgroundColor($r('app.color.card_background'))
           .borderRadius(8)
