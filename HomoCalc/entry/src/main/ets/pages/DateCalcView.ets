@@ -9,6 +9,7 @@ export struct DateCalcView {
   @Prop dateDayOffset: number = 0;
   @Prop dateIsAdd: boolean = true;
   @Prop dateDiffDisplay: string = '';
+  @Prop dateDiffTotalDays: number = 0;
   @Prop dateOffsetDisplay: string = '';
   @Prop showDatePicker: number = 0;
   @Prop accentColor: Resource = $r('app.color.accent_color');
@@ -22,6 +23,9 @@ export struct DateCalcView {
   onSetMonthOffset: (v: number) => void = (_v: number) => {};
   onSetDayOffset: (v: number) => void = (_v: number) => {};
   onSetAdd: (isAdd: boolean) => void = (_isAdd: boolean) => {};
+  @State DateCalcTypeOnHover: boolean = false;
+  @State DateFromOnHover: boolean = false;
+  @State DateToOnHover: boolean = false;
 
   private formatDate(date: Date): string {
     const y = date.getFullYear();
@@ -45,7 +49,7 @@ export struct DateCalcView {
         .fontSize(14)
         .fontColor($r('app.color.primary_text'))
         .layoutWeight(1)
-        .textAlign(TextAlign.Center);
+        .textAlign(TextAlign.Start);
       Button('+')
         .fontSize(16)
         .backgroundColor('#E9E9E9')
@@ -60,74 +64,85 @@ export struct DateCalcView {
   }
 
   build() {
-    Column({ space: 8 }) {
+    Column({ space: 16 }) {
       Row({ space: 8 }) {
-        Text($r('app.string.date_type'))
-          .fontSize(14)
-          .fontColor($r('app.color.muted_text'));
         Text(this.dateCalcType === 'diff' ? $r('app.string.date_diff') : $r('app.string.date_offset'))
           .fontSize(15)
-          .fontColor(this.accentColor)
+          .fontColor($r('app.color.primary_text'))
           .fontWeight(FontWeight.Medium)
-          .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-          .backgroundColor($r('app.color.card_background'))
+          .padding({ left: 0, right: 10, top: 4, bottom: 4 })
+          .backgroundColor(Color.Transparent)
           .borderRadius(6)
           .onClick(() => this.onToggleCalcType())
           .accessibilityText('切换计算类型，当前' + (this.dateCalcType === 'diff' ? '日期差值' : '日期加减'));
-        Blank();
+        SymbolGlyph($r('sys.symbol.chevron_down'))
+          .onClick(() => this.onToggleCalcType())
       }
-      .width('100%')
-      .padding({ left: 20, right: 20 });
+      .padding({ left: 20, right: 20 })
+      .backgroundColor(this.DateCalcTypeOnHover ? $r('app.color.operator_panel_background') : Color.Transparent)
+      .onHover((hover: boolean) => { this.DateCalcTypeOnHover = hover; });
 
       if (this.dateCalcType === 'diff') {
-        Column({ space: 8 }) {
-          Row({ space: 8 }) {
+        Column({ space: 16 }) {
+          Column({ space: 8 }) {
             Text($r('app.string.date_from'))
               .fontSize(16)
-              .fontColor($r('app.color.secondary_text'));
+              .fontColor($r('app.color.muted_text'));
             Text(this.formatDate(this.dateFrom))
               .fontSize(16)
-              .fontColor(this.accentColor)
-              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor($r('app.color.card_background'))
+              .fontColor($r('app.color.primary_text'))
+              .padding({ left: 0, right: 10, top: 6, bottom: 6 })
+              .backgroundColor(Color.Transparent)
               .borderRadius(6)
-              .layoutWeight(1)
-              .textAlign(TextAlign.Center)
+              .layoutWeight(0)
+              .textAlign(TextAlign.Start)
               .onClick(() => { this.onShowDatePicker(1); })
               .accessibilityText('选择起始日期，当前' + this.formatDate(this.dateFrom));
           }
-          .width('100%');
-          Row({ space: 8 }) {
+          .alignItems(HorizontalAlign.Start)
+          .backgroundColor(this.DateFromOnHover ? $r('app.color.operator_panel_background') : Color.Transparent)
+          .onHover((hover: boolean) => { this.DateFromOnHover = hover; });
+          Column({ space: 8 }) {
             Text($r('app.string.date_to'))
               .fontSize(16)
-              .fontColor($r('app.color.secondary_text'));
+              .fontColor($r('app.color.muted_text'));
             Text(this.formatDate(this.dateTo))
               .fontSize(16)
-              .fontColor(this.accentColor)
-              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor($r('app.color.card_background'))
+              .fontColor($r('app.color.primary_text'))
+              .padding({ left: 0, right: 10, top: 6, bottom: 6 })
+              .backgroundColor(Color.Transparent)
               .borderRadius(6)
-              .layoutWeight(1)
-              .textAlign(TextAlign.Center)
+              .layoutWeight(0)
+              .textAlign(TextAlign.Start)
               .onClick(() => { this.onShowDatePicker(2); })
               .accessibilityText('选择结束日期，当前' + this.formatDate(this.dateTo));
           }
-          .width('100%');
-          Column({ space: 6 }) {
+          .alignItems(HorizontalAlign.Start)
+          .backgroundColor(this.DateToOnHover ? $r('app.color.operator_panel_background') : Color.Transparent)
+          .onHover((hover: boolean) => { this.DateToOnHover = hover; });
+          Column({ space: 8 }) {
             Text($r('app.string.date_difference'))
               .fontSize(14)
               .fontColor($r('app.color.muted_text'))
-              .width('100%');
+              .width('100%')
+              .textAlign(TextAlign.Start);
             Text(this.dateDiffDisplay)
-              .fontSize(22)
+              .fontSize(24)
               .fontWeight(FontWeight.Medium)
               .fontColor($r('app.color.primary_text'))
               .width('100%')
-              .textAlign(TextAlign.Center);
+              .textAlign(TextAlign.Start);
+            if (this.dateDiffTotalDays > 0 && this.dateDiffDisplay !== '' && this.dateDiffDisplay !== '相同日期') {
+              Text(this.dateDiffTotalDays + ' 天')
+                .fontSize(16)
+                .fontColor($r('app.color.secondary_text'))
+                .width('100%')
+                .textAlign(TextAlign.Start);
+            }
           }
           .width('100%')
           .padding({ top: 12, bottom: 12 })
-          .backgroundColor($r('app.color.card_background'))
+          .backgroundColor(Color.Transparent)
           .borderRadius(8);
           if (this.showDatePicker > 0) {
             DatePicker({
@@ -151,6 +166,7 @@ export struct DateCalcView {
               .accessibilityText($r('app.string.a11y_date_confirm'));
           }
         }
+        .alignItems(HorizontalAlign.Start)
         .width('100%')
         .padding({ left: 20, right: 20, bottom: 12 });
       } else {
@@ -163,10 +179,10 @@ export struct DateCalcView {
               .fontSize(16)
               .fontColor(this.accentColor)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor($r('app.color.card_background'))
+              .backgroundColor(Color.Transparent)
               .borderRadius(6)
               .layoutWeight(1)
-              .textAlign(TextAlign.Center)
+              .textAlign(TextAlign.Start)
               .onClick(() => { this.onShowDatePicker(3); })
               .accessibilityText('选择起始日期，当前' + this.formatDate(this.dateOffsetFrom));
           }
@@ -232,7 +248,7 @@ export struct DateCalcView {
               .fontWeight(FontWeight.Medium)
               .fontColor($r('app.color.primary_text'))
               .width('100%')
-              .textAlign(TextAlign.Center);
+              .textAlign(TextAlign.Start);
           }
           .width('100%')
           .padding({ top: 12, bottom: 12 })
@@ -260,6 +276,7 @@ export struct DateCalcView {
         .padding({ left: 20, right: 20, bottom: 12 });
       }
     }
+    .alignItems(HorizontalAlign.Start)
     .width('100%')
     .layoutWeight(1);
   }

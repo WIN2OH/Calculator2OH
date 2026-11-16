@@ -76,6 +76,7 @@ struct Index {
   @State dateDayOffset: number = 0;
   @State dateIsAdd: boolean = true;
   @State dateDiffDisplay: string = '';
+  @State dateDiffTotalDays: number = 0;
   @State dateOffsetDisplay: string = '';
   @State showDatePicker: number = 0;
   @State showSideBar: boolean = false;
@@ -378,6 +379,7 @@ struct Index {
           dateDayOffset: this.dateDayOffset,
           dateIsAdd: this.dateIsAdd,
           dateDiffDisplay: this.dateDiffDisplay,
+          dateDiffTotalDays: this.dateDiffTotalDays,
           dateOffsetDisplay: this.dateOffsetDisplay,
           showDatePicker: this.showDatePicker,
                     onToggleCalcType: () => {
@@ -409,7 +411,7 @@ struct Index {
             this.dateIsAdd = isAdd;
             this.syncDateState();
           }
-        })
+        }).layoutWeight(1)
       } else if (this.scientificMode) {
         ScientificView({
           display: this.display,
@@ -943,6 +945,7 @@ struct Index {
 
   private syncDateState(): void {
     this.dateDiffDisplay = this.dateEngine.getDiffResult().display;
+    this.dateDiffTotalDays = this.dateEngine.getDiffResult().totalDays;
     this.dateOffsetDisplay = this.dateEngine.getOffsetResult().display;
   }
 
