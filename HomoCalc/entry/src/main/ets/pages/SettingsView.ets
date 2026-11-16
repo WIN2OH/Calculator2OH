@@ -127,6 +127,11 @@ export struct SettingsView {
               this.themeExpanded,
               () => { this.themeExpanded = !this.themeExpanded; }
             );
+            Text($r('app.string.settings_app_theme_desc'))
+              .textAlign(TextAlign.Start)
+              .fontColor($r('app.color.muted_text'))
+              .width('100%')
+              .padding({ left: 16, right: 16 })
             if (this.themeExpanded) {
               Divider().color($r('app.color.divider_color')).strokeWidth(1);
               Column() {
