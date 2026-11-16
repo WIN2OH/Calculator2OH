@@ -175,7 +175,7 @@ export struct CurrencyConverterView {
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
       .borderWidth(1)
       .borderColor($r('app.color.button_outline'))
-      .backgroundColor(kind === 'number' ? '#FFFFFF' : $r('app.color.function_background'))
+      .backgroundColor(kind === 'number' ? $r('app.color.key_background') : $r('app.color.function_background'))
       .borderRadius(5)
       .height('100%')
       .onClick(() => this.onCurrencyKey(label, kind))
