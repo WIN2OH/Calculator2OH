@@ -688,7 +688,7 @@ struct Index {
         .fontColor([color])
         .width(24);
     } else if (icon === 'science') {
-      SymbolGlyph($r('sys.symbol.science_technology'))
+      SymbolGlyph($r('sys.symbol.code_lab'))
         .fontSize(20)
         .fontColor([color])
         .width(24);
@@ -730,7 +730,7 @@ struct Index {
     } else if (key === 'energy') {
       SymbolGlyph($r('sys.symbol.flame')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'area') {
-      SymbolGlyph($r('sys.symbol.square_grid_2x2')).fontSize(20).fontColor([color]).width(24);
+      SymbolGlyph($r('sys.symbol.grid')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'speed') {
       SymbolGlyph($r('sys.symbol.figure_run_1')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'pressure') {
@@ -755,7 +755,7 @@ struct Index {
         .borderRadius(2)
         .backgroundColor(this.currencyMode && !this.settingsMode ? $r('app.color.accent_color') : Color.Transparent)
         .margin({ left: 2, right: 9 });
-      this.unitCategorySymbol('currency', '#1A1A1A');
+      this.unitCategorySymbol('currency', $r('app.color.primary_text'));
       Text('货币')
         .fontSize(15)
         .fontColor($r('app.color.primary_text'))
@@ -785,7 +785,7 @@ struct Index {
         .backgroundColor(this.converterMode && !this.settingsMode && this.unitCategory === cat.label ?
           $r('app.color.accent_color') : Color.Transparent)
         .margin({ left: 2, right: 9 });
-      this.unitCategorySymbol(cat.key, '#1A1A1A');
+      this.unitCategorySymbol(cat.key, $r('app.color.primary_text'));
       Text(cat.label)
         .fontSize(15)
         .fontColor($r('app.color.primary_text'))

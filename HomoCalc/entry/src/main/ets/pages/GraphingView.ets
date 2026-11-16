@@ -330,8 +330,8 @@ export struct GraphingView {
 
         // 错误状态下显示警告图标 + 删除按钮
         if (!this.isValid && this.expression.length > 0) {
-          Row(){
-            SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
+          Row({space:4}){
+            SymbolGlyph($r('sys.symbol.exclamationmark_triangle_fill'))
               .fontSize(20)
               .fontColor(['#E81123'])
               .accessibilityText('表达式无效');
