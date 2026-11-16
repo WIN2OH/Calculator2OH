@@ -718,7 +718,7 @@ struct Index {
   @Builder
   unitCategorySymbol(key: string, color: ResourceColor) {
     if (key === 'currency') {
-      SymbolGlyph($r('sys.symbol.moneybag')).fontSize(20).fontColor([color]).width(24);
+      SymbolGlyph($r('sys.symbol.yuansign_arrow_2_circlepath')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'volume') {
       SymbolGlyph($r('sys.symbol.search_things')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'length') {
