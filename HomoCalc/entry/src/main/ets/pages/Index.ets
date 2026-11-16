@@ -16,6 +16,7 @@ import { CurrencyConverterEngine } from '../model/CurrencyConverterEngine';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
+import { deviceInfo } from '@kit.BasicServicesKit';
 
 const THEME_PREFS_NAME = 'app_settings';
 const KEY_THEME = 'app_theme';
@@ -185,15 +186,15 @@ struct Index {
               .padding({ left: 20, top: 16, bottom: 8 });
             this.sideBarItem('标准', 'calculator');
             this.sideBarItem('科学', 'science');
+            this.sideBarItem('绘图', 'graph');
             this.sideBarItem('程序员', 'programmer');
-            this.sideBarItem('函数绘图', 'graph');
             this.sideBarItem('日期计算', 'date');
-            this.sideBarItem('货币', 'currency');
             Text($r('app.string.sidebar_converter'))
               .fontSize(12)
               .fontColor($r('app.color.muted_text'))
               .width('100%')
               .padding({ left: 20, top: 14, bottom: 4 });
+            this.currencyEntryItem();
             ForEach(UNIT_CATEGORIES, (cat: UnitCategory) => {
               this.unitCategoryItem(cat);
             }, (cat: UnitCategory) => cat.key)
@@ -218,6 +219,11 @@ struct Index {
       Stack() {
       Row() {
       Column() {
+        Text($r('app.string.EntryAbility_label'))
+          .visibility(deviceInfo.deviceType == '2in1' ? Visibility.Visible : Visibility.None)
+          .width('100%')
+          .textAlign(TextAlign.Start)
+          .padding({left:8,top:8})
         Row() {
           Text('󰄿')
             .fontSize(24)
@@ -232,11 +238,11 @@ struct Index {
             .fontColor($r('app.color.primary_text'))
             .margin({ left: 8 });
           Blank();
-          // 函数绘图模式：窄屏下显示视图切换按钮
+          // 绘图模式：窄屏下显示视图切换按钮
           if (this.graphingMode && !this.isDocked) {
             Row({ space: 4 }) {
               Row() {
-                SymbolGlyph($r('sys.symbol.data_line'))
+                SymbolGlyph($r('sys.symbol.twist_transformation'))
                   .fontSize(18)
                   .fontColor([this.graphViewMode === 'graph' ? Color.White : $r('app.color.secondary_text')]);
               }
@@ -305,7 +311,7 @@ struct Index {
           showFromPicker: this.showFromPicker,
           showToPicker: this.showToPicker,
           isDocked: this.isDocked,
-                    onCurrencyKey: (label: string, kind: string) => this.handleCurrencyKey(label, kind),
+          onCurrencyKey: (label: string, kind: string) => this.handleCurrencyKey(label, kind),
           onSetFromCurrency: (code: string) => this.setFromCurrency(code),
           onSetToCurrency: (code: string) => this.setToCurrency(code),
           onToggleFromPicker: () => {
@@ -410,6 +416,7 @@ struct Index {
           expression: this.expression,
           hasMemory: this.hasMemory,
           isDocked: this.isDocked,
+          isUltraWide: this.isUltraWide,
           angleMode: this.angleMode,
           scientificShift: this.scientificShift,
           trigShift: this.trigShift,
@@ -446,6 +453,7 @@ struct Index {
           expression: this.expression,
           hasMemory: this.hasMemory,
           isDocked: this.isDocked,
+          isUltraWide: this.isUltraWide,
                     isHistorySheetOpen: this.isHistorySheetOpen,
           sidePaneTab: this.sidePaneTab,
           history: this.history,
@@ -466,7 +474,7 @@ struct Index {
       .backgroundColor(Color.Transparent)
       .width(this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode && !this.graphingMode ? (this.isUltraWide ? '68%' : '60%') : '100%')
       .height('100%')
-      .padding({ top: 8 });
+      .padding({ top: 0 });
       if (this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode && !this.graphingMode) {
         HistoryPanel({
           sidePaneTab: this.sidePaneTab,
@@ -647,7 +655,7 @@ struct Index {
         .borderRadius(2)
         .backgroundColor(this.currentSideBarLabel() === label ? $r('app.color.accent_color') : Color.Transparent)
         .margin({ left: 2, right: 9 });
-      this.sideBarSymbol(icon, '#1A1A1A');
+      this.sideBarSymbol(icon, $r('app.color.primary_text'));
       Text(label)
         .fontSize(15)
         .fontColor($r('app.color.primary_text'))
@@ -673,7 +681,7 @@ struct Index {
   }
 
   @Builder
-  sideBarSymbol(icon: string, color: string) {
+  sideBarSymbol(icon: string, color: ResourceColor) {
     if (icon === 'calculator') {
       SymbolGlyph($r('sys.symbol.calculator'))
         .fontSize(20)
@@ -681,6 +689,11 @@ struct Index {
         .width(24);
     } else if (icon === 'science') {
       SymbolGlyph($r('sys.symbol.science_technology'))
+        .fontSize(20)
+        .fontColor([color])
+        .width(24);
+    } else if (icon === 'graph') {
+      SymbolGlyph($r('sys.symbol.twist_transformation'))
         .fontSize(20)
         .fontColor([color])
         .width(24);
@@ -694,11 +707,6 @@ struct Index {
         .fontSize(20)
         .fontColor([color])
         .width(24);
-    } else if (icon === 'currency') {
-      SymbolGlyph($r('sys.symbol.yuansign_moneybag'))
-        .fontSize(20)
-        .fontColor([color])
-        .width(24);
     } else {
       SymbolGlyph($r('sys.symbol.gearshape'))
         .fontSize(20)
@@ -708,8 +716,10 @@ struct Index {
   }
 
   @Builder
-  unitCategorySymbol(key: string, color: string) {
-    if (key === 'volume') {
+  unitCategorySymbol(key: string, color: ResourceColor) {
+    if (key === 'currency') {
+      SymbolGlyph($r('sys.symbol.moneybag')).fontSize(20).fontColor([color]).width(24);
+    } else if (key === 'volume') {
       SymbolGlyph($r('sys.symbol.search_things')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'length') {
       SymbolGlyph($r('sys.symbol.ruler')).fontSize(20).fontColor([color]).width(24);
@@ -721,8 +731,10 @@ struct Index {
       SymbolGlyph($r('sys.symbol.flame')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'area') {
       SymbolGlyph($r('sys.symbol.square_grid_2x2')).fontSize(20).fontColor([color]).width(24);
-    } else if (key === 'speed' || key === 'pressure') {
+    } else if (key === 'speed') {
       SymbolGlyph($r('sys.symbol.figure_run_1')).fontSize(20).fontColor([color]).width(24);
+    } else if (key === 'pressure') {
+      SymbolGlyph($r('sys.symbol.gauge_with_dots_needle_33percent')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'time') {
       SymbolGlyph($r('sys.symbol.clock')).fontSize(20).fontColor([color]).width(24);
     } else if (key === 'power') {
@@ -732,6 +744,35 @@ struct Index {
     } else {
       SymbolGlyph($r('sys.symbol.triangleshape')).fontSize(20).fontColor([color]).width(24);
     }
+  }
+
+  @Builder
+  currencyEntryItem() {
+    Row() {
+      Column()
+        .width(3)
+        .height(18)
+        .borderRadius(2)
+        .backgroundColor(this.currencyMode && !this.settingsMode ? $r('app.color.accent_color') : Color.Transparent)
+        .margin({ left: 2, right: 9 });
+      this.unitCategorySymbol('currency', '#1A1A1A');
+      Text('货币')
+        .fontSize(15)
+        .fontColor($r('app.color.primary_text'))
+        .fontWeight(FontWeight.Regular)
+        .margin({ left: 12 });
+      Blank();
+    }
+    .width('100%')
+    .height(44)
+    .padding({ right: 16 })
+    .backgroundColor(this.currencyMode && !this.settingsMode ? '#0C000000' : Color.Transparent)
+    .borderRadius(6)
+    .onClick(() => {
+      this.settingsMode = false;
+      this.selectMode('货币');
+      this.showSideBar = false;
+    });
   }
 
   @Builder
@@ -781,7 +822,7 @@ struct Index {
     if (this.scientificMode) return '科学';
     if (this.converterMode) return '转换器';
     if (this.dateMode) return '日期计算';
-    if (this.graphingMode) return '函数绘图';
+    if (this.graphingMode) return '绘图';
     return '标准';
   }
 
@@ -791,7 +832,7 @@ struct Index {
     this.converterMode = mode === '转换器';
     this.dateMode = mode === '日期计算';
     this.currencyMode = mode === '货币';
-    this.graphingMode = mode === '函数绘图';
+    this.graphingMode = mode === '绘图';
     if (this.converterMode) {
       this.syncUnitState();
     }
@@ -958,3 +999,4 @@ struct Index {
     this.showToPicker = false;
   }
 }
+
