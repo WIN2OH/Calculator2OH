@@ -44,9 +44,13 @@
     {"name": "settings_theme_system", "value": "Use system setting"},
     {"name": "settings_about", "value": "About"},
     {"name": "settings_app_name", "value": "Calculator"},
+    {"name": "settings_app_copyright", "value": "© 2026. All rights reserved."},
     {"name": "settings_version", "value": "Version 11.2607.0.0"},
     {"name": "settings_feedback", "value": "Send feedback"},
     {"name": "settings_contribute", "value": "To learn how to contribute to Windows Calculator, see the project on GitHub."},
+    {"name": "settings_eula", "value": "Microsoft Software License Terms"},
+    {"name": "settings_services_agreement", "value": "Microsoft Services Agreement"},
+    {"name": "settings_privacy_statement", "value": "Microsoft Privacy Statement"},
 
     {"name": "date_type", "value": "Calculation type"},
     {"name": "date_diff", "value": "Difference between dates"},

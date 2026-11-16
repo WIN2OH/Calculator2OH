@@ -34,11 +34,14 @@ export struct SettingsView {
         .accessibilityText(label);
       Text(this.themeLabel(value))
         .fontSize(15)
-        .fontColor($r('app.color.primary_text'));
+        .fontColor($r('app.color.primary_text'))
+        .onClick(() => {
+          this.onThemeChange(value);
+        });
       Blank();
     }
     .width('100%')
-    .padding({ top: 8, bottom: 8 });
+    .padding({ top: 8, bottom: 8 ,left:50 });
   }
 
   @Builder
@@ -58,43 +61,58 @@ export struct SettingsView {
       Blank();
     }
     .width('100%')
-    .padding({ top: 8, bottom: 8 });
+    .padding({ top: 8, bottom: 8 ,left:50 });
   }
 
   /**
-   * Header row for a collapsible settings group, mirroring the Windows
-   * `toolkit:SettingsExpander` header: leading icon, title, current value and
-   * a chevron that rotates when expanded.
+   * Centered blue link row shown inside the expanded About card, matching the
+   * Windows reference (license terms, services agreement, privacy statement).
+   */
+  @Builder
+  aboutLink(label: ResourceStr) {
+    Text(label)
+      .fontSize(15)
+      .fontColor(this.accentColor)
+      .textAlign(TextAlign.Start)
+      .width('100%')
+      .padding({left:80});
+  }
+
+  /**
+   * Two-line header for a collapsible settings group, mirroring the Windows
+   * `toolkit:SettingsExpander` header: bold title, secondary subtitle and a
+   * chevron that rotates when expanded. No leading icon and no right-side
+   * value, matching the Windows reference.
    */
   @Builder
   expanderHeader(
-    icon: Resource,
     title: ResourceStr,
-    currentValue: ResourceStr,
+    subtitle: ResourceStr | null,
     expanded: boolean,
     onToggle: () => void
   ) {
     Row({ space: 12 }) {
-      SymbolGlyph(icon)
-        .fontSize(20)
-        .fontColor([$r('app.color.muted_text')]);
-      Text(title)
-        .fontSize(16)
-        .fontColor($r('app.color.primary_text'));
-      Blank();
-      Text(currentValue)
-        .fontSize(14)
-        .fontColor($r('app.color.muted_text'));
+      Column({ space: 2 }) {
+        Text(title)
+          .fontSize(16)
+          .fontColor($r('app.color.primary_text'));
+        if (subtitle !== null) {
+          Text(subtitle)
+            .fontSize(13)
+            .fontColor($r('app.color.muted_text'));
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1);
+
       SymbolGlyph(expanded ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
         .fontSize(14)
         .fontColor([$r('app.color.muted_text')]);
     }
     .width('100%')
-    .height(56)
-    .padding({ left: 16, right: 16 })
+    .padding({ left: 16, right: 16, top: 12, bottom: 12 })
     .onClick(() => onToggle())
     .accessibilityRole(AccessibilityRoleType.BUTTON)
-    .accessibilityText(`${title}, ${currentValue}`)
     .accessibilityDescription(
       expanded ? $r('app.string.a11y_settings_expander_collapse') : $r('app.string.a11y_settings_expander_expand')
     );
@@ -118,20 +136,14 @@ export struct SettingsView {
             .width('100%')
             .padding({ left: 20, top: 8, bottom: 8 });
 
-          // App theme expander
+          // App theme expander — collapsed shows header only, expanded shows radios.
           Column() {
             this.expanderHeader(
-              $r('sys.symbol.paintpalette'),
               $r('app.string.settings_app_theme'),
-              this.themeLabel(this.appTheme),
+              $r('app.string.settings_app_theme_desc'),
               this.themeExpanded,
               () => { this.themeExpanded = !this.themeExpanded; }
             );
-            Text($r('app.string.settings_app_theme_desc'))
-              .textAlign(TextAlign.Start)
-              .fontColor($r('app.color.muted_text'))
-              .width('100%')
-              .padding({ left: 16, right: 16 })
             if (this.themeExpanded) {
               Divider().color($r('app.color.divider_color')).strokeWidth(1);
               Column() {
@@ -154,12 +166,11 @@ export struct SettingsView {
             .width('100%')
             .padding({ left: 20, top: 24, bottom: 8 });
 
-          // Language expander
+          // Language expander — collapsed shows header + current language, expanded shows radios.
           Column() {
             this.expanderHeader(
-              $r('sys.symbol.globe_and_keyboard'),
               $r('app.string.settings_language'),
-              LanguageManager.getInstance().getLanguageDisplayName(this.appLanguage),
+              LanguageManager.getInstance().getLanguageDisplayName(this.appLanguage) as ResourceStr,
               this.languageExpanded,
               () => { this.languageExpanded = !this.languageExpanded; }
             );
@@ -191,26 +202,29 @@ export struct SettingsView {
             .width('100%')
             .padding({ left: 20, top: 24, bottom: 8 });
 
-          // About expander
+          // About expander — always shows copyright + version, expands to centered license links.
           Column() {
             this.expanderHeader(
-              $r('sys.symbol.info_circle'),
               $r('app.string.settings_app_name'),
-              $r('app.string.settings_version'),
+              $r('app.string.settings_app_copyright'),
               this.aboutExpanded,
               () => { this.aboutExpanded = !this.aboutExpanded; }
             );
+            Text($r('app.string.settings_version'))
+              .fontSize(13)
+              .fontColor($r('app.color.muted_text'))
+              .width('100%')
+              .padding({ left: 16, right: 16, top: 8, bottom: 8 });
             if (this.aboutExpanded) {
               Divider().color($r('app.color.divider_color')).strokeWidth(1);
-              Column() {
-                Text($r('app.string.settings_version'))
-                  .fontSize(14)
-                  .fontColor($r('app.color.muted_text'))
-                  .width('100%');
+              Column({ space: 24 }) {
+                this.aboutLink($r('app.string.settings_eula'));
+                this.aboutLink($r('app.string.settings_services_agreement'));
+                this.aboutLink($r('app.string.settings_privacy_statement'));
               }
               .width('100%')
-              .alignItems(HorizontalAlign.Start)
-              .padding({ left: 16, right: 16, top: 12, bottom: 16 });
+              .alignItems(HorizontalAlign.Center)
+              .padding({ top: 20, bottom: 20 });
             }
           }
           .backgroundColor($r('app.color.card_background'))

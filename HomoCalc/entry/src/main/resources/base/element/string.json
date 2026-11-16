@@ -44,9 +44,13 @@
     {"name": "settings_theme_system", "value": "使用系统设置"},
     {"name": "settings_about", "value": "关于"},
     {"name": "settings_app_name", "value": "计算器"},
+    {"name": "settings_app_copyright", "value": "© 2026 保留所有权利。"},
     {"name": "settings_version", "value": "版本 11.2607.0.0"},
     {"name": "settings_feedback", "value": "发送反馈"},
     {"name": "settings_contribute", "value": "若要了解如何参与 Windows 计算器，请在 GitHub 上查看该项目。"},
+    {"name": "settings_eula", "value": "Microsoft 软件许可条款"},
+    {"name": "settings_services_agreement", "value": "Microsoft 服务协议"},
+    {"name": "settings_privacy_statement", "value": "Microsoft 隐私声明"},
 
     {"name": "date_type", "value": "计算类型"},
     {"name": "date_diff", "value": "日期之间的相隔时间"},
