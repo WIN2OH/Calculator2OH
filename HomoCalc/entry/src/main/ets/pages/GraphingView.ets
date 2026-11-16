@@ -659,6 +659,8 @@ export struct GraphingView {
     .height(42)
     .layoutWeight(1)
     .borderRadius(6)
+    .borderWidth(1)
+    .borderColor($r('app.color.button_outline'))
     .justifyContent(FlexAlign.Center)
     .backgroundColor(
       kind === 'enter' ? $r('app.color.accent_color') :
