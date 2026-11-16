@@ -32,6 +32,13 @@ calculator/.idea/
 *.patch
 calc-preview*.png
 
+# Local UI debug artifacts at the app project root (screenshots / layout dumps)
+HomoCalc/*.png
+HomoCalc/*.jpeg
+HomoCalc/*.jpg
+HomoCalc/dump.json
+HomoCalc/layout.json
+
 # OS/editor files
 .DS_Store
 Thumbs.db
