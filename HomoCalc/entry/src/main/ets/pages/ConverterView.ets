@@ -139,12 +139,14 @@ export struct ConverterView {
       .layoutWeight(1)
       .labelStyle({
         maxLines: 1,
-        minFontSize: 18,
+        minFontSize: 16,
         maxFontSize: kind === 'number' ? 36 : 24,
         overflow: TextOverflow.Clip
       })
       .fontColor($r('app.color.primary_text'))
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
+      .borderWidth(1)
+      .borderColor($r('app.color.button_outline'))
       .backgroundColor(kind === 'number' ? $r('app.color.key_background') : $r('app.color.function_background'))
       .borderRadius(5)
       .height('100%')
@@ -154,36 +156,36 @@ export struct ConverterView {
 
   @Builder
   converterKeypad() {
-    Column({ space: 6 }) {
-      Row({ space: 6 }) {
+    Column({ space: 4 }) {
+      Row({ space: 4 }) {
         Blank().layoutWeight(1);
         this.unitKey('CE', 'operator');
         this.unitKey('⌫', 'operator');
       }
       .layoutWeight(1)
       .width('100%');
-      Row({ space: 6 }) {
+      Row({ space: 4 }) {
         this.unitKey('7', 'number');
         this.unitKey('8', 'number');
         this.unitKey('9', 'number');
       }
       .layoutWeight(1)
       .width('100%');
-      Row({ space: 6 }) {
+      Row({ space: 4 }) {
         this.unitKey('4', 'number');
         this.unitKey('5', 'number');
         this.unitKey('6', 'number');
       }
       .layoutWeight(1)
       .width('100%');
-      Row({ space: 6 }) {
+      Row({ space: 4 }) {
         this.unitKey('1', 'number');
         this.unitKey('2', 'number');
         this.unitKey('3', 'number');
       }
       .layoutWeight(1)
       .width('100%');
-      Row({ space: 6 }) {
+      Row({ space: 4 }) {
         if (this.converterSupportsNegative()) {
           this.unitKey('±', 'number');
         } else {

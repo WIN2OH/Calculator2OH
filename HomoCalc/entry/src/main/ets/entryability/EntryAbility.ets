@@ -38,15 +38,15 @@ export default class EntryAbility extends UIAbility {
         if (deviceInfo.deviceType == '2in1') {
           windowClass.setWindowLimits({
             maxWidth: Infinity,
-            minWidth: 1024,
+            minWidth: 480,
             maxHeight: Infinity,
-            minHeight: 768
+            minHeight: 720
           }).catch((err: number) => {
             hilog.error(err, 'testTag', 'Failed to setWindowLimits. Cause: %{public}s'); // 窗口尺寸失败
           })
           try {
             windowClass.setWindowDecorVisible(false); //设置系统标题栏在窗口中隐藏。
-            windowClass.setWindowTitleButtonVisible(false, false, false); //设置窗口标题栏按钮可见性
+            windowClass.setWindowTitleButtonVisible(true, true, true); //设置窗口标题栏按钮可见性
           } catch (error) {
             hilog.info(error, 'testTag', 'Failed to setWindowDecorVisible. Cause: %{public}s'); //  设置系统标题栏在窗口中隐藏失败
           }
@@ -55,7 +55,7 @@ export default class EntryAbility extends UIAbility {
         // Handle the error.
       }
       try { // 设置窗口背景色
-        data.setWindowBackgroundColor('#00000000')
+        data.setWindowBackgroundColor('#00808080')
         data.setWindowContainerColor('#00000000', '#808080')
       } catch (error) {
         hilog.error(error, 'testTag', 'Failed to set window background color. Cause: %{public}s', JSON.stringify(err));

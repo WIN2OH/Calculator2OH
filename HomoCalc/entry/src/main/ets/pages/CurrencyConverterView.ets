@@ -56,7 +56,7 @@ export struct CurrencyConverterView {
         Text(isFrom ? this.fromCurrencyInfo().nameZh : this.toCurrencyInfo().nameZh)
           .fontSize(18)
           .fontColor($r('app.color.secondary_text'));
-        Text('▾')
+        Text('󰃛')// exchange icon
           .fontSize(14)
           .fontColor($r('app.color.muted_text'));
       }
@@ -168,11 +168,13 @@ export struct CurrencyConverterView {
       .labelStyle({
         maxLines: 1,
         minFontSize: 16,
-        maxFontSize: 20,
+        maxFontSize: kind === 'number' ? 36 : 24,
         overflow: TextOverflow.Clip
       })
       .fontColor($r('app.color.primary_text'))
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
+      .borderWidth(1)
+      .borderColor($r('app.color.button_outline'))
       .backgroundColor(kind === 'number' ? '#FFFFFF' : $r('app.color.function_background'))
       .borderRadius(5)
       .height('100%')
@@ -212,7 +214,7 @@ export struct CurrencyConverterView {
       .layoutWeight(1)
       .width('100%');
       Row({ space: 4 }) {
-        this.currencyKey('±', 'operator');
+        Blank().layoutWeight(1);
         this.currencyKey('0', 'number');
         this.currencyKey('.', 'number');
       }
