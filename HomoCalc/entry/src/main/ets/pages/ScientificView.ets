@@ -236,7 +236,7 @@ export struct ScientificView {
         maxFontSize: kind === 'equals' ? 22 : 18,
         overflow: TextOverflow.Clip
       })
-      .fontColor(kind === 'equals' ? '#FFFFFF' : '#1A1A1A')
+      .fontColor(kind === 'equals' ? '#FFFFFF' : $r('app.color.primary_text'))
       .backgroundColor(kind === 'equals' ? this.accentColor : (kind === 'number' ? $r('app.color.key_background') : $r('app.color.function_background')))
       .borderWidth(1)
       .borderColor($r('app.color.button_outline'))
