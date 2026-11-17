@@ -44,41 +44,118 @@ export struct ScientificView {
   scientificKeypad() {
     Column({ space: 4 }) {
       this.operatorPanelRow();
-      this.scientificGridRow(['2nd', 'π', 'e', 'C', '⌫'], ['toggle', 'scientific', 'scientific', 'operator', 'operator']);
-      this.scientificGridRow([this.scientificFunctionLabel(0), '1/x', 'abs', 'exp', 'mod'], ['scientific', 'scientific', 'scientific', 'scientific', 'scientific']);
-      this.scientificGridRow([this.scientificFunctionLabel(1), '(', ')', 'x!', '÷'], ['scientific', 'operator', 'operator', 'scientific', 'operator']);
-      this.scientificGridRow([this.scientificFunctionLabel(2), '7', '8', '9', '×'], ['scientific', 'number', 'number', 'number', 'operator']);
-      this.scientificGridRow([this.scientificFunctionLabel(3), '4', '5', '6', '−'], ['scientific', 'number', 'number', 'number', 'operator']);
-      this.scientificGridRow([this.scientificFunctionLabel(4), '1', '2', '3', '+'], ['scientific', 'number', 'number', 'number', 'operator']);
-      this.scientificGridRow([this.scientificFunctionLabel(5), '±', '0', '.', '='], ['scientific', 'number', 'number', 'number', 'equals']);
+      // 第 0 行：2nd + π e C ⌫
+      Row({ space: 4 }) {
+        Button('2ⁿᵈ')
+          .fontSize(14)
+          .fontColor(this.scientificShift ? Color.White : $r('app.color.primary_text'))
+          .backgroundColor(this.scientificShift ? $r('app.color.accent_color') : $r('app.color.function_background'))
+          .borderWidth(1)
+          .borderColor($r('app.color.button_outline'))
+          .borderRadius(5)
+          .layoutWeight(1)
+          .height('100%')
+          .onClick(() => this.onToggleScientificShift())
+          .accessibilityText(this.scientificShift ? '2nd 已开启' : '2nd 已关闭');
+        this.scientificKey('π', 'scientific');
+        this.scientificKey('e', 'scientific');
+        this.scientificKey('C', 'operator');
+        this.scientificKey('⌫', 'operator');
+      }
+      .layoutWeight(1)
+      .width('100%');
+
+      // 第 1 行：x²/x³、1/x、abs、exp、mod
+      Row({ space: 4 }) {
+        this.funcKeyWithShift(0);
+        this.scientificKey('1/x', 'scientific');
+        this.scientificKey('abs', 'scientific');
+        this.scientificKey('exp', 'scientific');
+        this.scientificKey('mod', 'scientific');
+      }
+      .layoutWeight(1)
+      .width('100%');
+
+      // 第 2 行：√x/∛x、(、)、x!、÷
+      Row({ space: 4 }) {
+        this.funcKeyWithShift(1);
+        this.scientificKey('(', 'operator');
+        this.scientificKey(')', 'operator');
+        this.scientificKey('x!', 'scientific');
+        this.scientificKey('÷', 'operator');
+      }
+      .layoutWeight(1)
+      .width('100%');
+
+      // 第 3 行：xʸ/ʸ√x、7 8 9 ×
+      Row({ space: 4 }) {
+        this.funcKeyWithShift(2);
+        this.scientificKey('7', 'number');
+        this.scientificKey('8', 'number');
+        this.scientificKey('9', 'number');
+        this.scientificKey('×', 'operator');
+      }
+      .layoutWeight(1)
+      .width('100%');
+
+      // 第 4 行：10ˣ/2ˣ、4 5 6 −
+      Row({ space: 4 }) {
+        this.funcKeyWithShift(3);
+        this.scientificKey('4', 'number');
+        this.scientificKey('5', 'number');
+        this.scientificKey('6', 'number');
+        this.scientificKey('−', 'operator');
+      }
+      .layoutWeight(1)
+      .width('100%');
+
+      // 第 5 行：log/logᵧ、1 2 3 +
+      Row({ space: 4 }) {
+        this.funcKeyWithShift(4);
+        this.scientificKey('1', 'number');
+        this.scientificKey('2', 'number');
+        this.scientificKey('3', 'number');
+        this.scientificKey('+', 'operator');
+      }
+      .layoutWeight(1)
+      .width('100%');
+
+      // 第 6 行：ln/eˣ、± 0 . =
+      Row({ space: 4 }) {
+        this.funcKeyWithShift(5);
+        this.scientificKey('±', 'number');
+        this.scientificKey('0', 'number');
+        this.scientificKey('.', 'number');
+        this.scientificKey('=', 'equals');
+      }
+      .layoutWeight(1)
+      .width('100%');
     }
     .padding({ left: 6, right: 6, top: 2, bottom: 8 })
     .layoutWeight(4)
     .width('100%');
   }
 
+  /** 首列科学键：显示标签与按下时上报的标签都随 2nd 切换 */
   @Builder
-  scientificGridRow(labels: string[], kinds: string[]) {
-    Row({ space: 4 }) {
-      ForEach(labels, (label: string, index: number) => {
-        if (label === '2nd') {
-          Button(this.scientificShift ? '2ⁿᵈ' : '2nd')
-            .fontSize(14)
-            .fontColor($r('app.color.primary_text'))
-            .backgroundColor(this.scientificShift ? '#CFE8FF' : $r('app.color.function_background'))
-            .borderRadius(5)
-            .layoutWeight(1)
-            .height('100%')
-            .onClick(() => {
-              this.onToggleScientificShift();
-            });
-        } else {
-          this.scientificKey(label, kinds[index]);
-        }
-      }, (label: string) => label);
-    }
-    .layoutWeight(1)
-    .width('100%');
+  funcKeyWithShift(index: number) {
+    Button(this.scientificFunctionLabel(index))
+      .layoutWeight(1)
+      .fontSize(18)
+      .labelStyle({
+        maxLines: 1,
+        minFontSize: 13,
+        maxFontSize: 18,
+        overflow: TextOverflow.Clip
+      })
+      .fontColor($r('app.color.primary_text'))
+      .backgroundColor($r('app.color.function_background'))
+      .borderWidth(1)
+      .borderColor($r('app.color.button_outline'))
+      .borderRadius(5)
+      .height('100%')
+      .onClick(() => this.onScientificKey(this.scientificFunctionLabel(index), 'scientific'))
+      .accessibilityText(keyAccessibilityLabel(this.scientificFunctionLabel(index)));
   }
 
   @Builder
@@ -138,8 +215,8 @@ export struct ScientificView {
       Column({ space: 6 }) {
         Button(this.trigShift ? '2ⁿᵈ' : '⁻¹')
           .fontSize(14)
-          .fontColor($r('app.color.primary_text'))
-          .backgroundColor(this.trigShift ? '#CFE8FF' : '#FFFFFF')
+          .fontColor(this.trigShift ? Color.White : $r('app.color.primary_text'))
+          .backgroundColor(this.trigShift ? $r('app.color.accent_color') : $r('app.color.popup_background'))
           .borderRadius(5)
           .layoutWeight(1)
           .width('100%')
@@ -148,8 +225,8 @@ export struct ScientificView {
           });
         Button('hyp')
           .fontSize(14)
-          .fontColor($r('app.color.primary_text'))
-          .backgroundColor(this.trigHyp ? '#CFE8FF' : '#FFFFFF')
+          .fontColor(this.trigHyp ? Color.White : $r('app.color.primary_text'))
+          .backgroundColor(this.trigHyp ? $r('app.color.accent_color') : $r('app.color.popup_background'))
           .borderRadius(5)
           .layoutWeight(1)
           .width('100%')
@@ -257,8 +334,7 @@ export struct ScientificView {
       ? ['sinh', 'cosh', 'tanh', 'sech', 'csch', 'coth']
       : ['sin', 'cos', 'tan', 'sec', 'csc', 'cot'];
     if (!this.trigShift) return base[index];
-    const inverses: string[] = ['⁻¹'];
-    return base[index] + inverses[0];
+    return base[index] + '⁻¹';
   }
 
   build() {

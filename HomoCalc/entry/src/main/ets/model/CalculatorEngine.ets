@@ -92,11 +92,11 @@ export class CalculatorEngine {
       this.waitingForOperandValue = true;
       return;
     }
-    if (label === 'sinh' || label === 'cosh' || label === 'tanh') {
-      const radians: number = this.toRadians(value);
-      if (label === 'sinh') this.currentNumber = Math.sinh(radians);
-      if (label === 'cosh') this.currentNumber = Math.cosh(radians);
-      if (label === 'tanh') this.currentNumber = Math.tanh(radians);
+    if (label === 'sinh' || label === 'cosh' || label === 'tanh' ||
+        label === 'sech' || label === 'csch' || label === 'coth' ||
+        label === 'sinh⁻¹' || label === 'cosh⁻¹' || label === 'tanh⁻¹' ||
+        label === 'sech⁻¹' || label === 'csch⁻¹' || label === 'coth⁻¹') {
+      this.currentNumber = this.hyperbolic(label, value);
       this.displayValue = this.format(this.currentNumber);
       this.waitingForOperandValue = true;
       return;
@@ -143,7 +143,10 @@ export class CalculatorEngine {
       this.waitingForOperandValue = true;
       return;
     }
-    if (label === 'sin' || label === 'cos' || label === 'tan' || label === 'sin⁻¹' || label === 'cos⁻¹' || label === 'tan⁻¹') {
+    if (label === 'sin' || label === 'cos' || label === 'tan' ||
+        label === 'sec' || label === 'csc' || label === 'cot' ||
+        label === 'sin⁻¹' || label === 'cos⁻¹' || label === 'tan⁻¹' ||
+        label === 'sec⁻¹' || label === 'csc⁻¹' || label === 'cot⁻¹') {
       this.currentNumber = this.trigonometric(label, value);
       this.displayValue = this.format(this.currentNumber);
       this.waitingForOperandValue = true;
@@ -382,8 +385,17 @@ export class CalculatorEngine {
     let result: number = value;
     if (label === 'x³') result = value * value * value;
     if (label === '∛x') result = Math.cbrt(value);
-    if (label === 'sin' || label === 'cos' || label === 'tan' || label === 'sin⁻¹' || label === 'cos⁻¹' || label === 'tan⁻¹') {
+    if (label === 'sin' || label === 'cos' || label === 'tan' ||
+        label === 'sec' || label === 'csc' || label === 'cot' ||
+        label === 'sin⁻¹' || label === 'cos⁻¹' || label === 'tan⁻¹' ||
+        label === 'sec⁻¹' || label === 'csc⁻¹' || label === 'cot⁻¹') {
       result = this.trigonometric(label, value);
+    }
+    if (label === 'sinh' || label === 'cosh' || label === 'tanh' ||
+        label === 'sech' || label === 'csch' || label === 'coth' ||
+        label === 'sinh⁻¹' || label === 'cosh⁻¹' || label === 'tanh⁻¹' ||
+        label === 'sech⁻¹' || label === 'csch⁻¹' || label === 'coth⁻¹') {
+      result = this.hyperbolic(label, value);
     }
     if (label === 'ln') result = value > 0 ? Math.log(value) : NaN;
     if (label === 'log') result = value > 0 ? Math.log10(value) : NaN;
@@ -422,10 +434,44 @@ export class CalculatorEngine {
     if (label === 'sin⁻¹') return this.fromRadians(Math.asin(value));
     if (label === 'cos⁻¹') return this.fromRadians(Math.acos(value));
     if (label === 'tan⁻¹') return this.fromRadians(Math.atan(value));
+    if (label === 'sec⁻¹') return this.fromRadians(Math.acos(1 / value));
+    if (label === 'csc⁻¹') return this.fromRadians(Math.asin(1 / value));
+    if (label === 'cot⁻¹') {
+      // 返回 (0, π) 区间，保证与 Math.atan 的主值区间一致
+      const base: number = Math.atan(1 / value);
+      return this.fromRadians(base < 0 ? base + Math.PI : base);
+    }
     const radians: number = this.toRadians(value);
     if (label === 'sin') return Math.sin(radians);
     if (label === 'cos') return Math.cos(radians);
-    return Math.tan(radians);
+    if (label === 'tan') return Math.tan(radians);
+    if (label === 'sec') return 1 / Math.cos(radians);
+    if (label === 'csc') return 1 / Math.sin(radians);
+    if (label === 'cot') return 1 / Math.tan(radians);
+    return NaN;
+  }
+
+  /**
+   * 双曲函数与反双曲函数。
+   * 双曲函数本身无量纲，不按角度单位换算（与 Windows 一致）。
+   */
+  private hyperbolic(label: string, value: number): number {
+    if (label === 'sinh') return Math.sinh(value);
+    if (label === 'cosh') return Math.cosh(value);
+    if (label === 'tanh') return Math.tanh(value);
+    if (label === 'sech') return 1 / Math.cosh(value);
+    if (label === 'csch') return value === 0 ? NaN : 1 / Math.sinh(value);
+    if (label === 'coth') return value === 0 ? NaN : 1 / Math.tanh(value);
+    if (label === 'sinh⁻¹') return Math.asinh(value);
+    if (label === 'cosh⁻¹') return Math.acosh(value);
+    if (label === 'tanh⁻¹') return Math.atanh(value);
+    if (label === 'sech⁻¹') {
+      const r: number = 1 / value;
+      return (r > 0 && r <= 1) ? Math.acosh(r) : NaN;
+    }
+    if (label === 'csch⁻¹') return value === 0 ? NaN : Math.asinh(1 / value);
+    if (label === 'coth⁻¹') return Math.atanh(1 / value);
+    return NaN;
   }
 
   private toRadians(value: number): number {
