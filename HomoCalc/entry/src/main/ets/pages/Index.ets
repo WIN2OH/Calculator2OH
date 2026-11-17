@@ -239,8 +239,8 @@ struct Index {
             .fontColor($r('app.color.primary_text'))
             .margin({ left: 8 });
           Blank();
-          // 绘图模式：窄屏下显示视图切换按钮
-          if (this.graphingMode && !this.isDocked) {
+          // 绘图模式：窄屏下显示视图切换按钮（进入设置等非绘图页面时隐藏）
+          if (this.graphingMode && !this.isDocked && !this.settingsMode) {
             Row({ space: 4 }) {
               Row() {
                 SymbolGlyph($r('sys.symbol.twist_transformation'))
