@@ -375,13 +375,33 @@ export class FunctionPlotterEngine {
   }
 
   /**
+   * 三角函数角度单位：1=弧度，2=角度，3=百分度（与 Windows TrigUnitMode 一致）
+   */
+  private trigUnitMode: number = 1;
+
+  setTrigUnitMode(unit: number): void {
+    this.trigUnitMode = unit;
+  }
+
+  getTrigUnitMode(): number {
+    return this.trigUnitMode;
+  }
+
+  /** 把用户输入角度换算为弧度 */
+  private toRadians(x: number): number {
+    if (this.trigUnitMode === 2) return x * Math.PI / 180;
+    if (this.trigUnitMode === 3) return x * Math.PI / 200;
+    return x;
+  }
+
+  /**
    * 应用数学函数
    */
   private applyFunction(func: string, x: number): number {
     switch (func) {
-      case 'sin': return Math.sin(x);
-      case 'cos': return Math.cos(x);
-      case 'tan': return Math.tan(x);
+      case 'sin': return Math.sin(this.toRadians(x));
+      case 'cos': return Math.cos(this.toRadians(x));
+      case 'tan': return Math.tan(this.toRadians(x));
       case 'ln': return x > 0 ? Math.log(x) : NaN;
       case 'log': return x > 0 ? Math.log10(x) : NaN;
       case 'sqrt': return x >= 0 ? Math.sqrt(x) : NaN;

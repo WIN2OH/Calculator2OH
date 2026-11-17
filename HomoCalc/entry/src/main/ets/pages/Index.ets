@@ -298,7 +298,7 @@ struct Index {
         }
 
       if (this.graphingMode) {
-        GraphingView({ isDocked: this.isDocked, viewMode: this.graphViewMode, onToggleViewMode: (mode: string) => { this.graphViewMode = mode; } })
+        GraphingView({ isDocked: this.isDocked, viewMode: this.graphViewMode, appTheme: this.appTheme, onToggleViewMode: (mode: string) => { this.graphViewMode = mode; } })
           .layoutWeight(1)
       } else if (this.currencyMode) {
         CurrencyConverterView({

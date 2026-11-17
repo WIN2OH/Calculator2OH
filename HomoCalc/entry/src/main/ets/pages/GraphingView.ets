@@ -181,6 +181,22 @@ export struct GraphingView {
   @State trigShift: boolean = false;
   @State trigHyp: boolean = false;
   @State viewport: Viewport = new Viewport(-10, 10, -10, 10);
+  // ===== 绘图选项设置 =====
+  @Prop appTheme: string = '系统';
+  @State showGraphSettings: boolean = false;
+  @State setXMin: string = '-10';
+  @State setXMax: string = '10';
+  @State setYMin: string = '-10';
+  @State setYMax: string = '10';
+  @State setXMinError: boolean = false;
+  @State setXMaxError: boolean = false;
+  @State setYMinError: boolean = false;
+  @State setYMaxError: boolean = false;
+  /** 1=弧度 2=角度 3=百分度 */
+  @State trigUnit: number = 1;
+  @State lineWidth: number = 2;
+  /** true=跟随应用主题，false=始终浅色 */
+  @State matchAppTheme: boolean = false;
   private nextId: number = 1;
   private engine: FunctionPlotterEngine = new FunctionPlotterEngine();
   private canvasContext: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
@@ -478,6 +494,131 @@ export struct GraphingView {
     this.drawGraph();
   }
 
+  // ============ 绘图选项设置逻辑 ============
+
+  /** 是否使用深色图形配色（跟随应用主题且应用处于深色） */
+  private isDarkGraph(): boolean {
+    return this.matchAppTheme && this.appTheme === '深色';
+  }
+
+  /** 打开设置面板：紧凑模式半模态，宽屏弹窗 */
+  private openGraphSettings(): void {
+    this.setXMin = this.formatSettingNumber(this.viewport.xMin);
+    this.setXMax = this.formatSettingNumber(this.viewport.xMax);
+    this.setYMin = this.formatSettingNumber(this.viewport.yMin);
+    this.setYMax = this.formatSettingNumber(this.viewport.yMax);
+    this.setXMinError = false;
+    this.setXMaxError = false;
+    this.setYMinError = false;
+    this.setYMaxError = false;
+    this.showGraphSettings = true;
+  }
+
+  private formatSettingNumber(v: number): string {
+    if (Number.isInteger(v)) return v.toString();
+    return parseFloat(v.toFixed(6)).toString();
+  }
+
+  /** 范围字段标签（0=Xmin 1=Xmax 2=Ymin 3=Ymax） */
+  private rangeLabel(which: number): string {
+    switch (which) {
+      case 0: return 'X 最小值';
+      case 1: return 'X 最大值';
+      case 2: return 'Y 最小值';
+      default: return 'Y 最大值';
+    }
+  }
+
+  private rangeValue(which: number): string {
+    switch (which) {
+      case 0: return this.setXMin;
+      case 1: return this.setXMax;
+      case 2: return this.setYMin;
+      default: return this.setYMax;
+    }
+  }
+
+  private rangeError(which: number): boolean {
+    switch (which) {
+      case 0: return this.setXMinError;
+      case 1: return this.setXMaxError;
+      case 2: return this.setYMinError;
+      default: return this.setYMaxError;
+    }
+  }
+
+  private setRangeValue(which: number, v: string): void {
+    switch (which) {
+      case 0: this.setXMin = v; break;
+      case 1: this.setXMax = v; break;
+      case 2: this.setYMin = v; break;
+      default: this.setYMax = v; break;
+    }
+    this.applyRangeSettings();
+  }
+
+  /** 应用网格范围：仅当四个值都合法且 min<max 时才更新视口 */
+  private applyRangeSettings(): void {
+    const xMin = this.parseSetting(this.setXMin);
+    const xMax = this.parseSetting(this.setXMax);
+    const yMin = this.parseSetting(this.setYMin);
+    const yMax = this.parseSetting(this.setYMax);
+
+    this.setXMinError = isNaN(xMin);
+    this.setXMaxError = isNaN(xMax);
+    this.setYMinError = isNaN(yMin);
+    this.setYMaxError = isNaN(yMax);
+
+    if (this.setXMinError || this.setXMaxError || this.setYMinError || this.setYMaxError) {
+      return;
+    }
+    if (xMin >= xMax || yMin >= yMax) {
+      // 范围非法：标记为错误（对应 Windows 的 XError/YError）
+      if (xMin >= xMax) { this.setXMinError = true; this.setXMaxError = true; }
+      if (yMin >= yMax) { this.setYMinError = true; this.setYMaxError = true; }
+      return;
+    }
+
+    this.viewport = new Viewport(xMin, xMax, yMin, yMax);
+    this.drawGraph();
+  }
+
+  private parseSetting(text: string): number {
+    const trimmed = text.trim();
+    if (trimmed.length === 0) return NaN;
+    const v = Number(trimmed);
+    return (isFinite(v) && !isNaN(v)) ? v : NaN;
+  }
+
+  /** 重置视图（同时刷新设置面板中的四个数值） */
+  private resetViewAndSettings(): void {
+    this.resetView();
+    this.setXMin = '-10';
+    this.setXMax = '10';
+    this.setYMin = '-10';
+    this.setYMax = '10';
+    this.setXMinError = false;
+    this.setXMaxError = false;
+    this.setYMinError = false;
+    this.setYMaxError = false;
+  }
+
+  private setTrigUnitAndRedraw(unit: number): void {
+    this.trigUnit = unit;
+    this.engine.setTrigUnitMode(unit);
+    this.drawGraph();
+  }
+
+  private setLineWidthAndRedraw(width: number): void {
+    this.lineWidth = width;
+    this.drawGraph();
+  }
+
+  private setMatchAppThemeAndRedraw(match: boolean): void {
+    this.matchAppTheme = match;
+    this.drawGraph();
+  }
+
   // ============ Canvas 绘图区 ============
 
   @Builder
@@ -486,7 +627,7 @@ export struct GraphingView {
       Canvas(this.canvasContext)
         .width('100%')
         .height('100%')
-        .backgroundColor($r('app.color.card_background'))
+        .backgroundColor(this.isDarkGraph() ? '#1F1F1F' : '#FFFFFF')
         .onReady(() => {
           this.canvasWidth = this.canvasContext.width;
           this.canvasHeight = this.canvasContext.height;
@@ -512,7 +653,7 @@ export struct GraphingView {
       Row({ space: 4 }) {
         this.canvasToolButton('sys.symbol.chevron_forward', '选择');
         this.canvasToolButton('sys.symbol.arrow_counterclockwise', '重置视图');
-        this.canvasToolButton('sys.symbol.gearshape', '设置');
+        this.graphSettingsButton();
       }
       .padding(6)
       .borderRadius(8)
@@ -538,6 +679,23 @@ export struct GraphingView {
     }
     .layoutWeight(1)
     .width('100%');
+  }
+
+  /** 设置按钮：点击打开绘图选项面板（紧凑=半模态，宽屏=锚定弹窗） */
+  @Builder
+  graphSettingsButton() {
+    Row() {
+      SymbolGlyph($r('sys.symbol.gearshape'))
+        .fontSize(18)
+        .fontColor([this.showGraphSettings ? $r('app.color.accent_color') : $r('app.color.secondary_text')]);
+    }
+    .width(34)
+    .height(34)
+    .borderRadius(6)
+    .backgroundColor(this.showGraphSettings ? $r('app.color.key_background') : Color.Transparent)
+    .justifyContent(FlexAlign.Center)
+    .onClick(() => { this.openGraphSettings(); })
+    .accessibilityText('设置');
   }
 
   @Builder
@@ -573,6 +731,187 @@ export struct GraphingView {
       else { this.resetView(); }
     })
     .accessibilityText(a11y);
+  }
+
+  // ============ 绘图选项设置面板 ============
+
+  @Builder
+  graphSettingsPanel() {
+    Scroll() {
+      Column({ space: 4 }) {
+        Text('绘图选项')
+          .fontSize(20)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.primary_text'))
+          .width('100%')
+          .margin({ bottom: 8 });
+
+        // ---------- 网格 ----------
+        Row() {
+          Text('网格')
+            .fontSize(12)
+            .fontColor($r('app.color.secondary_text'));
+          Blank();
+          Row() {
+            Text('重置视图')
+              .fontSize(12)
+              .fontColor($r('app.color.accent_color'));
+          }
+          .padding({ left: 6, right: 2, top: 2, bottom: 2 })
+          .onClick(() => { this.resetViewAndSettings(); })
+          .accessibilityText('重置视图');
+        }
+        .width('100%')
+        .margin({ bottom: 6 });
+
+        Row({ space: 10 }) {
+          this.rangeField(0);
+          this.rangeField(1);
+        }
+        .width('100%');
+
+        Row({ space: 10 }) {
+          this.rangeField(2);
+          this.rangeField(3);
+        }
+        .width('100%')
+        .margin({ top: 8 });
+
+        // ---------- 单位 ----------
+        Text('单位')
+          .fontSize(12)
+          .fontColor($r('app.color.secondary_text'))
+          .width('100%')
+          .margin({ top: 16, bottom: 6 });
+
+        Row({ space: 8 }) {
+          this.unitOption(1, '弧度');
+          this.unitOption(2, '角度');
+          this.unitOption(3, '百分度');
+        }
+        .width('100%');
+
+        // ---------- 线条粗细 ----------
+        Text('线条粗细')
+          .fontSize(12)
+          .fontColor($r('app.color.secondary_text'))
+          .width('100%')
+          .margin({ top: 16, bottom: 6 });
+
+        Row({ space: 8 }) {
+          ForEach([1, 2, 3, 4], (w: number) => {
+            Column({ space: 6 }) {
+              Divider()
+                .strokeWidth(w)
+                .color($r('app.color.primary_text'))
+                .width('70%');
+              Text(w.toString())
+                .fontSize(12)
+                .fontColor(this.lineWidth === w ? $r('app.color.primary_text') : $r('app.color.muted_text'));
+            }
+            .layoutWeight(1)
+            .height(44)
+            .justifyContent(FlexAlign.Center)
+            .borderRadius(6)
+            .borderWidth(this.lineWidth === w ? 1 : 0)
+            .borderColor($r('app.color.accent_color'))
+            .backgroundColor(this.lineWidth === w ? $r('app.color.key_background') : $r('app.color.function_background'))
+            .onClick(() => { this.setLineWidthAndRedraw(w); })
+            .accessibilityText('线条粗细 ' + w.toString());
+          }, (w: number) => 'lw' + w.toString());
+        }
+        .width('100%');
+
+        // ---------- 图形主题 ----------
+        Text('图形主题')
+          .fontSize(12)
+          .fontColor($r('app.color.secondary_text'))
+          .width('100%')
+          .margin({ top: 16, bottom: 6 });
+
+        Column({ space: 8 }) {
+          this.themeOption(false, '始终浅色');
+          this.themeOption(true, '跟随应用主题');
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start);
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 12, bottom: 20 });
+    }
+    .width('100%')
+    // 宽屏弹窗限宽，紧凑半模态占满宽度
+    .constraintSize(this.isDocked ? { maxWidth: 460, maxHeight: 640 } : { maxHeight: 640 })
+    .scrollBar(BarState.Off);
+  }
+
+  /** 网格范围输入字段：在 builder 内部读取 @State，保证错误态刷新 */
+  @Builder
+  rangeField(which: number) {
+    Column({ space: 2 }) {
+      Text(this.rangeLabel(which))
+        .fontSize(12)
+        .fontColor($r('app.color.secondary_text'))
+        .width('100%');
+      TextInput({ text: this.rangeValue(which) })
+        .id('graphSetting_' + which.toString())
+        .fontSize(15)
+        .fontColor($r('app.color.primary_text'))
+        .backgroundColor(this.rangeError(which) ? '#33EB5757' : $r('app.color.function_background'))
+        .borderRadius(6)
+        .borderWidth(this.rangeError(which) ? 1 : 0)
+        .borderColor('#FFEB5757')
+        .height(40)
+        .width('100%')
+        .onChange((v: string) => { this.setRangeValue(which, v); })
+        .accessibilityText(this.rangeLabel(which));
+    }
+    .layoutWeight(1);
+  }
+
+  /** 角度单位选项：在 builder 内部直接读取 @State，保证选中态随状态刷新 */
+  @Builder
+  unitOption(unit: number, label: string) {
+    Row() {
+      Text(label)
+        .fontSize(14)
+        .fontColor($r('app.color.primary_text'));
+    }
+    .height(38)
+    .layoutWeight(1)
+    .justifyContent(FlexAlign.Center)
+    .borderRadius(6)
+    .borderWidth(this.trigUnit === unit ? 1 : 0)
+    .borderColor($r('app.color.accent_color'))
+    .backgroundColor(this.trigUnit === unit ? $r('app.color.key_background') : $r('app.color.function_background'))
+    .onClick(() => { this.setTrigUnitAndRedraw(unit); })
+    .accessibilityText(label);
+  }
+
+  /** 图形主题选项：同样在 builder 内部读取 @State */
+  @Builder
+  themeOption(match: boolean, label: string) {
+    Row({ space: 8 }) {
+      Stack() {
+        Circle({ width: 16, height: 16 })
+          .fill(this.matchAppTheme === match ? $r('app.color.accent_color') : Color.Transparent)
+          .stroke($r('app.color.button_outline'))
+          .strokeWidth(1);
+        if (this.matchAppTheme === match) {
+          Circle({ width: 6, height: 6 })
+            .fill(Color.White);
+        }
+      }
+      .width(18)
+      .height(18);
+
+      Text(label)
+        .fontSize(14)
+        .fontColor($r('app.color.primary_text'));
+    }
+    .padding({ top: 4, bottom: 4 })
+    .onClick(() => { this.setMatchAppThemeAndRedraw(match); })
+    .accessibilityText(label);
   }
 
   // ============ 表达式列表区 ============
@@ -918,53 +1257,102 @@ export struct GraphingView {
   // ============ 主 build ============
 
   build() {
-    Column() {
-      if (this.isDocked) {
-        // 宽屏：左右分栏
-        Row() {
-          Column() {
-            this.graphCanvas();
-          }
-          .width('65%')
-          .height('100%');
+    Stack({
+      alignContent: this.isDocked ? Alignment.TopEnd : Alignment.Bottom
+    }) {
+      Column() {
+        if (this.isDocked) {
+          // 宽屏：左右分栏
+          Row() {
+            Column() {
+              this.graphCanvas();
+            }
+            .width('65%')
+            .height('100%');
 
-          Column() {
-            this.expressionInputArea();
-            Blank();
-            this.categoryRow();
-            this.scientificKeyboard();
-          }
-          .width('35%')
-          .height('100%')
-          .backgroundColor(Color.Transparent)
-        }
-        .layoutWeight(1)
-        .width('100%');
-      } else {
-        // 窄屏：根据 viewMode 切换
-        if (this.viewMode === 'graph') {
-          this.graphCanvas();
-        } else {
-          Column() {
-            this.expressionInputArea();
-            Blank();
-            this.categoryRow();
-            this.scientificKeyboard();
+            Column() {
+              this.expressionInputArea();
+              Blank();
+              this.categoryRow();
+              this.scientificKeyboard();
+            }
+            .width('35%')
+            .height('100%')
+            .backgroundColor(Color.Transparent)
           }
           .layoutWeight(1)
           .width('100%');
+        } else {
+          // 窄屏：根据 viewMode 切换
+          if (this.viewMode === 'graph') {
+            this.graphCanvas();
+          } else {
+            Column() {
+              this.expressionInputArea();
+              Blank();
+              this.categoryRow();
+              this.scientificKeyboard();
+            }
+            .layoutWeight(1)
+            .width('100%');
+          }
+        }
+      }
+      .width('100%')
+      .height('100%')
+      .backgroundColor(Color.Transparent)
+      .onAreaChange((_oldValue: Area, _newValue: Area) => {
+        const widthBreakpoint = this.getUIContext().getWindowWidthBreakpoint();
+        this.isDocked = widthBreakpoint === WidthBreakpoint.WIDTH_MD ||
+          widthBreakpoint === WidthBreakpoint.WIDTH_LG ||
+          widthBreakpoint === WidthBreakpoint.WIDTH_XL;
+      });
+
+      // ===== 绘图选项面板（页内浮层，随 @State 正常刷新） =====
+      if (this.showGraphSettings) {
+        // 半透明遮罩：点击关闭
+        Column()
+          .width('100%')
+          .height('100%')
+          .backgroundColor('#66000000')
+          .onClick(() => { this.showGraphSettings = false; });
+
+        if (this.isDocked) {
+          // 宽屏：右边缘对齐画布右缘（65%），顶部在工具按钮下方
+          Column() {
+            this.graphSettingsPanel();
+          }
+          .width(440)
+          .position({ x: '65%', y: 96 })
+          .markAnchor({ x: '100%', y: 0 })
+          .translate({ x: -8 })
+          .borderRadius(12)
+          .backgroundColor($r('app.color.popup_background'))
+          .shadow({ radius: 24, color: '#40000000', offsetX: 0, offsetY: 6 });
+        } else {
+          // 紧凑：底部半模态面板
+          Column() {
+            // 拖拽指示条
+            Row()
+              .width(36)
+              .height(4)
+              .borderRadius(2)
+              .backgroundColor($r('app.color.divider_color'))
+              .margin({ top: 8, bottom: 4 });
+
+            this.graphSettingsPanel();
+          }
+          .width('100%')
+          .height('60%')
+          .borderRadius({ topLeft: 16, topRight: 16 })
+          .backgroundColor($r('app.color.popup_background'))
+          .clip(true)
+          .shadow({ radius: 24, color: '#40000000', offsetX: 0, offsetY: -4 });
         }
       }
     }
     .width('100%')
-    .height('100%')
-    .backgroundColor(Color.Transparent)
-    .onAreaChange((_oldValue: Area, _newValue: Area) => {
-      const widthBreakpoint = this.getUIContext().getWindowWidthBreakpoint();
-      this.isDocked = widthBreakpoint === WidthBreakpoint.WIDTH_MD ||
-        widthBreakpoint === WidthBreakpoint.WIDTH_LG ||
-        widthBreakpoint === WidthBreakpoint.WIDTH_XL;
-    });
+    .height('100%');
   }
 
   // ============ 绘图逻辑 ============
@@ -1001,7 +1389,7 @@ export struct GraphingView {
     if (item.verticalX < vp.xMin || item.verticalX > vp.xMax) return;
     const sx = this.worldToScreenX(item.verticalX, w);
     ctx.strokeStyle = item.color();
-    ctx.lineWidth = 2;
+    ctx.lineWidth = this.lineWidth;
     ctx.beginPath();
     ctx.moveTo(sx, 0);
     ctx.lineTo(sx, h);
@@ -1014,7 +1402,7 @@ export struct GraphingView {
     if (item.horizontalY < vp.yMin || item.horizontalY > vp.yMax) return;
     const sy = this.worldToScreenY(item.horizontalY, h);
     ctx.strokeStyle = item.color();
-    ctx.lineWidth = 2;
+    ctx.lineWidth = this.lineWidth;
     ctx.beginPath();
     ctx.moveTo(0, sy);
     ctx.lineTo(w, sy);
@@ -1047,7 +1435,7 @@ export struct GraphingView {
     }
 
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = this.lineWidth;
     ctx.beginPath();
 
     // 对每个单元的四条边检查符号变化并插值
@@ -1127,7 +1515,7 @@ export struct GraphingView {
       ctx.setLineDash([5, 5]);
     }
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = this.lineWidth;
     ctx.beginPath();
     for (let px = 0; px <= w; px += 2) {
       const x = vp.xMin + (px / w) * (vp.xMax - vp.xMin);
@@ -1149,9 +1537,15 @@ export struct GraphingView {
     const vp = this.viewport;
     const xStep = this.calculateStep(vp.xMax - vp.xMin);
     const yStep = this.calculateStep(vp.yMax - vp.yMin);
+    // 主题配色（浅色 / 深色）
+    const dark = this.isDarkGraph();
+    const gridColor = dark ? '#4F4F4F' : '#E5E5E5';
+    const labelColor = dark ? '#B0B0B0' : '#858585';
+    const axisColor = dark ? '#FFFFFF' : '#666666';
+    const axisNameColor = dark ? '#FFFFFF' : '#333333';
 
     // 次网格线
-    ctx.strokeStyle = '#E5E5E5';
+    ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
 
     const xStart = Math.ceil(vp.xMin / xStep) * xStep;
@@ -1172,7 +1566,7 @@ export struct GraphingView {
         const axisY = (vp.yMin <= 0 && vp.yMax >= 0)
           ? Math.min(Math.max(this.worldToScreenY(0, h) + 4, 2), h - 16)
           : 2;
-        ctx.fillStyle = '#858585';
+        ctx.fillStyle = labelColor;
         ctx.fillText(label, sx, axisY);
       }
     }
@@ -1193,13 +1587,13 @@ export struct GraphingView {
         const axisX = (vp.xMin <= 0 && vp.xMax >= 0)
           ? Math.min(Math.max(this.worldToScreenX(0, w) - 6, 22), w - 2)
           : w - 2;
-        ctx.fillStyle = '#858585';
+        ctx.fillStyle = labelColor;
         ctx.fillText(label, axisX, sy);
       }
     }
 
     // 坐标轴
-    ctx.strokeStyle = '#666666';
+    ctx.strokeStyle = axisColor;
     ctx.lineWidth = 1.5;
 
     if (vp.yMin <= 0 && vp.yMax >= 0) {
@@ -1220,14 +1614,14 @@ export struct GraphingView {
 
     // 原点标 0
     if (vp.xMin <= 0 && vp.xMax >= 0 && vp.yMin <= 0 && vp.yMax >= 0) {
-      ctx.fillStyle = '#666666';
+      ctx.fillStyle = axisColor;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
       ctx.fillText('0', this.worldToScreenX(0, w) - 4, this.worldToScreenY(0, h) + 4);
     }
 
     // x / y 轴名
-    ctx.fillStyle = '#333333';
+    ctx.fillStyle = axisNameColor;
     ctx.font = 'italic 14px sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
@@ -1249,7 +1643,7 @@ export struct GraphingView {
     const xStep = (vp.xMax - vp.xMin) / samples;
 
     ctx.strokeStyle = item.color();
-    ctx.lineWidth = 2;
+    ctx.lineWidth = this.lineWidth;
     ctx.beginPath();
 
     let penDown = false;
