@@ -847,6 +847,13 @@ struct Index {
     if (mode === '标准' || mode === '科学') {
       this.syncEngineState();
     }
+    // 切换模式时收起所有临时浮层，避免切回科学模式时旧浮层状态残留导致重新弹出
+    this.showTrigFlyout = false;
+    this.showFuncFlyout = false;
+    this.showFromPicker = false;
+    this.showToPicker = false;
+    this.showUnitFromPicker = false;
+    this.showUnitToPicker = false;
     this.showModeMenu = false;
     this.showHistoryPanel = false;
   }
