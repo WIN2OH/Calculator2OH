@@ -77,6 +77,7 @@ export struct DateCalcView {
           .accessibilityText('切换计算类型，当前' + (this.dateCalcType === 'diff' ? '日期差值' : '日期加减'));
         SymbolGlyph($r('sys.symbol.chevron_down'))
           .onClick(() => this.onToggleCalcType())
+          .foregroundColor($r('app.color.primary_text'))
       }
       .padding({ left: 20, right: 20 })
       .backgroundColor(this.DateCalcTypeOnHover ? $r('app.color.operator_panel_background') : Color.Transparent)

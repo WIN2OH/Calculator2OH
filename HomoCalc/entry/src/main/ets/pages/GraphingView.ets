@@ -96,14 +96,15 @@ struct EquationRow {
         .placeholderFont({ size: 16 })
         .padding({left:40})
         .backgroundColor(
-          !this.item.valid && this.item.text.length > 0 ? '#FFF0F0' :
+          !this.item.valid && this.item.text.length > 0 ? '#20FF0000' :
           this.isActive ? $r('app.color.key_background') : $r('app.color.function_background')
         )
         .borderRadius(6)
         .borderWidth(this.isActive ? 1 : 0)
-        .borderColor(this.item.color())
+        .borderColor(!this.item.valid && this.item.text.length > 0 ? Color.Red : this.item.color())
         .height(36)
         .layoutWeight(1)
+        .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
         .onTextSelectionChange((_start: number, selectionEnd: number) => {
           this.item.caret = selectionEnd;
           this.onCaretChange(this.item.id, selectionEnd);
@@ -863,6 +864,7 @@ export struct GraphingView {
         .borderColor('#FFEB5757')
         .height(40)
         .width('100%')
+        .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
         .onChange((v: string) => { this.setRangeValue(which, v); })
         .accessibilityText(this.rangeLabel(which));
     }
@@ -1271,7 +1273,12 @@ export struct GraphingView {
             .height('100%');
 
             Column() {
-              this.expressionInputArea();
+              Scroll(){
+                this.expressionInputArea();
+              }
+              .align(Alignment.Top)
+              .edgeEffect(EdgeEffect.Spring)
+              .layoutWeight(1);
               Blank();
               this.categoryRow();
               this.scientificKeyboard();
@@ -1288,7 +1295,12 @@ export struct GraphingView {
             this.graphCanvas();
           } else {
             Column() {
-              this.expressionInputArea();
+              Scroll(){
+                this.expressionInputArea();
+              }
+              .align(Alignment.Top)
+              .edgeEffect(EdgeEffect.Spring)
+              .layoutWeight(1);
               Blank();
               this.categoryRow();
               this.scientificKeyboard();
