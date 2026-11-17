@@ -286,7 +286,7 @@ struct Index {
           SettingsView({
             appTheme: this.appTheme,
             appLanguage: this.appLanguage,
-                        onThemeChange: (theme: string) => {
+            onThemeChange: (theme: string) => {
               this.appTheme = theme;
               this.applyColorMode(theme);
               this.saveThemeSetting(theme);
@@ -295,9 +295,8 @@ struct Index {
               this.handleLanguageChange(language);
             }
           })
-        }
-
-      if (this.graphingMode) {
+          .layoutWeight(1)
+        } else if (this.graphingMode) {
         GraphingView({ isDocked: this.isDocked, viewMode: this.graphViewMode, appTheme: this.appTheme, onToggleViewMode: (mode: string) => { this.graphViewMode = mode; } })
           .layoutWeight(1)
       } else if (this.currencyMode) {
