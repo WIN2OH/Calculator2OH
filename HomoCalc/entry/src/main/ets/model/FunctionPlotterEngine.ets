@@ -646,6 +646,84 @@ export class FunctionPlotterEngine {
   }
 
   /**
+   * 获取最近一次 detectInequality 解析的左/右 Token 快照。
+   * 用于多函数场景：调用方持有 Token 列表，避免引擎全局状态被其它方程覆盖。
+   */
+  getLeftTokens(): Token[] {
+    return this.leftTokens;
+  }
+
+  getRightTokens(): Token[] {
+    return this.rightTokens;
+  }
+
+  /**
+   * 使用显式 Token 列表在 (x, y) 处求不等式结果。
+   * 与 evaluateInequalityAt 等价，但不依赖引擎的最近解析状态。
+   */
+  evaluateInequalityTokensAt(
+    leftTokens: Token[], rightTokens: Token[], op: string, x: number, y: number
+  ): boolean {
+    const left = this.evalAddSubWithY(leftTokens, 0, x, y).value;
+    const right = this.evalAddSubWithY(rightTokens, 0, x, y).value;
+    switch (op) {
+      case '<': return left < right;
+      case '>': return left > right;
+      case '<=': return left <= right;
+      case '>=': return left >= right;
+      default: return false;
+    }
+  }
+
+  // ============ 多函数支持 ============
+
+  /**
+   * 将表达式解析为 Token 列表，不修改引擎状态。
+   * 返回空数组表示解析失败（空表达式或语法错误）。
+   */
+  parseToTokens(expr: string): Token[] {
+    let cleanExpr = expr.trim();
+    if (cleanExpr.startsWith('y=') || cleanExpr.startsWith('Y=')) {
+      cleanExpr = cleanExpr.substring(2);
+    } else if (cleanExpr.startsWith('f(x)=') || cleanExpr.startsWith('F(x)=') ||
+               cleanExpr.startsWith('f(X)=') || cleanExpr.startsWith('F(X)=')) {
+      cleanExpr = cleanExpr.substring(5);
+    }
+    if (cleanExpr.length === 0) return [];
+    try {
+      return this.tokenize(cleanExpr);
+    } catch (_error) {
+      return [];
+    }
+  }
+
+  /**
+   * 校验 Token 列表的语法正确性。
+   */
+  validateTokens(tokens: Token[]): boolean {
+    if (tokens.length === 0) return false;
+    this.syntaxError = false;
+    const result = this.evalAddSub(tokens, 0, 1);
+    if (result.end !== tokens.length) {
+      this.syntaxError = true;
+    }
+    return !this.syntaxError;
+  }
+
+  /**
+   * 在指定 x 值处求值一组 Token。
+   * 返回 NaN 表示定义域外或计算错误。
+   */
+  evaluateTokensAt(tokens: Token[], x: number): number {
+    if (tokens.length === 0) return NaN;
+    try {
+      return this.evalAddSub(tokens, 0, x).value;
+    } catch (_error) {
+      return NaN;
+    }
+  }
+
+  /**
    * 重置不等式状态（用于解析新的普通表达式）
    */
   private resetInequalityState(): void {

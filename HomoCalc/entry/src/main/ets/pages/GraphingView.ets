@@ -1,18 +1,167 @@
-import { FunctionPlotterEngine } from '../model/FunctionPlotterEngine';
+import { FunctionPlotterEngine, Token } from '../model/FunctionPlotterEngine';
 
 /**
  * 函数绘图页 - 按原版 Windows Calculator「绘图」模式重构
  *
+ * 支持多条函数曲线同时绘制（Windows EquationInputArea 的多行方程列表）。
+ * 每条方程拥有独立颜色、可见性开关、删除按钮。
+ *
  * 窄屏：顶部标题栏 + 视图模式切换（图形 / f_x）+ Canvas 或 表达式键盘
  * 宽屏（isDocked）：左侧 Canvas（55%）+ 右侧 表达式输入 + 键盘（45%）
  */
+
+/** 方程颜色调色板（取自 Windows App.xaml EquationBrush，浅色主题） */
+const EQUATION_COLORS: string[] = [
+  '#0063B1', // 蓝
+  '#00B7C3', // 青
+  '#6600CC', // 紫
+  '#107C10', // 绿
+  '#E81123', // 红
+  '#E3008C', // 品红
+  '#FFB900', // 琥珀
+  '#F7630C'  // 橙
+];
+
+const MAX_EQUATIONS = 20;
+
+/** 单条方程数据模型（@Observed 以支持列表内字段级刷新） */
+@Observed
+export class EquationItem {
+  id: number;
+  text: string;
+  caret: number;
+  colorIndex: number;
+  visible: boolean;
+  valid: boolean;
+  tokens: Token[];
+  isInequality: boolean;
+  inequalityOp: string;
+  leftTokens: Token[];
+  rightTokens: Token[];
+  /** 在列表中的序号（1 起），显示在 f 图标右下角 */
+  index: number;
+
+  constructor(id: number, text: string, colorIndex: number, index: number) {
+    this.id = id;
+    this.text = text;
+    this.caret = text.length;
+    this.colorIndex = colorIndex;
+    this.visible = true;
+    this.valid = false;
+    this.tokens = [];
+    this.isInequality = false;
+    this.inequalityOp = '';
+    this.leftTokens = [];
+    this.rightTokens = [];
+    this.index = index;
+  }
+
+  color(): string {
+    return EQUATION_COLORS[this.colorIndex % EQUATION_COLORS.length];
+  }
+}
+
+/** 单条方程输入行（颜色开关 + 输入框 + 删除按钮） */
+@Component
+struct EquationRow {
+  @ObjectLink item: EquationItem;
+  @Prop isActive: boolean = false;
+  onEdited: (id: number) => void = (_id: number) => {};
+  onCaretChange: (id: number, caret: number) => void = (_id: number, _caret: number) => {};
+  onToggleVisible: (id: number) => void = (_id: number) => {};
+  onRowFocus: (id: number) => void = (_id: number) => {};
+  onRowBlur: (id: number) => void = (_id: number) => {};
+  onDelete: (id: number) => void = (_id: number) => {};
+
+  build() {
+    Stack() {
+      // 表达式输入框
+      TextInput({ text: this.item.text, placeholder: '输入表达式' })
+        .id('equationInput' + this.item.id.toString())
+        .fontSize(16)
+        .fontColor($r('app.color.primary_text'))
+        .placeholderColor($r('app.color.muted_text'))
+        .placeholderFont({ size: 16 })
+        .padding({left:40})
+        .backgroundColor(
+          !this.item.valid && this.item.text.length > 0 ? '#FFF0F0' :
+          this.isActive ? $r('app.color.key_background') : $r('app.color.function_background')
+        )
+        .borderRadius(6)
+        .borderWidth(this.isActive ? 1 : 0)
+        .borderColor(this.item.color())
+        .height(40)
+        .layoutWeight(1)
+        .onTextSelectionChange((_start: number, selectionEnd: number) => {
+          this.item.caret = selectionEnd;
+          this.onCaretChange(this.item.id, selectionEnd);
+        })
+        .onChange((value: string) => {
+          this.item.text = value;
+          if (this.item.caret > value.length) this.item.caret = value.length;
+          this.onEdited(this.item.id);
+        })
+        .onFocus(() => { this.onRowFocus(this.item.id); })
+        .onBlur(() => { this.onRowBlur(this.item.id); })
+        .accessibilityText('函数表达式输入');
+      // 颜色开关按钮：点击切换该曲线显示/隐藏；右下角显示序号
+      Stack() {
+        Text('f')
+          .fontSize(18)
+          .fontStyle(FontStyle.Italic)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.item.visible ? Color.White : $r('app.color.muted_text'))
+          .margin({ bottom: 6 })
+        Text(this.item.index.toString())
+          .fontSize(9)
+          .fontWeight(FontWeight.Normal)
+          .fontColor(this.item.visible ? Color.White : $r('app.color.muted_text'))
+          .position({ x: '100%', y: '100%' })
+          .markAnchor({ x: '100%', y: '100%' })
+          .translate({ x: -4, y: -2 })
+      }
+      .width(36)
+      .height(36)
+      .borderRadius(6)
+      .backgroundColor(this.item.visible ? this.item.color() : $r('app.color.divider_color'))
+      .alignContent(Alignment.Center)
+      .onClick(() => { this.onToggleVisible(this.item.id); })
+      .accessibilityText(this.item.visible ? '隐藏该函数' : '显示该函数');
+      Flex({direction: FlexDirection.Row}){
+        // 错误/删除
+        Blank()
+        if (!this.item.valid && this.item.text.length > 0) {
+          SymbolGlyph($r('sys.symbol.exclamationmark_triangle_fill'))
+            .fontSize(18)
+            .fontColor(['#E81123'])
+            .accessibilityText('表达式无效');
+        }
+        Blank()
+          .width(8)
+        // 删除按钮
+        SymbolGlyph(!this.item.valid && this.item.text.length > 0 ? $r('sys.symbol.trash') : $r('sys.symbol.xmark'))
+          .fontSize(18)
+          .fontColor([$r('app.color.muted_text')])
+          .onClick(() => { this.onDelete(this.item.id); })
+          .accessibilityText('删除该函数');
+        Blank()
+          .width(4);
+      }
+      .hitTestBehavior(HitTestMode.Transparent)
+
+    }
+    .width('100%')
+    .alignContent(Alignment.Start);
+  }
+}
+
 @Component
 export struct GraphingView {
   @Prop isDocked: boolean = false;
   @Prop viewMode: string = 'graph'; // 'graph' | 'expression'
   onToggleViewMode: (mode: string) => void = (_mode: string) => {};
-  @State expression: string = 'x^2';
-  @State isValid: boolean = true;
+  @State equations: EquationItem[] = [];
+  @State activeEquationId: number = 0;
   @State secondActive: boolean = false; // 2nd 功能键（预留）
   @State showTrigMenu: boolean = false;
   @State showIneqMenu: boolean = false;
@@ -20,97 +169,185 @@ export struct GraphingView {
   @State trigShift: boolean = false;
   @State trigHyp: boolean = false;
   @State viewport: Viewport = new Viewport(-10, 10, -10, 10);
-  @State caretPos: number = 0;
-  @State InputOnFocus: boolean = false;
-  private programmaticEdit: boolean = false;
-  private textInputController: TextInputController = new TextInputController();
-  private panStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
-  private pinchStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
+  private nextId: number = 1;
   private engine: FunctionPlotterEngine = new FunctionPlotterEngine();
   private canvasContext: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private canvasWidth: number = 0;
   private canvasHeight: number = 0;
+  private panStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
+  private pinchStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
 
   aboutToAppear(): void {
-    this.expression = 'x^2';
-    this.caretPos = this.expression.length;
-    this.isValid = this.engine.parseExpression(this.expression);
+    // 初始两行：第一行空白供输入，第二行作为「下一项」预留
+    this.addEquation('');
+    this.addEquation('');
+    this.activeEquationId = this.equations[0].id;
   }
 
-  // ============ 工具方法 ============
+  // ============ 方程列表管理 ============
 
-  /** 曲线颜色：accent_color 的 Canvas 可用色值（Canvas 不接受 $r 资源） */
-  private curveColor(): string {
-    return '#0063B1';
+  private addEquation(text: string = ''): void {
+    if (this.equations.length >= MAX_EQUATIONS) return;
+    const colorIndex = (this.equations.length) % EQUATION_COLORS.length;
+    const item = new EquationItem(this.nextId++, text, colorIndex, this.equations.length + 1);
+    this.equations.push(item);
+    this.reparseEquation(item);
   }
 
-  // ============ 键盘处理 ============
-
-  private appendToExpression(token: string): void {
-    // 通过控制器在光标处插入，显式指定 offset，避免依赖聚焦后的光标位置
-    const pos = Math.max(0, Math.min(this.caretPos, this.expression.length));
-    this.beginProgrammaticEdit();
-    const options: TextContentControllerOptions = { offset: pos };
-    const newPos = this.textInputController.addText(token, options);
-    this.caretPos = (typeof newPos === 'number' && newPos >= 0) ? newPos : pos + token.length;
-    this.endProgrammaticEdit();
-  }
-
-  private clearExpression(): void {
-    this.expression = '';
-    this.caretPos = 0;
-    this.isValid = false;
-  }
-
-  private backspace(): void {
-    if (this.expression.length === 0) return;
-    const pos = Math.max(0, Math.min(this.caretPos, this.expression.length));
-    if (pos === 0) return;
-    this.beginProgrammaticEdit();
-    const range: TextRange = { start: pos - 1, end: pos };
-    this.textInputController.deleteText(range);
-    this.caretPos = pos - 1;
-    this.endProgrammaticEdit();
-  }
-
-  /** 开始程序化编辑：期间忽略组件回传的光标变化，避免光标被重置到末尾 */
-  private beginProgrammaticEdit(): void {
-    this.programmaticEdit = true;
-  }
-
-  private endProgrammaticEdit(): void {
-    const target = this.caretPos;
-    this.textInputController.caretPosition(target);
-    setTimeout(() => {
-      this.programmaticEdit = false;
-    }, 80);
-  }
-
-  /** 文本变化后统一刷新解析状态与绘图 */
-  private onExpressionEdited(value: string): void {
-    this.expression = value;
-    if (this.caretPos > value.length) {
-      this.caretPos = value.length;
-    }
-    const isIneq = this.engine.detectInequality(value);
-    if (isIneq) {
-      this.isValid = true;
+  /**
+   * 回车确认：焦点与高亮转移到下一项；
+   * 若已是最后一项且有内容，则追加空白行并转移过去。
+   */
+  private advanceToNextEquation(): void {
+    const idx = this.equations.findIndex((e: EquationItem) => e.id === this.activeEquationId);
+    if (idx < 0) return;
+    const nextIdx = idx + 1;
+    if (nextIdx < this.equations.length) {
+      // 下一项已存在，直接转移
+      this.activeEquationId = this.equations[nextIdx].id;
+      this.requestFocusTo(this.equations[nextIdx].id);
+    } else if (nextIdx >= MAX_EQUATIONS) {
+      // 已达上限，不再追加
     } else {
-      this.isValid = this.engine.parseExpression(value);
+      // 最后一项，追加空白行并转移
+      this.addEquation('');
+      const last = this.equations[this.equations.length - 1];
+      this.activeEquationId = last.id;
+      this.requestFocusTo(last.id);
     }
-    if (this.isDocked) {
-      this.drawGraph();
+  }
+
+  private requestFocusTo(id: number): void {
+    try {
+      focusControl.requestFocus('equationInput' + id.toString());
+    } catch (_e) {
+      // 忽略：组件可能尚未挂载
     }
+  }
+
+  private getEquation(id: number): EquationItem | undefined {
+    return this.equations.find((e: EquationItem) => e.id === id);
+  }
+
+  private getActiveEquation(): EquationItem | undefined {
+    return this.getEquation(this.activeEquationId);
+  }
+
+  private deleteEquation(id: number): void {
+    if (this.equations.length <= 1) {
+      // 至少保留一行，清空内容而非删除
+      const only = this.getEquation(id);
+      if (only) {
+        only.text = '';
+        only.caret = 0;
+        only.valid = false;
+        only.tokens = [];
+        this.reparseEquation(only);
+      }
+      return;
+    }
+    this.equations = this.equations.filter((e: EquationItem) => e.id !== id);
+    if (this.activeEquationId === id && this.equations.length > 0) {
+      this.activeEquationId = this.equations[this.equations.length - 1].id;
+    }
+    this.drawGraph();
+  }
+
+  /** 解析单条方程（普通函数或不等式），更新其 tokens / valid */
+  private reparseEquation(item: EquationItem): void {
+    const isIneq = this.engine.detectInequality(item.text);
+    if (isIneq) {
+      item.isInequality = true;
+      item.inequalityOp = this.engine.getInequalityOperator();
+      item.valid = true;
+      item.tokens = [];
+      // 快照引擎内部分析出的左右 token，避免引擎状态被后续方程覆盖
+      item.leftTokens = this.engine.getLeftTokens();
+      item.rightTokens = this.engine.getRightTokens();
+    } else {
+      item.isInequality = false;
+      item.inequalityOp = '';
+      item.leftTokens = [];
+      item.rightTokens = [];
+      item.tokens = this.engine.parseToTokens(item.text);
+      item.valid = this.engine.validateTokens(item.tokens);
+    }
+  }
+
+  // ============ 回调：方程行编辑 ============
+
+  private onEquationEdited(id: number): void {
+    const item = this.getEquation(id);
+    if (!item) return;
+    this.reparseEquation(item);
+    this.drawGraph();
+  }
+
+  private onEquationCaret(id: number, caret: number): void {
+    const item = this.getEquation(id);
+    if (item) item.caret = caret;
+  }
+
+  private onEquationFocus(id: number): void {
+    this.activeEquationId = id;
+  }
+
+  private onEquationBlur(_id: number): void {
+    // 失焦时不需要转移焦点；仅靠回车键驱动
+  }
+
+  private onEquationToggleVisible(id: number): void {
+    const item = this.getEquation(id);
+    if (!item) return;
+    item.visible = !item.visible;
+    this.drawGraph();
+  }
+
+  private onEquationDelete(id: number): void {
+    this.deleteEquation(id);
+  }
+
+  // ============ 键盘处理（作用于当前活跃方程） ============
+
+  /** 在活跃方程的 caret 处插入 token */
+  private appendToActive(token: string): void {
+    if (token === '') return;
+    const item = this.getActiveEquation();
+    if (!item) return;
+    const pos = Math.max(0, Math.min(item.caret, item.text.length));
+    const before = item.text.substring(0, pos);
+    const after = item.text.substring(pos);
+    item.text = before + token + after;
+    item.caret = pos + token.length;
+    this.reparseEquation(item);
+    this.drawGraph();
+  }
+
+  private clearActive(): void {
+    const item = this.getActiveEquation();
+    if (!item) return;
+    item.text = '';
+    item.caret = 0;
+    item.valid = false;
+    item.tokens = [];
+    this.drawGraph();
+  }
+
+  private backspaceActive(): void {
+    const item = this.getActiveEquation();
+    if (!item || item.text.length === 0) return;
+    const pos = Math.max(0, Math.min(item.caret, item.text.length));
+    if (pos === 0) return;
+    item.text = item.text.substring(0, pos - 1) + item.text.substring(pos);
+    item.caret = pos - 1;
+    this.reparseEquation(item);
+    this.drawGraph();
   }
 
   private confirmExpression(): void {
-    const isIneq = this.engine.detectInequality(this.expression);
-    if (isIneq) {
-      this.isValid = true;
-    } else {
-      this.isValid = this.engine.parseExpression(this.expression);
-    }
-    this.viewMode = 'graph';
+    this.equations.forEach((e: EquationItem) => this.reparseEquation(e));
+    // 回车：焦点与高亮自动转移到下一项（原版行为）
+    this.advanceToNextEquation();
     this.drawGraph();
   }
 
@@ -140,18 +377,18 @@ export struct GraphingView {
       return;
     }
     if (kind === 'clear') {
-      this.clearExpression();
+      this.clearActive();
       return;
     }
     if (kind === 'backspace') {
-      this.backspace();
+      this.backspaceActive();
       return;
     }
     if (kind === 'second') {
       this.secondActive = !this.secondActive;
       return;
     }
-    this.appendToExpression(this.keyboardTokenFor(label));
+    this.appendToActive(this.keyboardTokenFor(label));
   }
 
   // ============ 视图控制 ============
@@ -284,75 +521,27 @@ export struct GraphingView {
     .accessibilityText(a11y);
   }
 
-  // ============ 表达式输入区 ============
+  // ============ 表达式列表区 ============
 
   @Builder
   expressionInputArea() {
-    Row({ space: 8 }) {
-      // f 图标：正常=灰色，错误=红底
-      Row() {
-        Text('f')
-          .fontSize(24)
-          .fontStyle(FontStyle.Italic)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(Color.White);
-      }
-      .width(48)
-      .height(48)
-      .borderRadius(8)
-      .backgroundColor(this.isValid ? $r('app.color.muted_text') : '#E81123')
-      .justifyContent(FlexAlign.Center);
-
-      // 表达式输入框：错误时浅红背景
-      Stack({
-        alignContent: Alignment.End
-      }){
-        TextInput({ text: this.expression, placeholder: '输入表达式', controller: this.textInputController })
-          .id('graphingExpressionInput')
-          .fontSize(16)
-          .fontColor($r('app.color.primary_text'))
-          .placeholderColor($r('app.color.muted_text'))
-          .placeholderFont({ size: 16 })
-          .backgroundColor(this.isValid ? this.InputOnFocus ? $r('app.color.key_background') : $r('app.color.function_background') : '#FFF0F0')
-          .borderRadius(4)
-          .height(48)
-          .layoutWeight(1)
-          .onTextSelectionChange((_selectionStart: number, selectionEnd: number) => {
-            if (this.programmaticEdit) return;
-            this.caretPos = selectionEnd;
-          })
-          .onChange((value: string) => {
-            this.onExpressionEdited(value);
-          })
-          .onSubmit(() => { this.confirmExpression(); })
-          .onBlur(() => { this.InputOnFocus = false; })
-          .onFocus(() => { this.InputOnFocus = true; });
-
-        // 错误状态下显示警告图标 + 删除按钮
-        if (!this.isValid && this.expression.length > 0) {
-          Row({space:4}){
-            SymbolGlyph($r('sys.symbol.exclamationmark_triangle_fill'))
-              .fontSize(20)
-              .fontColor(['#E81123'])
-              .accessibilityText('表达式无效');
-
-            SymbolGlyph($r('sys.symbol.trash'))
-              .fontSize(20)
-              .fontColor([$r('app.color.muted_text')])
-              .onClick(() => {
-                this.expression = '';
-                this.isValid = false;
-                this.drawGraph();
-              })
-              .accessibilityText('删除表达式');
-          }
-        }
-      }
-      .layoutWeight(1)
-
+    Column({ space: 8 }) {
+      // 方程行列表
+      ForEach(this.equations, (item: EquationItem) => {
+        EquationRow({
+          item: item,
+          isActive: item.id === this.activeEquationId,
+          onEdited: (id: number) => { this.onEquationEdited(id); },
+          onCaretChange: (id: number, caret: number) => { this.onEquationCaret(id, caret); },
+          onToggleVisible: (id: number) => { this.onEquationToggleVisible(id); },
+          onRowFocus: (id: number) => { this.onEquationFocus(id); },
+          onRowBlur: (id: number) => { this.onEquationBlur(id); },
+          onDelete: (id: number) => { this.onEquationDelete(id); }
+        })
+      }, (item: EquationItem) => item.id.toString());
     }
     .width('100%')
-    .padding({ left: 12, right: 12, top: 12, bottom: 12 });
+    .padding({ left: 12, right: 12, top: 12, bottom: 4 });
   }
 
   // ============ 函数分类行 ============
@@ -529,7 +718,7 @@ export struct GraphingView {
               .layoutWeight(1)
               .width('100%')
               .onClick(() => {
-                this.appendToExpression(this.trigLabel(col) + '(');
+                this.appendToActive(this.trigLabel(col) + '(');
                 this.showTrigMenu = false;
                 this.trigShift = false;
                 this.trigHyp = false;
@@ -542,7 +731,7 @@ export struct GraphingView {
               .layoutWeight(1)
               .width('100%')
               .onClick(() => {
-                this.appendToExpression(this.trigLabel(col + 3) + '(');
+                this.appendToActive(this.trigLabel(col + 3) + '(');
                 this.showTrigMenu = false;
                 this.trigShift = false;
                 this.trigHyp = false;
@@ -566,7 +755,7 @@ export struct GraphingView {
             .layoutWeight(1)
             .height(44)
             .onClick(() => {
-              this.appendToExpression(this.ineqLabel(i));
+              this.appendToActive(this.ineqLabel(i));
               this.showIneqMenu = false;
             });
         }, (i: number) => 'ineq' + i.toString());
@@ -585,9 +774,9 @@ export struct GraphingView {
             .height(44)
             .onClick(() => {
               const label = this.funcLabel(i);
-              if (label === '|x|') this.appendToExpression('abs(');
-              else if (label === '⌊x⌋') this.appendToExpression('floor(');
-              else if (label === '⌈x⌉') this.appendToExpression('ceil(');
+              if (label === '|x|') this.appendToActive('abs(');
+              else if (label === '⌊x⌋') this.appendToActive('floor(');
+              else if (label === '⌈x⌉') this.appendToActive('ceil(');
               this.showFuncMenu = false;
             });
         }, (i: number) => 'func' + i.toString());
@@ -735,57 +924,51 @@ export struct GraphingView {
     ctx.clearRect(0, 0, w, h);
     this.drawGrid(ctx, w, h);
 
-    if (!this.isValid) return;
-
-    // 检测是否为不等式
-    const isIneq = this.engine.detectInequality(this.expression);
-    if (isIneq) {
-      this.drawInequalityRegion(ctx, w, h);
-    } else {
-      this.drawCurve(ctx, w, h);
-    }
+    // 逐条绘制所有可见且有效的方程
+    this.equations.forEach((item: EquationItem) => {
+      if (!item.visible || !item.valid) return;
+      if (item.isInequality) {
+        this.drawInequalityRegion(ctx, w, h, item);
+      } else {
+        this.drawCurve(ctx, w, h, item);
+      }
+    });
   }
 
   /**
    * 绘制不等式区域（网格点填充）
    */
-  private drawInequalityRegion(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  private drawInequalityRegion(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
     const vp = this.viewport;
     const dotSpacing = 8; // 每 8 像素一个采样点
     const dotSize = 2;
+    const color = item.color();
 
-    ctx.fillStyle = '#0063B1';
+    ctx.fillStyle = color;
 
     for (let px = 0; px < w; px += dotSpacing) {
       for (let py = 0; py < h; py += dotSpacing) {
-        // 屏幕坐标转世界坐标
         const worldX = vp.xMin + (px / w) * (vp.xMax - vp.xMin);
         const worldY = vp.yMax - (py / h) * (vp.yMax - vp.yMin);
 
-        // 判断是否满足不等式
-        if (this.engine.evaluateInequalityAt(worldX, worldY)) {
+        if (this.engine.evaluateInequalityTokensAt(item.leftTokens, item.rightTokens, item.inequalityOp, worldX, worldY)) {
           ctx.fillRect(px, py, dotSize, dotSize);
         }
       }
     }
 
-    // 绘制边界线
-    const op = this.engine.getInequalityOperator();
-    if (op === '<=' || op === '>=') {
-      // 实线
+    // 绘制边界线（将不等式左侧当作 y=f(x) 绘制；与旧行为一致）
+    if (item.inequalityOp === '<=' || item.inequalityOp === '>=') {
       ctx.setLineDash([]);
     } else {
-      // 虚线
       ctx.setLineDash([5, 5]);
     }
-    ctx.strokeStyle = '#0063B1';
+    ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath();
-
-    // 绘制边界曲线（将不等式改为等式）
     for (let px = 0; px <= w; px += 2) {
       const x = vp.xMin + (px / w) * (vp.xMax - vp.xMin);
-      const y = this.engine.evaluateAt(x);
+      const y = this.engine.evaluateTokensAt(item.leftTokens, x);
       if (!isNaN(y) && isFinite(y)) {
         const sy = this.worldToScreenY(y, h);
         if (px === 0) {
@@ -897,12 +1080,12 @@ export struct GraphingView {
     return parseFloat(value.toFixed(4)).toString();
   }
 
-  private drawCurve(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  private drawCurve(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
     const vp = this.viewport;
     const samples = Math.floor(w / 2);
     const xStep = (vp.xMax - vp.xMin) / samples;
 
-    ctx.strokeStyle = this.curveColor();
+    ctx.strokeStyle = item.color();
     ctx.lineWidth = 2;
     ctx.beginPath();
 
@@ -910,7 +1093,7 @@ export struct GraphingView {
 
     for (let i = 0; i <= samples; i++) {
       const x = vp.xMin + i * xStep;
-      const y = this.engine.evaluateAt(x);
+      const y = this.engine.evaluateTokensAt(item.tokens, x);
 
       if (isNaN(y) || !isFinite(y) || y < vp.yMin - 100 || y > vp.yMax + 100) {
         penDown = false;
