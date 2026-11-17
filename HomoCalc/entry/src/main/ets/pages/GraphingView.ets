@@ -38,6 +38,13 @@ export class EquationItem {
   inequalityOp: string;
   leftTokens: Token[];
   rightTokens: Token[];
+  isEquality: boolean;
+  eqLeftTokens: Token[];
+  eqRightTokens: Token[];
+  /** x = 常数 时为该常数，否则 NaN */
+  verticalX: number;
+  /** y = 常数 时为该常数，否则 NaN */
+  horizontalY: number;
   /** 在列表中的序号（1 起），显示在 f 图标右下角 */
   index: number;
 
@@ -53,6 +60,11 @@ export class EquationItem {
     this.inequalityOp = '';
     this.leftTokens = [];
     this.rightTokens = [];
+    this.isEquality = false;
+    this.eqLeftTokens = [];
+    this.eqRightTokens = [];
+    this.verticalX = NaN;
+    this.horizontalY = NaN;
     this.index = index;
   }
 
@@ -90,7 +102,7 @@ struct EquationRow {
         .borderRadius(6)
         .borderWidth(this.isActive ? 1 : 0)
         .borderColor(this.item.color())
-        .height(40)
+        .height(36)
         .layoutWeight(1)
         .onTextSelectionChange((_start: number, selectionEnd: number) => {
           this.item.caret = selectionEnd;
@@ -253,25 +265,67 @@ export struct GraphingView {
     this.drawGraph();
   }
 
-  /** 解析单条方程（普通函数或不等式），更新其 tokens / valid */
+  /** 解析单条方程：优先不等式 → 等式（含 y）→ x/y=常数 → 普通函数 */
   private reparseEquation(item: EquationItem): void {
     const isIneq = this.engine.detectInequality(item.text);
     if (isIneq) {
       item.isInequality = true;
+      item.isEquality = false;
       item.inequalityOp = this.engine.getInequalityOperator();
       item.valid = true;
       item.tokens = [];
-      // 快照引擎内部分析出的左右 token，避免引擎状态被后续方程覆盖
       item.leftTokens = this.engine.getLeftTokens();
       item.rightTokens = this.engine.getRightTokens();
-    } else {
-      item.isInequality = false;
-      item.inequalityOp = '';
-      item.leftTokens = [];
-      item.rightTokens = [];
-      item.tokens = this.engine.parseToTokens(item.text);
-      item.valid = this.engine.validateTokens(item.tokens);
+      item.eqLeftTokens = [];
+      item.eqRightTokens = [];
+      item.verticalX = NaN;
+      item.horizontalY = NaN;
+      return;
     }
+    item.isInequality = false;
+    item.inequalityOp = '';
+    item.leftTokens = [];
+    item.rightTokens = [];
+
+    const isEquality = this.engine.detectEquality(item.text);
+    if (isEquality) {
+      item.isEquality = true;
+      item.valid = this.engine.parseEquality(item.text);
+      item.tokens = [];
+      item.eqLeftTokens = this.engine.getEqLeftTokens();
+      item.eqRightTokens = this.engine.getEqRightTokens();
+      item.verticalX = NaN;
+      item.horizontalY = NaN;
+      return;
+    }
+
+    item.isEquality = false;
+    item.eqLeftTokens = [];
+    item.eqRightTokens = [];
+
+    // x = 常数（垂直线）
+    const vx = this.engine.detectVerticalLine(item.text);
+    if (!isNaN(vx)) {
+      item.valid = true;
+      item.verticalX = vx;
+      item.horizontalY = NaN;
+      return;
+    }
+
+    // y = 常数（水平线）
+    const hy = this.engine.detectHorizontalLine(item.text);
+    if (!isNaN(hy)) {
+      item.valid = true;
+      item.verticalX = NaN;
+      item.horizontalY = hy;
+      return;
+    }
+
+    // 普通函数
+    item.verticalX = NaN;
+    item.horizontalY = NaN;
+    item.tokens = this.engine.parseToTokens(item.text);
+    item.valid = this.engine.validateTokens(item.tokens);
   }
 
   // ============ 回调：方程行编辑 ============
@@ -363,7 +417,7 @@ export struct GraphingView {
       case 'log': return 'log(';
       case 'ln': return 'ln(';
       case '(−)': return '-';
-      case '=': return '';
+      case '=': return '=';
       case '×': return '*';
       case '÷': return '/';
       case '−': return '-';
@@ -929,10 +983,119 @@ export struct GraphingView {
       if (!item.visible || !item.valid) return;
       if (item.isInequality) {
         this.drawInequalityRegion(ctx, w, h, item);
+      } else if (item.isEquality) {
+        this.drawEqualityCurve(ctx, w, h, item);
+      } else if (!isNaN(item.verticalX)) {
+        this.drawVerticalLine(ctx, w, h, item);
+      } else if (!isNaN(item.horizontalY)) {
+        this.drawHorizontalLine(ctx, w, h, item);
       } else {
         this.drawCurve(ctx, w, h, item);
       }
     });
+  }
+
+  /** 绘制 x = 常数 垂直线 */
+  private drawVerticalLine(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
+    const vp = this.viewport;
+    if (item.verticalX < vp.xMin || item.verticalX > vp.xMax) return;
+    const sx = this.worldToScreenX(item.verticalX, w);
+    ctx.strokeStyle = item.color();
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(sx, 0);
+    ctx.lineTo(sx, h);
+    ctx.stroke();
+  }
+
+  /** 绘制 y = 常数 水平线 */
+  private drawHorizontalLine(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
+    const vp = this.viewport;
+    if (item.horizontalY < vp.yMin || item.horizontalY > vp.yMax) return;
+    const sy = this.worldToScreenY(item.horizontalY, h);
+    ctx.strokeStyle = item.color();
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, sy);
+    ctx.lineTo(w, sy);
+    ctx.stroke();
+  }
+
+  /**
+   * 隐式等式绘图：使用网格采样 + 符号变化定位零点（marching squares 简化版）。
+   * 对每个网格单元，若四角 f 值符号不同则在该边上线性插值求零点，绘制线段。
+   */
+  private drawEqualityCurve(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
+    const vp = this.viewport;
+    const color = item.color();
+    const cellPx = 6; // 网格单元像素尺寸，越小越精细
+    const cols = Math.ceil(w / cellPx);
+    const rows = Math.ceil(h / cellPx);
+    const dx = (vp.xMax - vp.xMin) / cols;
+    const dy = (vp.yMax - vp.yMin) / rows;
+
+    // 预计算网格角点 f 值（f = left - right）
+    const grid: number[][] = [];
+    for (let r = 0; r <= rows; r++) {
+      grid[r] = [];
+      for (let c = 0; c <= cols; c++) {
+        const wx = vp.xMin + c * dx;
+        const wy = vp.yMax - r * dy;
+        const f = this.engine.evaluateEqualityAt(item.eqLeftTokens, item.eqRightTokens, wx, wy);
+        grid[r][c] = (isFinite(f) && !isNaN(f)) ? f : NaN;
+      }
+    }
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+
+    // 对每个单元的四条边检查符号变化并插值
+    const lerp = (a: number, b: number, fa: number, fb: number): number => {
+      const t = fa / (fa - fb);
+      return a + t * (b - a);
+    };
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const f00 = grid[r][c];       // 左上
+        const f10 = grid[r][c + 1];   // 右上
+        const f01 = grid[r + 1][c];   // 左下
+        const f11 = grid[r + 1][c + 1]; // 右下
+        if (isNaN(f00) || isNaN(f10) || isNaN(f01) || isNaN(f11)) continue;
+
+        const px0 = c * cellPx;
+        const py0 = r * cellPx;
+        const px1 = px0 + cellPx;
+        const py1 = py0 + cellPx;
+
+        const points: number[][] = [];
+        // 上边：f00 - f10
+        if ((f00 < 0) !== (f10 < 0)) {
+          points.push([lerp(px0, px1, f00, f10), py0]);
+        }
+        // 右边：f10 - f11
+        if ((f10 < 0) !== (f11 < 0)) {
+          points.push([px1, lerp(py0, py1, f10, f11)]);
+        }
+        // 下边：f01 - f11
+        if ((f01 < 0) !== (f11 < 0)) {
+          points.push([lerp(px0, px1, f01, f11), py1]);
+        }
+        // 左边：f00 - f01
+        if ((f00 < 0) !== (f01 < 0)) {
+          points.push([px0, lerp(py0, py1, f00, f01)]);
+        }
+
+        // 通常 2 个交点，画线段；退化情况（4 个点）跳过
+        if (points.length >= 2) {
+          ctx.moveTo(points[0][0], points[0][1]);
+          ctx.lineTo(points[1][0], points[1][1]);
+        }
+      }
+    }
+
+    ctx.stroke();
   }
 
   /**

@@ -436,12 +436,12 @@ export class FunctionPlotterEngine {
 
   /**
    * 检测并解析不等式表达式
-   * 支持: <, >, ≤, ≥ (<=, >=)
+   * 支持: <, >, ≤, ≥ (<=, >=) 及其 unicode 形式
    * 返回 true 如果是不等式
    */
   detectInequality(expr: string): boolean {
-    // 查找不等式符号
-    const operators = ['<=', '>=', '<', '>'];
+    // 查找不等式符号（包含 unicode ≤ ≥）
+    const operators = ['<=', '>=', '≤', '≥', '<', '>'];
     let opIndex = -1;
     let opLength = 0;
 
@@ -462,7 +462,9 @@ export class FunctionPlotterEngine {
     const leftExpr = expr.substring(0, opIndex).trim();
     const rightExpr = expr.substring(opIndex + opLength).trim();
 
-    this.inequalityOperator = expr.substring(opIndex, opIndex + opLength);
+    const rawOp = expr.substring(opIndex, opIndex + opLength);
+    // 统一映射到 ASCII 形式，供 evaluateInequalityAt 的 switch 匹配
+    this.inequalityOperator = (rawOp === '≤') ? '<=' : (rawOp === '≥') ? '>=' : rawOp;
     this.isInequalityMode = true;
 
     // 解析左右表达式
@@ -673,6 +675,110 @@ export class FunctionPlotterEngine {
       case '>=': return left >= right;
       default: return false;
     }
+  }
+
+  // ============ 等式（隐式函数）支持 ============
+
+  /**
+   * 检测表达式是否为含 y 的等式（x = f(y) 或隐式方程如 x^2+y^2=1）。
+   * 不含 y 变量、或 y= 前缀的普通函数式，返回 false（走普通 drawCurve 路径）。
+   */
+  detectEquality(expr: string): boolean {
+    const eqIdx = expr.indexOf('=');
+    if (eqIdx < 0) return false;
+    // 排除不等式（已由 detectInequality 处理）
+    if (expr[eqIdx - 1] === '<' || expr[eqIdx - 1] === '>' ||
+        expr[eqIdx + 1] === '=') return false;
+    const clean = expr.replace(/^y\s*=/i, '').replace(/^f\(x\)\s*=/i, '');
+    if (clean.indexOf('=') < 0) return false;
+    // 两侧都包含 y 变量 → 隐式等式（如 x=y, x^2+y^2=1）
+    const left = clean.substring(0, clean.indexOf('='));
+    const right = clean.substring(clean.indexOf('=') + 1);
+    const hasY = (s: string): boolean => /[yY]/.test(s.replace(/[^a-zA-Z]/g, ''));
+    return hasY(left) || hasY(right);
+  }
+
+  /**
+   * 检测是否为 x = 常数 形式（垂直线），返回该常数；否则返回 NaN。
+   */
+  detectVerticalLine(expr: string): number {
+    const eqIdx = expr.indexOf('=');
+    if (eqIdx < 0) return NaN;
+    const left = expr.substring(0, eqIdx).trim().toLowerCase();
+    const right = expr.substring(eqIdx + 1).trim();
+    if (left !== 'x') return NaN;
+    if (/[a-zA-Z]/.test(right)) return NaN; // 右侧含变量不是常数
+    const v = this.parseConstant(right);
+    return v;
+  }
+
+  /**
+   * 检测是否为 y = 常数 形式（水平线），返回该常数；否则返回 NaN。
+   */
+  detectHorizontalLine(expr: string): number {
+    const eqIdx = expr.indexOf('=');
+    if (eqIdx < 0) return NaN;
+    const left = expr.substring(0, eqIdx).trim().toLowerCase();
+    const right = expr.substring(eqIdx + 1).trim();
+    if (left !== 'y') return NaN;
+    if (/[a-zA-Z]/.test(right)) return NaN;
+    return this.parseConstant(right);
+  }
+
+  /** 解析常数表达式（不含变量），返回数值；含变量或解析失败返回 NaN */
+  private parseConstant(expr: string): number {
+    if (expr.length === 0) return NaN;
+    const tokens = this.tokenize(expr);
+    // 含变量则不是常数
+    if (tokens.some(t => t.type === 'variable')) return NaN;
+    try {
+      const result = this.evalAddSub(tokens, 0, 1);
+      return isFinite(result.value) && !isNaN(result.value) ? result.value : NaN;
+    } catch (_e) {
+      return NaN;
+    }
+  }
+
+  /**
+   * 解析等式两侧为 Token 列表，存入引擎的 eqLeft/eqRight。
+   * 返回 true 表示解析成功。
+   */
+  private eqLeftTokens: Token[] = [];
+  private eqRightTokens: Token[] = [];
+
+  parseEquality(expr: string): boolean {
+    let clean = expr.trim();
+    if (clean.startsWith('y=') || clean.startsWith('Y=')) {
+      clean = clean.substring(2);
+    }
+    const eqIdx = clean.indexOf('=');
+    if (eqIdx < 0) return false;
+    const leftStr = clean.substring(0, eqIdx);
+    const rightStr = clean.substring(eqIdx + 1);
+    try {
+      this.eqLeftTokens = this.tokenize(leftStr.trim());
+      this.eqRightTokens = this.tokenize(rightStr.trim());
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  getEqLeftTokens(): Token[] {
+    return this.eqLeftTokens;
+  }
+
+  getEqRightTokens(): Token[] {
+    return this.eqRightTokens;
+  }
+
+  /**
+   * 计算 f(x,y) = left - right 的值（隐式方程 f=0 的根轨迹即为曲线）。
+   */
+  evaluateEqualityAt(leftTokens: Token[], rightTokens: Token[], x: number, y: number): number {
+    const left = this.evalAddSubWithY(leftTokens, 0, x, y).value;
+    const right = this.evalAddSubWithY(rightTokens, 0, x, y).value;
+    return left - right;
   }
 
   // ============ 多函数支持 ============
