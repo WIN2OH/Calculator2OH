@@ -622,7 +622,7 @@ export struct GraphingView {
         builder: () => { this.categoryMenuContent('三角学'); },
         placement: Placement.Bottom,
         autoCancel: true,
-        popupColor: '#FFFFFF'
+        popupColor: $r('app.color.popup_background')
       })
       .onClick(() => {
         this.showTrigMenu = !this.showTrigMenu;
@@ -648,7 +648,7 @@ export struct GraphingView {
         builder: () => { this.categoryMenuContent('不等式'); },
         placement: Placement.Bottom,
         autoCancel: true,
-        popupColor: '#FFFFFF'
+        popupColor: $r('app.color.popup_background')
       })
       .onClick(() => {
         this.showIneqMenu = !this.showIneqMenu;
@@ -675,7 +675,7 @@ export struct GraphingView {
         builder: () => { this.categoryMenuContent('函数'); },
         placement: Placement.Bottom,
         autoCancel: true,
-        popupColor: '#FFFFFF'
+        popupColor: $r('app.color.popup_background')
       })
       .onClick(() => {
         this.showFuncMenu = !this.showFuncMenu;
@@ -745,7 +745,7 @@ export struct GraphingView {
           Button(this.trigShift ? '2ⁿᵈ' : '⁻¹')
             .fontSize(14)
             .fontColor($r('app.color.primary_text'))
-            .backgroundColor(this.trigShift ? '#CFE8FF' : '#FFFFFF')
+            .backgroundColor(this.trigShift ? $r('app.color.popup_highlight') : $r('app.color.popup_background'))
             .borderRadius(5)
             .layoutWeight(1)
             .width('100%')
@@ -753,7 +753,7 @@ export struct GraphingView {
           Button('hyp')
             .fontSize(14)
             .fontColor($r('app.color.primary_text'))
-            .backgroundColor(this.trigHyp ? '#CFE8FF' : '#FFFFFF')
+            .backgroundColor(this.trigHyp ? $r('app.color.popup_highlight') : $r('app.color.popup_background'))
             .borderRadius(5)
             .layoutWeight(1)
             .width('100%')

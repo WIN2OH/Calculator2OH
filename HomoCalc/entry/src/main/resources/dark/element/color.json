@@ -51,6 +51,14 @@
     {
       "name": "operator_panel_background",
       "value": "#1C1C1E"
+    },
+    {
+      "name": "popup_background",
+      "value": "#2B2B2B"
+    },
+    {
+      "name": "popup_highlight",
+      "value": "#1E4A6B"
     }
   ]
 }
