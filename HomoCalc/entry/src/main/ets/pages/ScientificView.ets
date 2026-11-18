@@ -10,6 +10,7 @@ export struct ScientificView {
   @Prop isDocked: boolean = false;
   @Prop isUltraWide: boolean = false;
   @Prop angleMode: string = 'DEG';
+  @Prop fEActive: boolean = false;
   @Prop scientificShift: boolean = false;
   @Prop trigShift: boolean = false;
   @Prop trigHyp: boolean = false;
@@ -387,20 +388,34 @@ export struct ScientificView {
       .width('100%');
 
       Row({ space: 14 }) {
-        Text(this.angleMode)
-          .fontSize(13)
-          .fontColor($r('app.color.muted_text'))
-          .padding({ left: 14, right: 8 })
-          .onClick(() => this.onToggleAngleMode());
-        Text('F-E')
-          .fontSize(13)
-          .fontColor($r('app.color.muted_text'))
-          .padding({ left: 8, right: 8 })
-          .onClick(() => this.onToggleScientificNotation());
+        Column({ space: 4 }) {
+          Text(this.angleMode)
+            .fontSize(13)
+            .fontColor($r('app.color.muted_text'))
+            .padding({ left: 14, right: 8 });
+        }
+        .onClick(() => this.onToggleAngleMode())
+        .accessibilityText('角度单位' + this.angleMode + '，点击切换');
+
+        Column({ space: 4 }) {
+          Text('F-E')
+            .fontSize(13)
+            .fontColor(this.fEActive ? $r('app.color.primary_text') : $r('app.color.muted_text'))
+            .fontWeight(this.fEActive ? FontWeight.Medium : FontWeight.Regular)
+            .padding({ left: 8, right: 8 });
+          Divider()
+            .color(this.fEActive ? $r('app.color.accent_color') : Color.Transparent)
+            .strokeWidth(2)
+            .width('100%');
+        }
+        .onClick(() => this.onToggleScientificNotation())
+        .accessibilityText(this.fEActive ? '科学计数法已开启，点击关闭' : '科学计数法已关闭，点击开启');
+
         Blank();
       }
-      .height(24)
-      .width('100%');
+      .height(28)
+      .width('100%')
+      .padding({ left: 14, right: 14 });
 
       Row({ space: 4 }) {
         Text('MC').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryClear()).accessibilityText(MEMORY_ACCESSIBILITY.clear);

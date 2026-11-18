@@ -51,6 +51,62 @@ export default function calculatorEngineTest() {
       expect(engine.getSnapshot().display).assertEqual('1.5707963268');
     });
 
+    it('supports gradian mode', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.setAngleMode('GRAD');
+      engine.press('1');
+      engine.press('0');
+      engine.press('0');
+      engine.pressScientific('sin');
+      expect(engine.getSnapshot().display).assertEqual('1');
+      engine.pressScientific('sin⁻¹');
+      expect(engine.getSnapshot().display).assertEqual('100');
+    });
+
+    it('enters exponent with exp key', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('1');
+      engine.press('.');
+      engine.press('5');
+      engine.pressScientific('exp');
+      expect(engine.getSnapshot().display).assertEqual('1.5e+0');
+      engine.press('3');
+      expect(engine.getSnapshot().display).assertEqual('1.5e+3');
+      engine.press('±');
+      expect(engine.getSnapshot().display).assertEqual('1.5e-3');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('0.0015');
+    });
+
+    it('commits exp entry on operator', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.pressScientific('exp');
+      engine.press('3');
+      engine.press('+');
+      engine.press('2');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('2002');
+    });
+
+    it('backspace exits exponent entry', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('7');
+      engine.pressScientific('exp');
+      expect(engine.getSnapshot().display).assertEqual('7.e+0');
+      engine.press('⌫');
+      expect(engine.getSnapshot().display).assertEqual('7');
+      engine.press('2');
+      expect(engine.getSnapshot().display).assertEqual('72');
+    });
+
+    it('exposes scientific notation flag', 0, () => {
+      const engine = new CalculatorEngine();
+      expect(engine.getSnapshot().scientificNotation).assertFalse();
+      engine.toggleScientificNotation();
+      expect(engine.getSnapshot().scientificNotation).assertTrue();
+    });
+
     it('calculates logarithm and factorial', 0, () => {
       const engine = new CalculatorEngine();
       engine.press('1');

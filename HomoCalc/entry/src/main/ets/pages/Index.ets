@@ -79,6 +79,7 @@ struct Index {
   @State currentMode: string = MODE_STANDARD;
   @State showSettings: boolean = false;
   @State angleMode: string = 'DEG';
+  @State isScientificNotation: boolean = false;
   @State scientificShift: boolean = false;
   @State trigShift: boolean = false;
   @State trigHyp: boolean = false;
@@ -449,6 +450,7 @@ struct Index {
           isDocked: this.isDocked,
           isUltraWide: this.isUltraWide,
           angleMode: this.angleMode,
+          fEActive: this.isScientificNotation,
           scientificShift: this.scientificShift,
           trigShift: this.trigShift,
           trigHyp: this.trigHyp,
@@ -603,7 +605,8 @@ struct Index {
   }
 
   private toggleAngleMode(): void {
-    const nextMode: string = this.angleMode === 'DEG' ? 'RAD' : 'DEG';
+    const modes: string[] = ['DEG', 'RAD', 'GRAD'];
+    const nextMode: string = modes[(modes.indexOf(this.angleMode) + 1) % modes.length];
     this.activeEngine().setAngleMode(nextMode);
     this.angleMode = nextMode;
   }
@@ -624,6 +627,7 @@ struct Index {
     this.pendingOperator = snapshot.pendingOperator;
     this.storedValue = snapshot.storedValue;
     this.waitingForOperand = snapshot.waitingForOperand;
+    this.isScientificNotation = snapshot.scientificNotation;
   }
 
   private clearMemory(): void {

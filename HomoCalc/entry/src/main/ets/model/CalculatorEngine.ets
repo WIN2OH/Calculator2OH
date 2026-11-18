@@ -8,6 +8,7 @@ export interface CalculatorSnapshot {
   pendingOperator: string;
   storedValue: number;
   waitingForOperand: boolean;
+  scientificNotation: boolean;
 }
 
 type UnaryOp = (value: number) => number;
@@ -54,6 +55,11 @@ export class CalculatorEngine {
   private unaryExprValue: string = '';
   private angleModeValue: string = 'DEG';
   private scientificNotationValue: boolean = false;
+  // exp 键：进入指数录入状态后，后续数字编辑指数部分（对齐 Windows 计算器）
+  private expEnteringValue: boolean = false;
+  private expMantissaValue: string = '';
+  private expExponentDigitsValue: string = '';
+  private expExponentNegativeValue: boolean = false;
   private exprTokens: string[] = [];
   private exprMode: boolean = false;
   private openGroups: number = 0;
@@ -120,7 +126,8 @@ export class CalculatorEngine {
       hasMemory: this.hasMemoryValue,
       pendingOperator: this.pendingOperatorValue,
       storedValue: this.storedValueValue,
-      waitingForOperand: this.waitingForOperandValue
+      waitingForOperand: this.waitingForOperandValue,
+      scientificNotation: this.scientificNotationValue
     };
   }
 
@@ -153,6 +160,11 @@ export class CalculatorEngine {
       this.setAngleMode(label);
       return;
     }
+    if (label === 'exp') {
+      this.beginExpEntry();
+      return;
+    }
+    this.commitExpEntry();
     if (label === 'π') {
       this.currentNumber = Math.PI;
       this.displayValue = this.format(this.currentNumber);
@@ -185,6 +197,7 @@ export class CalculatorEngine {
   }
 
   private openParenthesis(): void {
+    this.commitExpEntry();
     this.clearUnaryRecord();
     if (this.exprMode) {
       const last: string = this.exprTokens.length > 0 ? this.exprTokens[this.exprTokens.length - 1] : '';
@@ -445,6 +458,13 @@ export class CalculatorEngine {
       this.handleExprPress(label);
       return;
     }
+    if (this.expEnteringValue && label !== 'C' && label !== 'CE' && label !== '±' && label !== '⌫' && label !== '.') {
+      if (label.length === 1 && label >= '0' && label <= '9') {
+        this.pressExpDigit(label);
+        return;
+      }
+      this.commitExpEntry();
+    }
     if (label.length === 1 && label >= '0' && label <= '9') {
       this.displayValue = this.waitingForOperandValue || this.displayValue === '0' ? label : this.displayValue + label;
       this.currentNumber = Number(this.displayValue);
@@ -454,6 +474,7 @@ export class CalculatorEngine {
       return;
     }
     if (label === '.') {
+      if (this.expEnteringValue) return;
       if (this.waitingForOperandValue) {
         this.displayValue = '0.';
         this.currentNumber = 0;
@@ -468,6 +489,7 @@ export class CalculatorEngine {
     if (label === 'C') {
       // 最后一步是一元运算时，先把结算结果记入历史再清零
       this.commitUnaryHistory();
+      this.expEnteringValue = false;
       this.displayValue = '0';
       this.currentNumber = 0;
       this.expressionValue = '';
@@ -479,6 +501,7 @@ export class CalculatorEngine {
       return;
     }
     if (label === 'CE') {
+      this.exitExpEntry();
       this.displayValue = '0';
       this.currentNumber = 0;
       this.waitingForOperandValue = true;
@@ -487,6 +510,15 @@ export class CalculatorEngine {
       return;
     }
     if (label === '⌫') {
+      if (this.expEnteringValue) {
+        if (this.expExponentDigitsValue.length > 0) {
+          this.expExponentDigitsValue = this.expExponentDigitsValue.substring(0, this.expExponentDigitsValue.length - 1);
+          this.expCommitDisplay();
+        } else {
+          this.exitExpEntry();
+        }
+        return;
+      }
       this.displayValue = !this.waitingForOperandValue && this.displayValue.length > 1 ?
         this.displayValue.substring(0, this.displayValue.length - 1) : '0';
       this.currentNumber = Number(this.displayValue);
@@ -495,6 +527,11 @@ export class CalculatorEngine {
       return;
     }
     if (label === '±') {
+      if (this.expEnteringValue) {
+        this.expExponentNegativeValue = !this.expExponentNegativeValue;
+        this.expCommitDisplay();
+        return;
+      }
       if (this.displayValue !== '0') {
         this.displayValue = this.displayValue.startsWith('-') ? this.displayValue.substring(1) : '-' + this.displayValue;
         this.currentNumber = Number(this.displayValue);
@@ -535,7 +572,65 @@ export class CalculatorEngine {
     this.displayValue = this.format(this.currentNumber);
   }
 
+  private beginExpEntry(): void {
+    this.commitExpEntry();
+    const base: number = Number(this.displayValue);
+    this.expMantissaValue = isNaN(base) ? '0' : String(base);
+    if (!this.expMantissaValue.includes('.')) {
+      this.expMantissaValue += '.';
+    }
+    this.expExponentDigitsValue = '';
+    this.expExponentNegativeValue = false;
+    this.expEnteringValue = true;
+    this.expCommitDisplay();
+    this.lastPressWasOperatorValue = false;
+    this.clearUnaryRecord();
+  }
+
+  private expCommitDisplay(): void {
+    const sign: string = this.expExponentNegativeValue ? '-' : '+';
+    this.displayValue = this.expMantissaValue + 'e' + sign +
+      (this.expExponentDigitsValue === '' ? '0' : this.expExponentDigitsValue);
+  }
+
+  /** 结束指数录入：把 mantissa e exponent 结算为数值。未在录入状态时为空操作。 */
+  private commitExpEntry(): void {
+    if (!this.expEnteringValue) return;
+    const mantissa: number = Number(this.expMantissaValue);
+    const exponent: number = (this.expExponentNegativeValue ? -1 : 1) *
+      (this.expExponentDigitsValue === '' ? 0 : Number(this.expExponentDigitsValue));
+    this.expEnteringValue = false;
+    this.expMantissaValue = '';
+    this.expExponentDigitsValue = '';
+    this.expExponentNegativeValue = false;
+    this.currentNumber = isNaN(mantissa) ? 0 : mantissa * Math.pow(10, exponent);
+    this.displayValue = this.format(this.currentNumber);
+    this.waitingForOperandValue = true;
+  }
+
+  /** 退出指数录入但不结算，恢复为尾数原值。 */
+  private exitExpEntry(): void {
+    if (!this.expEnteringValue) return;
+    this.expEnteringValue = false;
+    this.displayValue = this.expMantissaValue.replace(/\.$/, '');
+    this.currentNumber = Number(this.displayValue);
+    this.expMantissaValue = '';
+    this.expExponentDigitsValue = '';
+    this.expExponentNegativeValue = false;
+    this.waitingForOperandValue = false;
+  }
+
+  private pressExpDigit(label: string): boolean {
+    if (!this.expEnteringValue) return false;
+    if (this.expExponentDigitsValue.length < 4) {
+      this.expExponentDigitsValue += label;
+      this.expCommitDisplay();
+    }
+    return true;
+  }
+
   memoryStore(): void {
+    this.commitExpEntry();
     const value: number = Number(this.displayValue);
     if (!isNaN(value)) {
       this.memoryValues.push(value);
@@ -556,6 +651,7 @@ export class CalculatorEngine {
   }
 
   memoryAdd(): void {
+    this.commitExpEntry();
     const value: number = Number(this.displayValue);
     if (!isNaN(value)) {
       if (this.memoryValues.length === 0) {
@@ -568,6 +664,7 @@ export class CalculatorEngine {
   }
 
   memorySubtract(): void {
+    this.commitExpEntry();
     const value: number = Number(this.displayValue);
     if (!isNaN(value)) {
       if (this.memoryValues.length === 0) {
@@ -581,6 +678,7 @@ export class CalculatorEngine {
 
   memoryRecall(): void {
     if (this.hasMemoryValue && this.memoryValues.length > 0) {
+      this.commitExpEntry();
       const value: number = this.memoryValues[this.memoryValues.length - 1];
       this.currentNumber = value;
       this.displayValue = this.format(value);
@@ -610,6 +708,7 @@ export class CalculatorEngine {
   restoreHistoryItem(index: number): void {
     const entry: string = this.historyValues[index];
     if (entry === undefined) return;
+    this.commitExpEntry();
     const separator: string = ' = ';
     const separatorIndex: number = entry.lastIndexOf(separator);
     if (separatorIndex >= 0) {
