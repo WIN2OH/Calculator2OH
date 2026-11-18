@@ -59,6 +59,10 @@
     {
       "name": "popup_highlight",
       "value": "#1E4A6B"
+    },
+    {
+      "name": "disabled_key_background",
+      "value": "#2F2F2F"
     }
   ]
 }

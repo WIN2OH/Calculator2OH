@@ -201,12 +201,12 @@ export struct ProgrammerView {
         overflow: TextOverflow.Clip
       })
       .fontColor(
-        !this.isKeyEnabled(display, send, kind) ? '#BBBBBB' :
-        kind === 'equals' ? '#FFFFFF' : '#1A1A1A'
+        !this.isKeyEnabled(display, send, kind) ? $r('app.color.muted_text') :
+        kind === 'equals' ? '#FFFFFF' : $r('app.color.primary_text')
       )
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
       .backgroundColor(
-        !this.isKeyEnabled(display, send, kind) ? '#F0F0F0' :
+        !this.isKeyEnabled(display, send, kind) ? $r('app.color.disabled_key_background') :
         kind === 'equals' ? this.accentColor :
         kind === 'operator' ? $r('app.color.function_background') :
         $r('app.color.key_background')
@@ -224,8 +224,8 @@ export struct ProgrammerView {
     Button('.')
       .layoutWeight(1)
       .fontSize(18)
-      .fontColor('#BBBBBB')
-      .backgroundColor('#F0F0F0')
+      .fontColor($r('app.color.muted_text'))
+      .backgroundColor($r('app.color.disabled_key_background'))
       .borderRadius(5)
       .height('100%')
       .enabled(false)
