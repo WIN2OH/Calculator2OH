@@ -80,7 +80,8 @@ devecocli ui layout --device <serial>                           # node bounds in
 
 Always rerun lint and build after modifying ArkTS or project configuration. `SDK/`,
 `command_line_tools/`, `oh_modules/`, `local.properties` and build outputs are Git-ignored
-and must exist locally.
+and must exist locally. `HomoCalc/build-profile.json5` is Git-ignored too: on a fresh clone, copy
+`build-profile.example.json5` to it and run `devecocli signature generate` before building.
 
 ### Verifying behavior
 
@@ -165,10 +166,10 @@ When adding ArkUI builders or helper methods, avoid naming methods `key`, becaus
 1. Keep HarmonyOS source changes under `HomoCalc/` and preserve the Windows source under `calculator/`
    as the reference.
 2. Do not commit DevEco SDK/toolchain directories, build outputs, caches, signing materials, or
-   generated previews. Root `.gitignore` already excludes these. `build-profile.json5` is tracked and
-   holds machine-specific auto-generated debug cert paths — regenerate locally with
-   `devecocli signature` instead of committing another machine's material, and never commit real
-   private keys, `.env`, or token files.
+   generated previews. Root `.gitignore` already excludes these. `HomoCalc/build-profile.json5` is
+   Git-ignored because it holds machine-local certificate paths and encrypted passwords — recreate it
+   from `HomoCalc/build-profile.example.json5` and run `devecocli signature generate` on each machine.
+   Never commit real private keys, `.env`, or token files.
 3. Prefer small commits grouped by feature: `feat: …`, `fix: …`, `refactor: …`, `test: …`.
    Commit messages in this repo are currently Chinese; match that style.
 4. After UI changes, verify on a real device or emulator (layout bounds + display text), not only

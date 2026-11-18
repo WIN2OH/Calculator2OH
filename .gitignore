@@ -15,6 +15,7 @@ HomoCalc/**/*.hqf
 HomoCalc/entry/.preview/
 
 # Local signing and machine-specific configuration
+HomoCalc/build-profile.json5
 *.p12
 *.p7b
 *.cer

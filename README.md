@@ -41,7 +41,7 @@ HarmonyOS 上的 Windows 计算器复刻。视觉与行为以 [Microsoft Calcula
 homocalc/
 ├── HomoCalc/                      # HarmonyOS 应用工程（ArkTS/ArkUI + Hvigor）
 │   ├── AppScope/app.json5         # 包名与 versionName / versionCode
-│   ├── build-profile.json5        # SDK 版本、签名配置、buildMode
+│   ├── build-profile.example.json5 # SDK 版本与 buildMode 模板（本机生成 build-profile.json5）
 │   └── entry/src/
 │       ├── main/ets/
 │       │   ├── pages/             # 视图层：Index（导航与状态）+ 各模式页面
@@ -63,15 +63,19 @@ homocalc/
 
 - DevEco Studio 命令行工具：`devecocli`（`npm i -g @deveco/deveco-cli` 或官方安装包），本仓库在 `HomoCalc/command_line_tools/` 本地存放了工具链。
 - HarmonyOS SDK `26.0.0`（本地放置在 `HomoCalc/SDK/`）。
-- `SDK/`、`command_line_tools/`、`local.properties`、`oh_modules/`、构建产物与签名文件均被 `.gitignore` 排除，需自行准备。
+- `SDK/`、`command_line_tools/`、`local.properties`、`build-profile.json5`、`oh_modules/`、构建产物与签名材料均被 `.gitignore` 排除，需自行准备。
 - 一台已连接的华为真机或模拟器（`devecocli device list` / `devecocli emulator` 查看）。
-- 调试签名：`HomoCalc/build-profile.json5` 的 `signingConfigs` 指向本机 `.ohos/config` 下的自动调试证书；换机器时用 `devecocli signature` 重新生成即可。仓库不包含真实签名私钥。
+- 调试签名：`HomoCalc/build-profile.json5` 保存本机证书路径与加密口令，因此不入库；仓库只提交不含签名材料的 `build-profile.example.json5` 模板。
 
 ## 快速开始
 
 以下命令都在 `HomoCalc/` 目录执行。
 
 ```bash
+# 首次克隆：从模板生成本机构建配置，并写入本机调试签名
+cp build-profile.example.json5 build-profile.json5
+devecocli signature generate
+
 # 安装依赖（oh_modules 不入库）
 ohpm install
 
