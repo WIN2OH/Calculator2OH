@@ -393,6 +393,10 @@ export struct ScientificView {
             .fontSize(13)
             .fontColor($r('app.color.muted_text'))
             .padding({ left: 14, right: 8 });
+          Divider()
+            .color(Color.Transparent)
+            .strokeWidth(2)
+            .width(20);
         }
         .onClick(() => this.onToggleAngleMode())
         .accessibilityText('角度单位' + this.angleMode + '，点击切换');
@@ -406,7 +410,7 @@ export struct ScientificView {
           Divider()
             .color(this.fEActive ? $r('app.color.accent_color') : Color.Transparent)
             .strokeWidth(2)
-            .width('100%');
+            .width(20);
         }
         .onClick(() => this.onToggleScientificNotation())
         .accessibilityText(this.fEActive ? '科学计数法已开启，点击关闭' : '科学计数法已关闭，点击开启');
