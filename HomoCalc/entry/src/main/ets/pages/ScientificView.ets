@@ -168,7 +168,7 @@ export struct ScientificView {
         Text($r('app.string.sci_trig'))
           .fontSize(15)
           .fontColor($r('app.color.secondary_text'));
-        Text('∨')
+        Text('󰃛')
           .fontSize(12)
           .fontColor($r('app.color.muted_text'));
       }
@@ -179,7 +179,12 @@ export struct ScientificView {
         builder: () => { this.trigFlyoutContent(); },
         placement: Placement.Bottom,
         autoCancel: true,
-        popupColor: '#F1F1F1'
+        popupColor: $r('app.color.popup_background'),
+        enableArrow: false,
+        radius:8,
+        systemMaterial:this.systemMaterial,
+        borderLinearGradient: {direction:GradientDirection.Left,colors:[[$r('app.color.button_outline'),0]]},
+        backgroundBlurStyle:BlurStyle.BACKGROUND_REGULAR
       });
 
       Row({ space: 6 }) {
@@ -189,7 +194,7 @@ export struct ScientificView {
         Text($r('app.string.sci_func'))
           .fontSize(15)
           .fontColor($r('app.color.secondary_text'));
-        Text('∨')
+        Text('󰃛')
           .fontSize(12)
           .fontColor($r('app.color.muted_text'));
       }
@@ -200,7 +205,12 @@ export struct ScientificView {
         builder: () => { this.funcFlyoutContent(); },
         placement: Placement.Bottom,
         autoCancel: true,
-        popupColor: '#F1F1F1'
+        popupColor: $r('app.color.popup_background'),
+        enableArrow: false,
+        radius:8,
+        systemMaterial:this.systemMaterial,
+        borderLinearGradient: {direction:GradientDirection.Left,colors:[[$r('app.color.button_outline'),0]]},
+        backgroundBlurStyle:BlurStyle.BACKGROUND_REGULAR
       });
       Blank();
     }
@@ -211,13 +221,15 @@ export struct ScientificView {
 
   @Builder
   trigFlyoutContent() {
-    Row({ space: 8 }) {
+    Row({ space: 6 }) {
       Column({ space: 6 }) {
         Button(this.trigShift ? '2ⁿᵈ' : '⁻¹')
           .fontSize(14)
           .fontColor(this.trigShift ? Color.White : $r('app.color.primary_text'))
           .backgroundColor(this.trigShift ? $r('app.color.accent_color') : $r('app.color.popup_background'))
           .borderRadius(5)
+          .borderColor(this.trigShift ? $r('app.color.accent_color') : $r('app.color.button_outline'))
+          .borderWidth(1)
           .layoutWeight(1)
           .width('100%')
           .onClick(() => {
@@ -228,6 +240,8 @@ export struct ScientificView {
           .fontColor(this.trigHyp ? Color.White : $r('app.color.primary_text'))
           .backgroundColor(this.trigHyp ? $r('app.color.accent_color') : $r('app.color.popup_background'))
           .borderRadius(5)
+          .borderColor(this.trigHyp ? $r('app.color.accent_color') : $r('app.color.button_outline'))
+          .borderWidth(1)
           .layoutWeight(1)
           .width('100%')
           .onClick(() => {
@@ -244,6 +258,8 @@ export struct ScientificView {
             .fontColor($r('app.color.primary_text'))
             .backgroundColor($r('app.color.card_background'))
             .borderRadius(5)
+            .borderColor($r('app.color.button_outline'))
+            .borderWidth(1)
             .layoutWeight(1)
             .width('100%')
             .onClick(() => this.onScientificKey(this.trigFunctionLabel(col), 'scientific'));
@@ -252,6 +268,8 @@ export struct ScientificView {
             .fontColor($r('app.color.primary_text'))
             .backgroundColor($r('app.color.card_background'))
             .borderRadius(5)
+            .borderColor($r('app.color.button_outline'))
+            .borderWidth(1)
             .layoutWeight(1)
             .width('100%')
             .onClick(() => this.onScientificKey(this.trigFunctionLabel(col + 3), 'scientific'));
@@ -261,7 +279,7 @@ export struct ScientificView {
       }, (col: number) => 'trigcol' + col.toString());
     }
     .padding(8)
-    .width(300)
+    .width(350)
     .height(96);
   }
 
@@ -275,6 +293,8 @@ export struct ScientificView {
             .fontColor($r('app.color.primary_text'))
             .backgroundColor($r('app.color.card_background'))
             .borderRadius(5)
+            .borderColor($r('app.color.button_outline'))
+            .borderWidth(1)
             .layoutWeight(1)
             .height('100%')
             .onClick(() => this.onFuncFlyoutKey(label));
@@ -288,6 +308,8 @@ export struct ScientificView {
             .fontSize(14)
             .fontColor($r('app.color.primary_text'))
             .backgroundColor($r('app.color.card_background'))
+            .borderColor($r('app.color.button_outline'))
+            .borderWidth(1)
             .borderRadius(5)
             .layoutWeight(1)
             .height('100%')

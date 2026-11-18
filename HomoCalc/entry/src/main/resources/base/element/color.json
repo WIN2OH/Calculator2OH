@@ -54,11 +54,11 @@
     },
     {
       "name": "button_outline",
-      "value": "#60808080"
+      "value": "#50808080"
     },
     {
       "name": "popup_background",
-      "value": "#FFFFFF"
+      "value": "#A0FFFFFF"
     },
     {
       "name": "popup_highlight",

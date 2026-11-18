@@ -963,7 +963,12 @@ export struct GraphingView {
         builder: () => { this.categoryMenuContent('三角学'); },
         placement: Placement.Bottom,
         autoCancel: true,
-        popupColor: $r('app.color.popup_background')
+        popupColor: $r('app.color.popup_background'),
+        enableArrow: false,
+        radius:8,
+        systemMaterial:this.systemMaterial,
+        borderLinearGradient: {direction:GradientDirection.Left,colors:[[$r('app.color.button_outline'),0]]},
+        backgroundBlurStyle:BlurStyle.BACKGROUND_REGULAR
       })
       .onClick(() => {
         this.showTrigMenu = !this.showTrigMenu;
@@ -989,7 +994,12 @@ export struct GraphingView {
         builder: () => { this.categoryMenuContent('不等式'); },
         placement: Placement.Bottom,
         autoCancel: true,
-        popupColor: $r('app.color.popup_background')
+        popupColor: $r('app.color.popup_background'),
+        enableArrow: false,
+        radius:8,
+        systemMaterial:this.systemMaterial,
+        borderLinearGradient: {direction:GradientDirection.Left,colors:[[$r('app.color.button_outline'),0]]},
+        backgroundBlurStyle:BlurStyle.BACKGROUND_REGULAR
       })
       .onClick(() => {
         this.showIneqMenu = !this.showIneqMenu;
@@ -1016,7 +1026,12 @@ export struct GraphingView {
         builder: () => { this.categoryMenuContent('函数'); },
         placement: Placement.Bottom,
         autoCancel: true,
-        popupColor: $r('app.color.popup_background')
+        popupColor: $r('app.color.popup_background'),
+        enableArrow: false,
+        radius:8,
+        systemMaterial:this.systemMaterial,
+        borderLinearGradient: {direction:GradientDirection.Left,colors:[[$r('app.color.button_outline'),0]]},
+        backgroundBlurStyle:BlurStyle.BACKGROUND_REGULAR
       })
       .onClick(() => {
         this.showFuncMenu = !this.showFuncMenu;
@@ -1088,6 +1103,8 @@ export struct GraphingView {
             .fontColor($r('app.color.primary_text'))
             .backgroundColor(this.trigShift ? $r('app.color.popup_highlight') : $r('app.color.popup_background'))
             .borderRadius(5)
+            .borderColor(this.trigHyp ? $r('app.color.popup_highlight') : $r('app.color.button_outline'))
+            .borderWidth(1)
             .layoutWeight(1)
             .width('100%')
             .onClick(() => { this.trigShift = !this.trigShift; });
@@ -1096,6 +1113,8 @@ export struct GraphingView {
             .fontColor($r('app.color.primary_text'))
             .backgroundColor(this.trigHyp ? $r('app.color.popup_highlight') : $r('app.color.popup_background'))
             .borderRadius(5)
+            .borderColor(this.trigHyp ? $r('app.color.popup_highlight') : $r('app.color.button_outline'))
+            .borderWidth(1)
             .layoutWeight(1)
             .width('100%')
             .onClick(() => { this.trigHyp = !this.trigHyp; });
@@ -1110,6 +1129,8 @@ export struct GraphingView {
               .fontColor($r('app.color.primary_text'))
               .backgroundColor($r('app.color.card_background'))
               .borderRadius(5)
+              .borderColor($r('app.color.button_outline'))
+              .borderWidth(1)
               .layoutWeight(1)
               .width('100%')
               .onClick(() => {
@@ -1123,6 +1144,8 @@ export struct GraphingView {
               .fontColor($r('app.color.primary_text'))
               .backgroundColor($r('app.color.card_background'))
               .borderRadius(5)
+              .borderColor($r('app.color.button_outline'))
+              .borderWidth(1)
               .layoutWeight(1)
               .width('100%')
               .onClick(() => {
@@ -1147,6 +1170,8 @@ export struct GraphingView {
             .fontColor($r('app.color.primary_text'))
             .backgroundColor($r('app.color.card_background'))
             .borderRadius(5)
+            .borderColor($r('app.color.button_outline'))
+            .borderWidth(1)
             .layoutWeight(1)
             .height(44)
             .onClick(() => {
@@ -1156,7 +1181,7 @@ export struct GraphingView {
         }, (i: number) => 'ineq' + i.toString());
       }
       .padding(8)
-      .width(240)
+      .width(280)
     } else {
       Row({ space: 8 }) {
         ForEach([0, 1, 2], (i: number) => {
@@ -1165,6 +1190,8 @@ export struct GraphingView {
             .fontColor($r('app.color.primary_text'))
             .backgroundColor($r('app.color.card_background'))
             .borderRadius(5)
+            .borderColor($r('app.color.button_outline'))
+            .borderWidth(1)
             .layoutWeight(1)
             .height(44)
             .onClick(() => {

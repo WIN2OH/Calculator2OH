@@ -411,9 +411,11 @@ struct Index {
           dateDiffDisplay: this.dateDiffDisplay,
           dateDiffTotalDays: this.dateDiffTotalDays,
           dateOffsetDisplay: this.dateOffsetDisplay,
-                    onToggleCalcType: () => {
-            this.dateCalcType = this.dateCalcType === 'diff' ? 'offset' : 'diff';
-            this.syncDateState();
+                    onSetCalcType: (type: string) => {
+            if (this.dateCalcType !== type) {
+              this.dateCalcType = type;
+              this.syncDateState();
+            }
           },
           onSetFrom: (d: Date) => {
             this.dateEngine.setFromDate(d);

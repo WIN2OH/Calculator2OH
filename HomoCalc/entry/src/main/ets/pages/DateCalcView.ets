@@ -11,7 +11,7 @@ export struct DateCalcView {
   @Prop dateDiffDisplay: string = '';
   @Prop dateDiffTotalDays: number = 0;
   @Prop dateOffsetDisplay: string = '';
-  onToggleCalcType: () => void = () => {};
+  onSetCalcType: (type: string) => void = (_type: string) => {};
   onSetFrom: (d: Date) => void = (_d: Date) => {};
   onSetTo: (d: Date) => void = (_d: Date) => {};
   onSetOffsetFrom: (d: Date) => void = (_d: Date) => {};
@@ -19,7 +19,6 @@ export struct DateCalcView {
   onSetMonthOffset: (v: number) => void = (_v: number) => {};
   onSetDayOffset: (v: number) => void = (_v: number) => {};
   onSetAdd: (isAdd: boolean) => void = (_isAdd: boolean) => {};
-  @State DateCalcTypeOnHover: boolean = false;
   @State DateFromOnHover: boolean = false;
   @State DateToOnHover: boolean = false;
 
@@ -77,6 +76,40 @@ export struct DateCalcView {
     .alignItems(HorizontalAlign.Start);
   }
 
+  @Builder
+  calcTypeMenuItem(type: string, label: ResourceStr) {
+    Row() {
+      Column()
+        .width(4)
+        .height(18)
+        .borderRadius(2)
+        .backgroundColor(this.dateCalcType === type ? $r('app.color.accent_color') : Color.Transparent);
+      Text(label)
+        .fontSize(14)
+        .fontColor($r('app.color.primary_text'))
+        .margin({ left: 10 })
+        .maxLines(1)
+        .textAlign(TextAlign.Start);
+    }
+    .width(230)
+    .height(36)
+    .padding({ left: 8, right: 12 })
+    .alignItems(VerticalAlign.Center)
+    .onClick(() => { this.onSetCalcType(type); })
+    .accessibilityText('选择计算类型：' + label);
+  }
+
+  @Builder
+  calcTypeMenu() {
+    Column() {
+      this.calcTypeMenuItem('diff', $r('app.string.date_diff'));
+      this.calcTypeMenuItem('offset', $r('app.string.date_offset'));
+    }
+    .padding(0)
+    .backgroundColor(Color.Transparent)
+    .borderRadius(8)
+  }
+
   build() {
     Column({ space: 16 }) {
       Row({ space: 8 }) {
@@ -86,16 +119,13 @@ export struct DateCalcView {
           .fontWeight(FontWeight.Medium)
           .padding({ left: 0, right: 10, top: 4, bottom: 4 })
           .backgroundColor(Color.Transparent)
-          .borderRadius(6)
-          .onClick(() => this.onToggleCalcType())
-          .accessibilityText('切换计算类型，当前' + (this.dateCalcType === 'diff' ? '日期差值' : '日期加减'));
+          .borderRadius(6);
         SymbolGlyph($r('sys.symbol.chevron_down'))
-          .onClick(() => this.onToggleCalcType())
           .fontColor([$r('app.color.primary_text')])
       }
       .padding({ left: 20, right: 20 })
-      .backgroundColor(this.DateCalcTypeOnHover ? $r('app.color.operator_panel_background') : Color.Transparent)
-      .onHover((hover: boolean) => { this.DateCalcTypeOnHover = hover; });
+      .bindMenu(this.calcTypeMenu,{backgroundColor:$r('app.color.card_background'),borderRadius:8,backgroundBlurStyle:BlurStyle.NONE})
+      .accessibilityText('切换计算类型，当前' + (this.dateCalcType === 'diff' ? '日期差值' : '日期加减'));
 
       if (this.dateCalcType === 'diff') {
         Column({ space: 16 }) {
