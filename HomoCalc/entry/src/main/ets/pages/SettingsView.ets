@@ -229,6 +229,8 @@ export struct SettingsView {
           }
           .backgroundColor($r('app.color.card_background'))
           .borderRadius(8)
+          .borderWidth(1)
+          .borderColor($r('app.color.button_outline'))
           .margin({ left: 16, right: 16 });
 
           Text($r('app.string.settings_language'))
@@ -260,6 +262,8 @@ export struct SettingsView {
           }
           .backgroundColor($r('app.color.card_background'))
           .borderRadius(8)
+          .borderWidth(1)
+          .borderColor($r('app.color.button_outline'))
           .margin({ left: 16, right: 16 });
 
           Text($r('app.string.settings_language_restart_hint'))
@@ -303,6 +307,8 @@ export struct SettingsView {
           }
           .backgroundColor($r('app.color.card_background'))
           .borderRadius(8)
+          .borderWidth(1)
+          .borderColor($r('app.color.button_outline'))
           .margin({ left: 16, right: 16 });
 
           Text($r('app.string.settings_feedback'))
