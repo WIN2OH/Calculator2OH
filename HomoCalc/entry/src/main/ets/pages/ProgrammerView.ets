@@ -8,140 +8,295 @@ export struct ProgrammerView {
   @Prop progBitWidth: number = 64;
   @Prop progHexEnabled: boolean = false;
   @Prop progBits: number[] = [];
+  @Prop progHexValue: string = '0';
+  @Prop progDecValue: string = '0';
+  @Prop progOctValue: string = '0';
+  @Prop progBinValue: string = '0';
   @Prop accentColor: Resource = $r('app.color.accent_color');
   onKey: (label: string, kind: string) => void = (_label: string, _kind: string) => {};
   onSetRadix: (radix: number) => void = (_radix: number) => {};
   onSetBitWidth: (width: number) => void = (_width: number) => {};
   onToggleBit: (bitPos: number) => void = (_bitPos: number) => {};
+  @State showBitGrid: boolean = false;
+  @State showBitwiseFlyout: boolean = false;
+  @State showShiftFlyout: boolean = false;
 
-  @Builder
-  radixButton(label: string, radix: number) {
-    Button(label)
-      .fontSize(13)
-      .fontColor(this.progRadix === radix ? '#FFFFFF' : '#333333')
-      .fontWeight(this.progRadix === radix ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(this.progRadix === radix ? this.accentColor : $r('app.color.key_background'))
-      .borderRadius(6)
-      .layoutWeight(1)
-      .height(34)
-      .onClick(() => this.onSetRadix(radix))
-      .accessibilityText('切换到' + label + '进制');
+  private bitWidthLabel(): string {
+    if (this.progBitWidth === 64) return 'QWORD';
+    if (this.progBitWidth === 32) return 'DWORD';
+    if (this.progBitWidth === 16) return 'WORD';
+    return 'BYTE';
   }
 
-  @Builder
-  bitWidthButton(label: string, width: number) {
-    Button(label)
-      .fontSize(12)
-      .fontColor(this.progBitWidth === width ? '#FFFFFF' : '#555555')
-      .fontWeight(this.progBitWidth === width ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(this.progBitWidth === width ? this.accentColor : $r('app.color.function_background'))
-      .borderRadius(6)
-      .layoutWeight(1)
-      .height(30)
-      .onClick(() => this.onSetBitWidth(width))
-      .accessibilityText('位宽' + width + '位');
+  private baseValue(label: string): string {
+    if (label === 'HEX') return this.progHexValue;
+    if (label === 'DEC') return this.progDecValue;
+    if (label === 'OCT') return this.progOctValue;
+    return this.progBinValue;
   }
 
+  /** 值在 builder 内部读取（this.progXxxValue），避免 @Builder 按值传参导致不刷新 */
   @Builder
-  bitFlipPanel() {
-    Column({ space: 3 }) {
-      ForEach(this.getBitFlipRows(), (row: number[], rowIndex: number) => {
-        Row({ space: 2 }) {
-          ForEach(row, (bitArrayIndex: number) => {
-            Text(this.progBits[bitArrayIndex] === 1 ? '1' : '0')
-              .fontSize(12)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(this.progBits[bitArrayIndex] === 1 ? '#FFFFFF' : '#999999')
-              .textAlign(TextAlign.Center)
-              .width(26)
-              .height(22)
-              .borderRadius(3)
-              .backgroundColor(this.progBits[bitArrayIndex] === 1 ? this.accentColor : '#EEEEEE')
-              .onClick(() => {
-                const bitPos: number = this.progBitWidth - 1 - bitArrayIndex;
-                this.onToggleBit(bitPos);
-              })
-              .accessibilityText('第' + (this.progBitWidth - bitArrayIndex) + '位，当前' + (this.progBits[bitArrayIndex] === 1 ? '1' : '0'));
-          }, (bitArrayIndex: number) => 'bit' + bitArrayIndex.toString());
-        }
-        .width('100%')
-        .justifyContent(FlexAlign.Center);
-      }, (row: number[], rowIndex: number) => 'bitrow' + rowIndex.toString());
+  baseRow(label: string, radix: number) {
+    Row({ space: 10 }) {
+      Column()
+        .width(3)
+        .height(18)
+        .borderRadius(2)
+        .backgroundColor(this.progRadix === radix ? this.accentColor : Color.Transparent);
+      Text(label)
+        .fontSize(13)
+        .fontColor($r('app.color.muted_text'))
+        .width(46);
+      Text(this.baseValue(label))
+        .fontSize(15)
+        .fontColor($r('app.color.primary_text'))
+        .layoutWeight(1)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis });
     }
     .width('100%')
-    .padding({ left: 8, right: 8, top: 2, bottom: 2 });
+    .height(30)
+    .padding({ left: 14, right: 14 })
+    .onClick(() => this.onSetRadix(radix))
+    .accessibilityText('切换到' + label + '进制，当前值' + this.baseValue(label));
   }
 
-  private getBitFlipRows(): number[][] {
-    const rows: number[][] = [];
-    const rowCount: number = this.progBitWidth / 8;
+  @Builder
+  viewToggleIcon(icon: Resource, label: string, isGridIcon: boolean, onSelect: () => void) {
+    Column({ space: 3 }) {
+      SymbolGlyph(icon)
+        .fontSize(18)
+        .fontColor([(isGridIcon === this.showBitGrid) ? $r('app.color.primary_text') : $r('app.color.muted_text')]);
+      Divider()
+        .color((isGridIcon === this.showBitGrid) ? this.accentColor : Color.Transparent)
+        .strokeWidth(2)
+        .width(16);
+    }
+    .width(40)
+    .onClick(() => onSelect())
+    .accessibilityText(label);
+  }
+
+  @Builder
+  flyoutHeader(title: string, builder: () => void) {
+    Row({ space: 6 }) {
+      Text(title)
+        .fontSize(15)
+        .fontColor($r('app.color.secondary_text'));
+      SymbolGlyph($r('sys.symbol.chevron_down'))
+        .fontSize(12)
+        .fontColor([$r('app.color.muted_text')]);
+    }
+    .onClick(() => {
+      if (title === '按位') {
+        this.showBitwiseFlyout = !this.showBitwiseFlyout;
+        this.showShiftFlyout = false;
+      } else {
+        this.showShiftFlyout = !this.showShiftFlyout;
+        this.showBitwiseFlyout = false;
+      }
+    })
+    .bindPopup(title === '按位' ? this.showBitwiseFlyout : this.showShiftFlyout, {
+      builder: builder,
+      placement: Placement.Bottom,
+      autoCancel: true,
+      popupColor: $r('app.color.popup_background'),
+      enableArrow: false,
+      radius: 8,
+      backgroundBlurStyle: BlurStyle.BACKGROUND_REGULAR
+    });
+  }
+
+  @Builder
+  bitwiseFlyoutContent() {
+    Column({ space: 6 }) {
+      Row({ space: 6 }) {
+        this.flyoutKey('And', 'bitwise');
+        this.flyoutKey('Or', 'bitwise');
+        this.flyoutKey('Xor', 'bitwise');
+      }
+      .layoutWeight(1)
+      .width('100%');
+      Row({ space: 6 }) {
+        this.flyoutKey('Not', 'bitwise');
+        this.flyoutKey('Nand', 'bitwise');
+        this.flyoutKey('Nor', 'bitwise');
+      }
+      .layoutWeight(1)
+      .width('100%');
+    }
+    .padding(8)
+    .width(240)
+    .height(96);
+  }
+
+  @Builder
+  shiftFlyoutContent() {
+    Column({ space: 6 }) {
+      Row({ space: 6 }) {
+        this.flyoutKey('Lsh', 'bitwise');
+        this.flyoutKey('Rsh', 'bitwise');
+        this.flyoutKey('Rol', 'bitwise');
+      }
+      .layoutWeight(1)
+      .width('100%');
+      Row({ space: 6 }) {
+        this.flyoutKey('Ror', 'bitwise');
+      }
+      .layoutWeight(1)
+      .width('100%');
+    }
+    .padding(8)
+    .width(200)
+    .height(96);
+  }
+
+  @Builder
+  flyoutKey(label: string, kind: string) {
+    Button(label)
+      .fontSize(14)
+      .fontColor($r('app.color.primary_text'))
+      .backgroundColor($r('app.color.card_background'))
+      .borderRadius(5)
+      .borderColor($r('app.color.button_outline'))
+      .borderWidth(1)
+      .layoutWeight(1)
+      .height('100%')
+      .onClick(() => {
+        this.showBitwiseFlyout = false;
+        this.showShiftFlyout = false;
+        this.onKey(label, kind);
+      })
+      .accessibilityText(label);
+  }
+
+  /** 键盘按键：display 为显示文本，send 为上报引擎的标签 */
+  @Builder
+  programmerKey(display: string, send: string, kind: string) {
+    Button(display)
+      .layoutWeight(1)
+      .fontSize(kind === 'equals' ? 22 : (kind === 'bitwise' ? 14 : 18))
+      .labelStyle({
+        maxLines: 1,
+        minFontSize: 11,
+        maxFontSize: kind === 'equals' ? 22 : (kind === 'bitwise' ? 14 : 18),
+        overflow: TextOverflow.Clip
+      })
+      .fontColor(
+        !this.isKeyEnabled(display, send, kind) ? '#BBBBBB' :
+        kind === 'equals' ? '#FFFFFF' : '#1A1A1A'
+      )
+      .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
+      .backgroundColor(
+        !this.isKeyEnabled(display, send, kind) ? '#F0F0F0' :
+        kind === 'equals' ? this.accentColor :
+        kind === 'operator' ? $r('app.color.function_background') :
+        $r('app.color.key_background')
+      )
+      .borderRadius(5)
+      .height('100%')
+      .enabled(this.isKeyEnabled(display, send, kind))
+      .onClick(() => this.onKey(send, kind))
+      .accessibilityText(display);
+  }
+
+  /** 小数点键在程序员模式永远禁用（灰色） */
+  @Builder
+  dotKey() {
+    Button('.')
+      .layoutWeight(1)
+      .fontSize(18)
+      .fontColor('#BBBBBB')
+      .backgroundColor('#F0F0F0')
+      .borderRadius(5)
+      .height('100%')
+      .enabled(false)
+      .accessibilityText('小数点，程序员模式下不可用');
+  }
+
+  /** 数字键按当前进制禁用（如 DEC 下 8/9、BIN 下 2-9）；其余键恒可用 */
+  private isKeyEnabled(display: string, send: string, kind: string): boolean {
+    if (kind !== 'number') return true;
+    const value: number = parseInt(send, 16);
+    if (isNaN(value)) return true;
+    return value < this.progRadix;
+  }
+
+  /** 位网格：每 4 位一组，组下方标签为组内最高 4 倍数位号（QWORD: 60,56,...,0） */
+  @Builder
+  bitGridPanel() {
+    Scroll() {
+      Column({ space: 8 }) {
+        ForEach(this.bitGridRows(), (row: number[][], rowIndex: number) => {
+          Row({ space: 10 }) {
+            ForEach(row, (group: number[]) => {
+              Column({ space: 2 }) {
+                Row({ space: 2 }) {
+                  ForEach(group, (arrayIndex: number) => {
+                    Text(this.progBits[arrayIndex] === 1 ? '1' : '0')
+                      .fontSize(12)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor(this.progBits[arrayIndex] === 1 ? '#FFFFFF' : $r('app.color.muted_text'))
+                      .textAlign(TextAlign.Center)
+                      .width(18)
+                      .height(26)
+                      .borderRadius(4)
+                      .backgroundColor(this.progBits[arrayIndex] === 1 ? this.accentColor : $r('app.color.function_background'))
+                      .onClick(() => {
+                        const bitPos: number = this.progBitWidth - 1 - arrayIndex;
+                        this.onToggleBit(bitPos);
+                      })
+                      .accessibilityText('第' + (this.progBitWidth - arrayIndex) + '位，当前' + (this.progBits[arrayIndex] === 1 ? '1' : '0'));
+                  }, (arrayIndex: number) => 'gridbit' + arrayIndex.toString());
+                }
+                Text(this.groupLabel(group))
+                  .fontSize(11)
+                  .fontColor($r('app.color.muted_text'))
+                  .width(78)
+                  .textAlign(TextAlign.Center);
+              }
+            }, (group: number[]) => 'gridgroup' + group[0].toString());
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.Center);
+        }, (row: number[][], rowIndex: number) => 'gridrow' + rowIndex.toString());
+      }
+      .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+      .width('100%');
+    }
+    .layoutWeight(1)
+    .width('100%')
+    .align(Alignment.Top);
+  }
+
+  private bitGridRows(): number[][][] {
+    const rows: number[][][] = [];
+    const nibbles: number = this.progBitWidth / 4;
+    const rowCount: number = Math.max(1, nibbles / 4);
+    let arrayIndex: number = 0;
     for (let r = 0; r < rowCount; r++) {
-      const row: number[] = [];
-      const start: number = r * 8;
-      for (let i = start; i < start + 8; i++) {
-        row.push(i);
+      const row: number[][] = [];
+      for (let g = 0; g < 4 && arrayIndex < nibbles * 4; g++) {
+        const group: number[] = [];
+        for (let b = 0; b < 4; b++) {
+          group.push(arrayIndex);
+          arrayIndex++;
+        }
+        row.push(group);
       }
       rows.push(row);
     }
     return rows;
   }
 
-  @Builder
-  programmerKey(label: string, kind: string) {
-    Button(label)
-      .layoutWeight(1)
-      .fontSize(kind === 'equals' ? 22 : (kind === 'bitwise' ? 13 : 18))
-      .labelStyle({
-        maxLines: 1,
-        minFontSize: 11,
-        maxFontSize: kind === 'equals' ? 22 : (kind === 'bitwise' ? 13 : 18),
-        overflow: TextOverflow.Clip
-      })
-      .fontColor(
-        (kind === 'number' && !this.isHexDigitEnabled(label)) ? '#BBBBBB' :
-        kind === 'equals' ? '#FFFFFF' : '#1A1A1A'
-      )
-      .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
-      .backgroundColor(
-        (kind === 'number' && !this.isHexDigitEnabled(label)) ? '#F0F0F0' :
-        kind === 'equals' ? this.accentColor :
-        kind === 'operator' ? $r('app.color.function_background') :
-        kind === 'bitwise' ? '#D6E8FA' : $r('app.color.key_background')
-      )
-      .borderRadius(5)
-      .height('100%')
-      .enabled(this.isHexDigitEnabled(label))
-      .onClick(() => this.onKey(label, kind))
-      .accessibilityText(label);
-  }
-
-  private isHexDigitEnabled(label: string): boolean {
-    if (label === 'A' || label === 'B' || label === 'C' || label === 'D' || label === 'E' || label === 'F') {
-      return this.progHexEnabled;
-    }
-    return true;
+  private groupLabel(group: number[]): string {
+    const highBit: number = this.progBitWidth - 1 - group[0];
+    return (Math.floor(highBit / 4) * 4).toString();
   }
 
   build() {
-    Column({ space: 6 }) {
-      Row({ space: 4 }) {
-        this.radixButton('HEX', 16);
-        this.radixButton('DEC', 10);
-        this.radixButton('OCT', 8);
-        this.radixButton('BIN', 2);
-      }
-      .width('100%')
-      .padding({ left: 12, right: 12 });
-
-      Row({ space: 4 }) {
-        this.bitWidthButton('QWORD', 64);
-        this.bitWidthButton('DWORD', 32);
-        this.bitWidthButton('WORD', 16);
-        this.bitWidthButton('BYTE', 8);
-      }
-      .width('100%')
-      .padding({ left: 12, right: 12 });
-
+    Column({ space: 4 }) {
       Column() {
         Text(this.progExpression)
           .fontSize(14)
@@ -162,94 +317,118 @@ export struct ProgrammerView {
       .width('100%')
       .padding({ left: 20, right: 20, top: 2, bottom: 2 });
 
-      this.bitFlipPanel();
-
-      Column({ space: 4 }) {
-        Row({ space: 4 }) {
-          this.programmerKey('And', 'bitwise');
-          this.programmerKey('Or', 'bitwise');
-          this.programmerKey('Xor', 'bitwise');
-          this.programmerKey('Not', 'bitwise');
-          this.programmerKey('Nand', 'bitwise');
-          this.programmerKey('Nor', 'bitwise');
-        }
-        .layoutWeight(1)
-        .width('100%');
-
-        Row({ space: 4 }) {
-          this.programmerKey('Rol', 'bitwise');
-          this.programmerKey('Ror', 'bitwise');
-          this.programmerKey('Lsh', 'bitwise');
-          this.programmerKey('Rsh', 'bitwise');
-          this.programmerKey('CE', 'operator');
-          this.programmerKey('C', 'operator');
-        }
-        .layoutWeight(1)
-        .width('100%');
-
-        Row({ space: 4 }) {
-          this.programmerKey('A', 'number');
-          this.programmerKey('B', 'number');
-          this.programmerKey('(', 'operator');
-          this.programmerKey(')', 'operator');
-          this.programmerKey('mod', 'operator');
-          this.programmerKey('⌫', 'operator');
-        }
-        .layoutWeight(1)
-        .width('100%');
-
-        Row({ space: 4 }) {
-          this.programmerKey('C', 'number');
-          this.programmerKey('D', 'number');
-          this.programmerKey('7', 'number');
-          this.programmerKey('8', 'number');
-          this.programmerKey('9', 'number');
-          this.programmerKey('÷', 'operator');
-        }
-        .layoutWeight(1)
-        .width('100%');
-
-        Row({ space: 4 }) {
-          this.programmerKey('E', 'number');
-          this.programmerKey('F', 'number');
-          this.programmerKey('4', 'number');
-          this.programmerKey('5', 'number');
-          this.programmerKey('6', 'number');
-          this.programmerKey('×', 'operator');
-        }
-        .layoutWeight(1)
-        .width('100%');
-
-        Row({ space: 4 }) {
-          this.programmerKey('1', 'number');
-          this.programmerKey('2', 'number');
-          this.programmerKey('3', 'number');
-          this.programmerKey('±', 'operator');
-          this.programmerKey('.', 'operator');
-          this.programmerKey('−', 'operator');
-        }
-        .layoutWeight(1)
-        .width('100%');
-
-        Row({ space: 4 }) {
-          Button('0')
-            .fontSize(20)
-            .fontColor($r('app.color.primary_text'))
-            .fontWeight(FontWeight.Medium)
-            .backgroundColor($r('app.color.key_background'))
-            .borderRadius(5)
-            .layoutWeight(2)
-            .height('100%')
-            .onClick(() => this.onKey('0', 'number'));
-          this.programmerKey('+', 'operator');
-          this.programmerKey('=', 'equals');
-        }
-        .layoutWeight(1)
-        .width('100%');
+      Column({ space: 2 }) {
+        this.baseRow('HEX', 16);
+        this.baseRow('DEC', 10);
+        this.baseRow('OCT', 8);
+        this.baseRow('BIN', 2);
       }
-      .layoutWeight(1)
+      .width('100%');
+
+      Row({ space: 12 }) {
+        this.viewToggleIcon($r('sys.symbol.keyboard'), '键盘视图', false, () => {
+          this.showBitGrid = false;
+        });
+        this.viewToggleIcon($r('sys.symbol.dot_grid_2x2'), '位切换视图', true, () => {
+          this.showBitGrid = true;
+        });
+        Text(this.bitWidthLabel())
+          .fontSize(14)
+          .fontColor($r('app.color.primary_text'))
+          .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+          .borderRadius(6)
+          .backgroundColor($r('app.color.function_background'))
+          .onClick(() => {
+            const widths: number[] = [64, 32, 16, 8];
+            const next: number = widths[(widths.indexOf(this.progBitWidth) + 1) % widths.length];
+            this.onSetBitWidth(next);
+          })
+          .accessibilityText('位宽' + this.bitWidthLabel() + '，点击切换');
+        Blank();
+      }
+      .height(36)
       .width('100%')
-      .padding({ left: 12, right: 12, bottom: 8 });
+      .padding({ left: 14, right: 14 });
+
+      if (!this.showBitGrid) {
+        Row({ space: 18 }) {
+          this.flyoutHeader('按位', (): void => { this.bitwiseFlyoutContent(); });
+          this.flyoutHeader('移位', (): void => { this.shiftFlyoutContent(); });
+          Blank();
+        }
+        .height(28)
+        .width('100%')
+        .padding({ left: 14, right: 14 });
+      }
+
+      if (this.showBitGrid) {
+        this.bitGridPanel();
+      } else {
+        Column({ space: 4 }) {
+          Row({ space: 4 }) {
+            this.programmerKey('A', 'A', 'number');
+            this.programmerKey('«', 'Lsh', 'bitwise');
+            this.programmerKey('»', 'Rsh', 'bitwise');
+            this.programmerKey('C', 'C', 'operator');
+            this.programmerKey('⌫', '⌫', 'operator');
+          }
+          .layoutWeight(1)
+          .width('100%');
+
+          Row({ space: 4 }) {
+            this.programmerKey('B', 'B', 'number');
+            this.programmerKey('(', '(', 'operator');
+            this.programmerKey(')', ')', 'operator');
+            this.programmerKey('%', 'mod', 'operator');
+            this.programmerKey('÷', '÷', 'operator');
+          }
+          .layoutWeight(1)
+          .width('100%');
+
+          Row({ space: 4 }) {
+            this.programmerKey('C', 'C', 'number');
+            this.programmerKey('7', '7', 'number');
+            this.programmerKey('8', '8', 'number');
+            this.programmerKey('9', '9', 'number');
+            this.programmerKey('×', '×', 'operator');
+          }
+          .layoutWeight(1)
+          .width('100%');
+
+          Row({ space: 4 }) {
+            this.programmerKey('D', 'D', 'number');
+            this.programmerKey('4', '4', 'number');
+            this.programmerKey('5', '5', 'number');
+            this.programmerKey('6', '6', 'number');
+            this.programmerKey('−', '−', 'operator');
+          }
+          .layoutWeight(1)
+          .width('100%');
+
+          Row({ space: 4 }) {
+            this.programmerKey('E', 'E', 'number');
+            this.programmerKey('1', '1', 'number');
+            this.programmerKey('2', '2', 'number');
+            this.programmerKey('3', '3', 'number');
+            this.programmerKey('+', '+', 'operator');
+          }
+          .layoutWeight(1)
+          .width('100%');
+
+          Row({ space: 4 }) {
+            this.programmerKey('F', 'F', 'number');
+            this.programmerKey('±', '±', 'operator');
+            this.programmerKey('0', '0', 'number');
+            this.dotKey();
+            this.programmerKey('=', '=', 'equals');
+          }
+          .layoutWeight(1)
+          .width('100%');
+        }
+        .layoutWeight(1)
+        .width('100%')
+        .padding({ left: 12, right: 12, bottom: 8 });
+      }
     }
     .width('100%')
     .layoutWeight(1);

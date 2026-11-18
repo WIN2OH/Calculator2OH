@@ -94,6 +94,10 @@ struct Index {
   @State progBitWidth: number = 64;
   @State progHexEnabled: boolean = false;
   @State progBits: number[] = [];
+  @State progHexValue: string = '0';
+  @State progDecValue: string = '0';
+  @State progOctValue: string = '0';
+  @State progBinValue: string = '0';
   @State unitCategory: string = 'length';
   @State unitFrom: string = 'm';
   @State unitTo: string = 'ft';
@@ -367,7 +371,11 @@ struct Index {
                     onKey: (label: string, kind: string) => this.handleProgrammerKey(label, kind),
           onSetRadix: (radix: number) => this.setProgRadix(radix),
           onSetBitWidth: (width: number) => this.setProgBitWidth(width),
-          onToggleBit: (bitPos: number) => this.toggleProgBit(bitPos)
+          onToggleBit: (bitPos: number) => this.toggleProgBit(bitPos),
+          progHexValue: this.progHexValue,
+          progDecValue: this.progDecValue,
+          progOctValue: this.progOctValue,
+          progBinValue: this.progBinValue
         })
       } else if (this.currentMode === MODE_CONVERTER) {
         ConverterView({
@@ -877,6 +885,10 @@ struct Index {
     this.progBitWidth = snapshot.bitWidth;
     this.progHexEnabled = snapshot.hexEnabled;
     this.progBits = snapshot.bits;
+    this.progHexValue = snapshot.hexValue;
+    this.progDecValue = snapshot.decValue;
+    this.progOctValue = snapshot.octValue;
+    this.progBinValue = snapshot.binValue;
   }
 
   private setProgRadix(radix: number): void {

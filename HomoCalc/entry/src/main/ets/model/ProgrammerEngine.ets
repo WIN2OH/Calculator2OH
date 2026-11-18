@@ -6,6 +6,10 @@ export interface ProgrammerSnapshot {
   bitWidth: number;
   hexEnabled: boolean;
   bits: number[];
+  hexValue: string;
+  decValue: string;
+  octValue: string;
+  binValue: string;
 }
 
 interface ProgToken {
@@ -33,6 +37,7 @@ export class ProgrammerEngine {
   private waitingForExprOperand: boolean = false;
 
   getSnapshot(): ProgrammerSnapshot {
+    const value: bigint = this.currentDisplayValue();
     return {
       display: this.formatDisplay(),
       expression: this.expressionValue,
@@ -40,7 +45,11 @@ export class ProgrammerEngine {
       radix: this.radixValue,
       bitWidth: this.bitWidthValue,
       hexEnabled: this.radixValue === 16,
-      bits: this.toBitArray()
+      bits: this.toBitArray(),
+      hexValue: this.formatRadix(value, 16),
+      decValue: this.formatRadix(value, 10),
+      octValue: this.formatRadix(value, 8),
+      binValue: this.formatRadix(value, 2)
     };
   }
 
