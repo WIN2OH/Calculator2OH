@@ -349,6 +349,8 @@ export struct ProgrammerView {
           .height(20);
         Text(this.progRadix === 10 ? groupDecimalDigits(this.progDisplay) : this.progDisplay)
           .fontSize(34)
+          .minFontSize(12)
+          .maxFontSize(36)
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.primary_text'))
           .textAlign(TextAlign.End)
