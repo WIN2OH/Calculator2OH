@@ -11,11 +11,7 @@ export struct DateCalcView {
   @Prop dateDiffDisplay: string = '';
   @Prop dateDiffTotalDays: number = 0;
   @Prop dateOffsetDisplay: string = '';
-  @Prop showDatePicker: number = 0;
-  @Prop accentColor: Resource = $r('app.color.accent_color');
   onToggleCalcType: () => void = () => {};
-  onShowDatePicker: (which: number) => void = (_which: number) => {};
-  onHideDatePicker: () => void = () => {};
   onSetFrom: (d: Date) => void = (_d: Date) => {};
   onSetTo: (d: Date) => void = (_d: Date) => {};
   onSetOffsetFrom: (d: Date) => void = (_d: Date) => {};
@@ -32,6 +28,22 @@ export struct DateCalcView {
     const m = date.getMonth() + 1;
     const d = date.getDate();
     return `${y}年${m}月${d}日`;
+  }
+
+  private openDatePicker(which: number): void {
+    const selected: Date = which === 1 ? this.dateFrom : which === 2 ? this.dateTo : this.dateOffsetFrom;
+    CalendarPickerDialog.show({
+      selected: selected,
+      onAccept: (value: Date) => {
+        if (which === 1) {
+          this.onSetFrom(value);
+        } else if (which === 2) {
+          this.onSetTo(value);
+        } else {
+          this.onSetOffsetFrom(value);
+        }
+      }
+    });
   }
 
   private offsetOptions: SelectOption[] = [];
@@ -99,7 +111,7 @@ export struct DateCalcView {
               .borderRadius(6)
               .layoutWeight(0)
               .textAlign(TextAlign.Start)
-              .onClick(() => { this.onShowDatePicker(1); })
+              .onClick(() => { this.openDatePicker(1); })
               .accessibilityText('选择起始日期，当前' + this.formatDate(this.dateFrom));
           }
           .alignItems(HorizontalAlign.Start)
@@ -117,7 +129,7 @@ export struct DateCalcView {
               .borderRadius(6)
               .layoutWeight(0)
               .textAlign(TextAlign.Start)
-              .onClick(() => { this.onShowDatePicker(2); })
+              .onClick(() => { this.openDatePicker(2); })
               .accessibilityText('选择结束日期，当前' + this.formatDate(this.dateTo));
           }
           .alignItems(HorizontalAlign.Start)
@@ -147,27 +159,6 @@ export struct DateCalcView {
           .padding({ top: 12, bottom: 12 })
           .backgroundColor(Color.Transparent)
           .borderRadius(8);
-          if (this.showDatePicker > 0) {
-            DatePicker({
-              start: new Date(1, 0, 1),
-              end: new Date(9999, 11, 31),
-              selected: this.showDatePicker === 1 ? this.dateFrom : this.dateTo
-            })
-              .width('100%')
-              .onDateChange((value: Date) => {
-                if (this.showDatePicker === 1) {
-                  this.onSetFrom(value);
-                } else {
-                  this.onSetTo(value);
-                }
-              });
-            Button($r('app.string.date_confirm'))
-              .width('100%')
-              .fontSize(16)
-              .backgroundColor(this.accentColor)
-              .onClick(() => { this.onHideDatePicker(); })
-              .accessibilityText($r('app.string.a11y_date_confirm'));
-          }
         }
         .alignItems(HorizontalAlign.Start)
         .width('100%')
@@ -191,7 +182,7 @@ export struct DateCalcView {
             .padding({ left: 12, right: 12, top: 10, bottom: 10 })
             .borderRadius(4)
             .border({ width: 1, color: $r('app.color.divider_color') })
-            .onClick(() => { this.onShowDatePicker(3); })
+            .onClick(() => { this.openDatePicker(3); })
             .accessibilityText('选择开始日期，当前' + this.formatDate(this.dateOffsetFrom));
           }
           .width('100%')
@@ -251,23 +242,6 @@ export struct DateCalcView {
           }
           .width('100%')
           .margin({ top: 32 });
-          if (this.showDatePicker === 3) {
-            DatePicker({
-              start: new Date(1, 0, 1),
-              end: new Date(9999, 11, 31),
-              selected: this.dateOffsetFrom
-            })
-              .width('100%')
-              .onDateChange((value: Date) => {
-                this.onSetOffsetFrom(value);
-              });
-            Button($r('app.string.date_confirm'))
-              .width('100%')
-              .fontSize(16)
-              .backgroundColor(this.accentColor)
-              .onClick(() => { this.onHideDatePicker(); })
-              .accessibilityText($r('app.string.a11y_date_confirm'));
-          }
         }
         .padding({ left: 20, right: 20, bottom: 12 });
       }

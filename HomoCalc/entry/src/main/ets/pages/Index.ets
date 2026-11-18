@@ -112,7 +112,6 @@ struct Index {
   @State dateDiffDisplay: string = '';
   @State dateDiffTotalDays: number = 0;
   @State dateOffsetDisplay: string = '';
-  @State showDatePicker: number = 0;
   @State showSideBar: boolean = false;
   @State appTheme: string = '系统';
   @State appLanguage: LanguageSetting = 'auto';
@@ -412,13 +411,10 @@ struct Index {
           dateDiffDisplay: this.dateDiffDisplay,
           dateDiffTotalDays: this.dateDiffTotalDays,
           dateOffsetDisplay: this.dateOffsetDisplay,
-          showDatePicker: this.showDatePicker,
                     onToggleCalcType: () => {
             this.dateCalcType = this.dateCalcType === 'diff' ? 'offset' : 'diff';
             this.syncDateState();
           },
-          onShowDatePicker: (which: number) => { this.showDatePicker = which; },
-          onHideDatePicker: () => { this.showDatePicker = 0; },
           onSetFrom: (d: Date) => {
             this.dateEngine.setFromDate(d);
             this.dateFrom = d;
