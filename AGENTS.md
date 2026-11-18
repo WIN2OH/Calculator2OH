@@ -1,83 +1,113 @@
 # Agent Handoff Guide
 
+`README.md` is the user-facing project description. This file is the working guide for coding
+agents; keep both in sync when the architecture changes.
+
 ## Project overview
 
 `homocalc` is a Windows Calculator to HarmonyOS migration project.
 
 - `HomoCalc/` — HarmonyOS application project (ArkTS/ArkUI, DevEco/Hvigor).
-- `calculator/` — Windows Calculator reference implementation, including XAML, C++ engine, view models, tests, and resources.
+- `calculator/` — Windows Calculator reference implementation (XAML, C++ engine, view models,
+  tests, resources). Treat as read-only.
+- `docs/` — field-by-field migration specs (`unit-converter-spec.md`, `date-calculator-spec.md`).
+- `Reference/` — local Windows UI screenshots, Git-ignored.
+- `.dsh/skills/` — project agent skills (`harmonyos-sys-symbol-lookup`, `gitee-release`).
 - Repository root — Git root and the recommended working directory.
 
-The current migration target is to reproduce the Windows Calculator UI and behavior in HarmonyOS. The following modes are implemented:
+The migration target is to reproduce the Windows Calculator UI and behavior in HarmonyOS.
 
-| Mode | Sidebar entry | Entry component |
-|------|---------------|-----------------|
-| Standard | 标准 | `StandardView` |
-| Scientific | 科学 | `ScientificView` |
-| Programmer | 程序员 | `ProgrammerView` |
-| Graphing | 函数绘图 | `GraphingView` |
-| Unit Converter | 转换器 (12 sub-categories) | `ConverterView` |
-| Date Calculator | 日期计算 | `DateCalcView` |
-| Currency | 货币 | `CurrencyConverterView` |
-| Settings | 设置 | `SettingsView` |
+| Mode | Sidebar entry | View component | Engine in `entry/src/main/ets/model/` |
+|------|---------------|----------------|----------------------------------------|
+| Standard | 标准 | `StandardView` | `CalculatorEngine` |
+| Scientific | 科学 | `ScientificView` | `CalculatorEngine` (separate instance) |
+| Graphing | 绘图 | `GraphingView` | `FunctionPlotterEngine` |
+| Programmer | 程序员 | `ProgrammerView` | `ProgrammerEngine` |
+| Date Calculator | 日期计算 | `DateCalcView` | `DateCalcEngine` |
+| Unit Converter | 转换器 (12 categories) | `ConverterView` | `UnitConverterEngine` |
+| Currency | 货币 | `CurrencyConverterView` | `CurrencyConverterEngine` + `CurrencyData` |
+| Settings | 设置 | `SettingsView` | — |
 
-`Index.ets` owns sidebar navigation (`SideBarContainer` + Overlay), mode state flags
-(`scientificMode`, `programmerMode`, `converterMode`, `dateMode`, `currencyMode`,
-`graphingMode`, `settingsMode`), and routes to the matching entry component.
+Navigation is data-driven: `Index.ets` keeps a single `currentMode` string plus
+`MODE_DESCRIPTORS` (label / `sys.symbol` icon / `hasHistoryPane`) and routes with
+`modeIsActive(key)` and one `currentMode === …` branch chain. The old per-mode booleans
+(`scientificMode`, `programmerMode`, …) are gone — do not reintroduce them.
 
 ## Current implementation status
 
-The HarmonyOS app currently contains a working Standard calculator page in:
+Two-layer architecture:
 
-`HomoCalc/entry/src/main/ets/pages/Index.ets`
+- `entry/src/main/ets/pages/` — rendering and state bridging. `Index.ets` (~980 lines) owns
+  `@State`, sidebar navigation, docked history/memory pane, theme/language persistence.
+- `entry/src/main/ets/model/` — pure TypeScript engines with no ArkUI imports, so they can run
+  under Node. State is exposed through `getSnapshot()`-style result objects.
 
-Implemented UI/features:
+Implemented:
 
-- Windows-inspired Standard mode layout.
-- Header with menu/mode title and history affordance.
-- Right-aligned expression/result display.
-- Memory row: MC, MR, M+, M−, M▾.
-- Four-column keypad.
-- Number input, decimal point, sign toggle, backspace, CE, C.
-- Addition, subtraction, multiplication, division, equals.
-- Percentage, reciprocal, square, square root.
-- Basic in-memory history and memory operations.
+- Standard keypad with memory row (MC/MR/M+/M−/MS/M▾), `%`, `CE`, `C`, `⌫`, `±`, `1/x`, `x²`, `√x`.
+- Scientific keys incl. trig + hyperbolic via `2nd`/`⁻¹`/`hyp` flyouts, `ln`/`log`/`logᵧ`,
+  `xʸ`/`x!`/`10ˣ`/`2ˣ`/`eˣ`/`exp`, `abs`/`floor`/`ceil`/`rand`, `mod`, parenthesis expression mode,
+  `DEG`/`RAD`/`GRAD`, `DMS`, `F-E` scientific notation toggle.
+- Programmer mode: HEX/DEC/OCT/BIN, QWORD/DWORD/WORD/BYTE, clickable bit-flip panel,
+  And/Or/Xor/Not/Nand/Nor, Rol/Ror/Lsh/Rsh.
+- Graphing: multiple equations with per-equation color/visibility/delete, inequalities and
+  `y`-bearing equations, graph/expression view toggle, grid range and zoom controls.
+- Unit converter: 12 categories (volume, length, weight, temperature, energy, area, speed,
+  time, power, data, pressure, angle) with bidirectional pickers and supplementary results.
+- Date calculator (difference and add/subtract) and currency converter (static rates only).
+- History/memory panel — docked side pane on wide windows, half-modal sheet on narrow.
+- Responsive layout from `getWindowWidthBreakpoint()`: `isDocked` at WIDTH_MD/LG/XL,
+  `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
+- Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
+  language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
+- hypium unit tests in `entry/src/test/` — 6 suites, 152 `it()` cases wired by `List.test.ets`.
 
-The page has been built, installed, and visually checked on a connected Huawei Mate 60 Pro. The current implementation is intentionally a first migration slice; do not claim full Windows Calculator feature parity yet.
+Known gaps: live currency rates, full GraphControl parity (point tracing, parametric equations),
+state restore across process restart, and some hard-coded Chinese strings still outside resource files.
 
 ## Build and validation
 
 Run commands from `HomoCalc/`:
 
 ```bash
-# Build the HarmonyOS project
-devecocli build
-
-# Run ArkTS lint
-devecocli check lint entry/src/main/ets/pages/Index.ets
-
-# List devices
+devecocli build                                                 # build
+devecocli check lint entry/src/main/ets                         # ArkTS lint (whole ets tree)
 devecocli device list
-
-# Build, install, and launch on a device
-devecocli run --device <device-serial-or-name>
-
-# Capture a device screenshot; destination must not already exist
-devecocli ui screenshot --device <device-serial-or-name> --path ./preview.png
+devecocli run --device <device-serial-or-name>                  # build + install + launch
+devecocli ui screenshot --device <serial> --path ./preview.png  # destination must not exist
+devecocli ui layout --device <serial>                           # node bounds in device space
 ```
 
-The project has previously passed `devecocli build` and ArkTS lint with no errors. Always rerun both after modifying ArkTS or project configuration.
+Always rerun lint and build after modifying ArkTS or project configuration. `SDK/`,
+`command_line_tools/`, `oh_modules/`, `local.properties` and build outputs are Git-ignored
+and must exist locally.
+
+### Verifying behavior
+
+Two complementary loops — prefer the cheap one first, then confirm on device:
+
+1. **Node harness for engines.** `model/*.ets` files have no ArkUI imports, so copy the file to a
+   temp dir as `.ts`, import it from a `.mts` script, and run it under Node 24+ (type stripping is
+   on by default). Drive the public API (`press`, `pressScientific`, `pressParenthesis`,
+   `getSnapshot()`) and assert on snapshot fields. Keep the copy outside the repo and delete it
+   afterwards. This is far faster than device clicking and catches real engine bugs.
+2. **Device/emulator for UI.** Take tap coordinates from `devecocli ui layout` bounds (device space),
+   never from a screenshot — screenshots are downscaled non-uniformly. Flyouts only appear under
+   `--all-windows`, so dump layout after opening a popup before clicking its items, and re-check
+   layout after critical clicks (`C`, `=`, mode switch) because emulator clicks can be dropped.
+
+`devecocli` has no `test` subcommand; the hypium tests in `entry/src/test/` run inside DevEco Studio.
 
 ## Versioning
 
 App version is date-based and lives in `HomoCalc/AppScope/app.json5`:
 
-- `versionName` — `YY.MM.DD.NNN`, e.g. `26.11.14.001`
+- `versionName` — `YY.MM.DD.NNN`, e.g. `26.11.17.001`
   - `YY` — last two digits of the year (`26` = 2026)
   - `MM` — zero-padded month (`01`–`12`)
   - `DD` — zero-padded day of month (`01`–`31`)
   - `NNN` — build sequence for that calendar day, starting at `001` (`002`, `003`, …)
-- `versionCode` — the same digits as one integer without separators: `26|11|14|001` → `261114001`.
+- `versionCode` — the same digits as one integer without separators: `26|11|17|001` → `261117001`.
   Must stay within `1..2147483647`; this encoding is safe until year 2100+.
 - `buildVersion` — build sequence as a plain integer **without leading zeros** (`"1"`, `"2"`, …).
   The schema (`^(?=.{1,18}$)(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){0,2}$`) rejects `"001"`.
@@ -86,16 +116,16 @@ Compute today's version (bash, run from the repo root):
 
 ```bash
 D=$(date +%y.%m.%d); echo "versionName=$D.001  versionCode=$(date +%y%m%d)001"
-# 26.11.14 -> versionName=26.11.14.001  versionCode=261114001
+# 26.11.17 -> versionName=26.11.17.001  versionCode=261117001
 ```
 
 When bumping on the same day, increment `NNN` and the trailing three digits of `versionCode` together
-(`26.11.14.002` / `261114002`), never reuse a published pair.
+(`26.11.17.002` / `261117002`), never reuse a published pair.
 
 ### Publishing a release
 
-Releases are published to Gitee through the `gitee-release` skill (OpenAPI, no browser). The tag is
-`v<versionName>` (e.g. `v26.11.14.001`) and the attached asset is the signed HAP:
+Releases are published to Gitee through the `.dsh/skills/gitee-release.md` skill (OpenAPI, no
+browser). The tag is `v<versionName>` (e.g. `v26.11.17.001`) and the attached asset is the signed HAP:
 
 `HomoCalc/entry/build/default/outputs/default/entry-default-signed.hap`
 
@@ -107,19 +137,24 @@ and push the tag → `POST /repos/{owner}/{repo}/releases` → `POST .../release
 
 Use the Windows implementation as the visual and behavioral reference:
 
-- `calculator/src/Calculator/Views/MainPage.xaml`
-- `calculator/src/Calculator/Views/Calculator.xaml`
-- `calculator/src/Calculator/Views/NumberPad.xaml`
-- `calculator/src/Calculator/Views/CalculatorStandardOperators.xaml`
-- `calculator/src/Calculator/Views/HistoryList.xaml`
-- `calculator/src/Calculator/Views/Memory.xaml`
+- `calculator/src/Calculator/Views/MainPage.xaml` — navigation, docked panel, width breakpoints
+- `calculator/src/Calculator/Views/Calculator.xaml`, `NumberPad.xaml`, `CalculatorStandardOperators.xaml`
+- `calculator/src/Calculator/Views/CalculatorScientificOperators.xaml`, `CalculatorScientificAngleButtons.xaml`
+- `calculator/src/Calculator/Views/CalculatorProgrammer*.xaml`
+- `calculator/src/Calculator/Views/HistoryList.xaml`, `Memory.xaml`, `SupplementaryResults.xaml`
+- `calculator/src/Calculator/Views/UnitConverter.xaml` + `Calculator.ViewModels/UnitConverterViewModel.cs`
+- `calculator/src/Calculator/Views/DateCalculator.xaml` + `Calculator.ViewModels/Common/DateCalculator.cs`
+- `calculator/src/Calculator/Views/GraphingCalculator/` + `calculator/src/GraphControl`
+- `calculator/src/CalcManager/` — evaluation semantics (`CEngine/scicomm.cpp` `NPrecedenceOfOp`,
+  `CalculatorManager.cpp` history commits)
+- `calculator/src/Calculator/Resources/{en-US,zh-CN}/Resources.resw` — label text
 
 Preserve these design characteristics unless there is a platform-specific reason not to:
 
-- Light neutral page background.
+- Light neutral page background; dark palette under `resources/dark`.
 - Strong right alignment for expression/result text.
 - Four-column keypad with separate function/operator and number key treatments.
-- Blue equals key.
+- Blue equals key (`app.color.accent_color`).
 - Compact memory controls above the keypad.
 - Responsive layout for phone, tablet, and 2-in-1 devices.
 
@@ -127,17 +162,49 @@ When adding ArkUI builders or helper methods, avoid naming methods `key`, becaus
 
 ## Engineering rules
 
-1. Keep HarmonyOS source changes under `HomoCalc/` and preserve the Windows source under `calculator/` as the reference.
-2. Do not commit DevEco SDK/toolchain directories, build outputs, caches, signing materials, or generated previews. Root `.gitignore` already excludes these.
-3. Do not commit real signing credentials or machine-specific signing files.
-4. Prefer small commits grouped by feature, for example:
-   - `feat: add scientific calculator layout`
-   - `fix: correct keypad layout on phone`
-   - `test: validate standard calculator operations`
-5. After UI changes, verify on a real device or emulator and inspect a screenshot, not only the compiler output.
-6. For ArkUI `ForEach`, provide a key generator where practical to avoid performance lint warnings.
-7. Keep user-visible labels and UI behavior consistent with the Windows reference unless the HarmonyOS interaction model requires an explicit adaptation.
-8. To debug a specific page in isolation, temporarily set `@State tempShowGraphing: boolean = true` in `Index.ets` and route to the target view component instead of the standard `SideBarContainer`. Change `GraphingView()` to whichever view needs debugging (e.g. `ConverterView({ isDocked: this.isDocked })`). Revert to `false` before committing.
+1. Keep HarmonyOS source changes under `HomoCalc/` and preserve the Windows source under `calculator/`
+   as the reference.
+2. Do not commit DevEco SDK/toolchain directories, build outputs, caches, signing materials, or
+   generated previews. Root `.gitignore` already excludes these. `build-profile.json5` is tracked and
+   holds machine-specific auto-generated debug cert paths — regenerate locally with
+   `devecocli signature` instead of committing another machine's material, and never commit real
+   private keys, `.env`, or token files.
+3. Prefer small commits grouped by feature: `feat: …`, `fix: …`, `refactor: …`, `test: …`.
+   Commit messages in this repo are currently Chinese; match that style.
+4. After UI changes, verify on a real device or emulator (layout bounds + display text), not only
+   the compiler output.
+5. For ArkUI `ForEach`, always provide a key generator to avoid performance lint warnings.
+6. Keep user-visible labels and behavior consistent with the Windows reference unless the HarmonyOS
+   interaction model or an agreed product decision requires an explicit adaptation — then state the
+   divergence in the commit message and in README 已知差异.
+7. Extensibility is data-table driven. A new mode is a `MODE_DESCRIPTORS` entry plus its view; a new
+   unit/operator/category is a table entry in the relevant `model/` file. Do not add special-case
+   branches for labels or Chinese-text matching when a table field can carry the data.
+8. ArkTS constraints to respect: `@State` must live inside `@Component` structs (engines stay
+   stateless and pass data through parameters/results); object literals are not valid return types —
+   define explicit result classes; do not name builder/helper methods `key` because `CustomComponent`
+   already exposes `key`; ArkUI does not track state reads inside a callback prop, so read the
+   `@Prop` directly (or `void this.someProp;`) when a child must re-render on parent change.
+9. To isolate a page while debugging, temporarily point the `Index` body at the target view
+   (e.g. `ConverterView({ isDocked: this.isDocked })`) instead of the `SideBarContainer`, and revert
+   before committing. There is no `tempShowGraphing` flag any more.
+10. When a `sys.symbol.*` name fails with error `10903329 Unknown resource name`, use the
+    `.dsh/skills/harmonyos-sys-symbol-lookup.md` skill instead of guessing names.
+
+## History semantics (intentional divergence)
+
+History recording is user-specified product behavior, not Windows parity:
+
+- Binary calculations enter history only on `=`; chained operations accumulate into one entry with
+  the full expression (`1 × 2 × 3 = 6`).
+- Unary operations record the settled full expression in function notation (`sin(30) = 0.5`,
+  `x²(sin(30)) = 0.25`), both on `=` and when `C` commits.
+- `C` commits a trailing unary result only when the last press was unary and no binary operator is
+  pending; invalid results are never recorded; `=` then `C` must not duplicate the entry.
+- Expression (parenthesis) mode still records raw tokens, so unary text is not yet preserved there.
+
+Do not "correct" these toward Windows behavior without confirming with the user. Regression cases
+live in `entry/src/test/CalculatorEngine.test.ets`.
 
 ## Git and remote
 
@@ -145,7 +212,7 @@ The Git root is the repository root, not `HomoCalc/`.
 
 - Default branch: `main`.
 - Remote: `origin` → `https://gitee.com/system_administrator/homocalc.git`.
-- Push completed successfully for the current baseline.
+- Released tags: `v26.11.14.001` … `v26.11.17.001`.
 
 Typical workflow:
 
@@ -161,13 +228,14 @@ The original Windows Calculator directory previously contained its own nested `.
 
 ## Recommended next work
 
-1. Add a real history panel instead of displaying the latest history item in the expression area.
-2. Add responsive phone/tablet layouts matching the adaptive XAML states.
-3. Separate calculator state/evaluation logic from `Index.ets` into a reusable ArkTS model/service.
-4. Add unit tests for operator precedence, chained operations, divide-by-zero, decimal input, memory, and history.
-5. Migrate Scientific mode using `CalculatorScientificOperators.xaml` and `CalculatorScientificAngleButtons.xaml`.
-6. Migrate Programmer mode, unit/date conversion, settings, accessibility labels, and localization.
-7. Add a project README documenting DevEco prerequisites, SDK setup, signing, build, deployment, and the Windows-to-HarmonyOS mapping.
+1. Extract `drawGraph` out of `GraphingView.ets` (~1780 lines) into its own rendering module.
+2. Keep display tokens inside expression/parenthesis mode so unary text survives in history.
+3. Live currency rates (network + cache + staleness) to replace the static `CurrencyData` table.
+4. Move remaining hard-coded Chinese UI strings into `resources/{zh_CN,en_US}` and extend
+   `A11yLabels` coverage to graphing/programmer controls.
+5. Persist calculator state across restarts (Preferences or file) and per-mode memory restore.
+6. CI: lint + build + hypium test job; validation is currently manual per agent session.
+7. Graphing parity extras: point tracing, inequality shading polish, shared line styles.
 
 ## Handoff checklist
 
@@ -178,7 +246,7 @@ cd D:/DEV/homo/homocalc
 git status --short
 git log -3 --oneline
 cd HomoCalc
-devecocli check lint entry/src/main/ets/pages/Index.ets
+devecocli check lint entry/src/main/ets
 devecocli build
 ```
 
@@ -186,6 +254,6 @@ Record in the handoff message:
 
 - What was changed and why.
 - Exact files changed.
-- Build/lint/device verification results.
+- Lint/build results, which device or emulator was used, and the engine-level checks run.
 - Remaining known issues.
 - The next recommended task.

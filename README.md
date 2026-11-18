@@ -1,0 +1,155 @@
+# HomoCalc
+
+HarmonyOS 上的 Windows 计算器复刻。视觉与行为以 [Microsoft Calculator](https://github.com/microsoft/calculator) 为基准，用 ArkTS / ArkUI 重写界面层，用纯 TypeScript 重写计算引擎，运行在 HarmonyOS 手机、平板与 2-in-1 设备上。
+
+| | |
+|---|---|
+| 应用包名 | `com.win2homo.calc` |
+| 当前版本 | `26.11.17.001`（日期式版本号，见[版本与发布](#版本与发布)） |
+| 目标 SDK | HarmonyOS `26.0.0`（compatible = target） |
+| 设备类型 | `phone` / `tablet` / `2in1` |
+| 参考实现 | `calculator/`（Windows Calculator 源码，只读保留） |
+
+## 模式一览
+
+侧栏入口与代码位置的对应关系：
+
+| 模式 | 侧栏入口 | 视图组件 | 引擎（`entry/src/main/ets/model/`） |
+|------|----------|----------|-------------------------------------|
+| 标准 | 标准 | `StandardView` | `CalculatorEngine` |
+| 科学 | 科学 | `ScientificView` | `CalculatorEngine`（独立实例） |
+| 绘图 | 绘图 | `GraphingView` | `FunctionPlotterEngine` |
+| 程序员 | 程序员 | `ProgrammerView` | `ProgrammerEngine` |
+| 日期计算 | 日期计算 | `DateCalcView` | `DateCalcEngine` |
+| 单位转换 | 转换器（12 个分类） | `ConverterView` | `UnitConverterEngine` |
+| 货币 | 货币 | `CurrencyConverterView` | `CurrencyConverterEngine` + `CurrencyData` |
+| 设置 | 设置 | `SettingsView` | — |
+
+各模式已实现的能力（按当前代码，不等同于 Windows 版全量功能）：
+
+- **标准**：四列键盘、表达式/结果显示行、记忆行（MC、MR、M+、M−、MS、M▾）、`%` `CE` `C` `⌫` `±` `1/x` `x²` `√x`。
+- **科学**：三角与双曲函数（含 `2nd`、`⁻¹`、`hyp` 弹出菜单）、对数（`ln` `log` `logᵧ`）、幂与根（`xʸ` `x!` `10ˣ` `2ˣ` `eˣ` `exp`）、取模、`abs`/`floor`/`ceil`/`rand`、括号表达式模式、`DEG`/`RAD`/`GRAD` 角度单位与 `DMS`、`F-E` 科学记数法切换。标准模式按输入顺序即时求值，表达式（括号）模式按优先级求值。
+- **程序员**：`HEX`/`DEC`/`OCT`/`BIN` 进制切换、`QWORD`/`DWORD`/`WORD`/`BYTE` 位宽、可点击翻转的位面板、逻辑运算（`And` `Or` `Xor` `Not` `Nand` `Nor`）与移位（`Rol` `Ror` `Lsh` `Rsh`）。
+- **绘图**：多条函数曲线（独立颜色与可见性开关）、不等式与含 `y` 的等式、图形/表达式双视图、网格范围与缩放控制、三角学/函数/不等式分类键盘。
+- **单位转换**：体积、长度、重量、温度、能量、面积、速度、时间、功率、数据、压力、角度共 12 个分类，双向选择与补充结果。
+- **日期计算**：两日期间隔（差值）与日期增减两种模式，结果含年/月/日/周分解。
+- **通用**：历史面板与记忆面板（宽屏停靠为侧栏双页签，窄屏为半模态弹窗）、主题（跟随系统/浅色/深色，`resources/dark` 资源目录 + Preferences 持久化）、语言（跟随系统/中文/英文）、无障碍标签（`A11yLabels.ets` 为每个按键提供中文读名）。
+
+## 工程结构
+
+```
+homocalc/
+├── HomoCalc/                      # HarmonyOS 应用工程（ArkTS/ArkUI + Hvigor）
+│   ├── AppScope/app.json5         # 包名与 versionName / versionCode
+│   ├── build-profile.json5        # SDK 版本、签名配置、buildMode
+│   └── entry/src/
+│       ├── main/ets/
+│       │   ├── pages/             # 视图层：Index（导航与状态）+ 各模式页面
+│       │   ├── model/             # 引擎层：纯 TS 计算逻辑，不含 ArkUI 依赖
+│       │   └── utils/             # LanguageManager 等工具
+│       ├── main/resources/        # base / dark / zh_CN / en_US
+│       └── test/                  # hypium 本地单元测试（引擎层，152 个用例）
+├── calculator/                    # Windows Calculator 参考实现（只读）
+├── docs/                          # 移植规格文档
+│   ├── date-calculator-spec.md
+│   └── unit-converter-spec.md
+├── Reference/                     # 本地 UI 参考截图（Git 忽略，不入库）
+└── .dsh/skills/                   # 项目内 Agent 技能（符号查找、Gitee 发布）
+```
+
+架构上分两层：`pages/` 只做渲染与状态桥接，`Index.ets` 用单一 `currentMode` 字符串加 `MODE_DESCRIPTORS` 数据表完成模式路由；`model/` 是可直接在 Node 里运行的纯 TS，运算符、单位、模式均以数据表/注册表驱动——新增能力优先加表项，而不是加分支。
+
+## 环境要求
+
+- DevEco Studio 命令行工具：`devecocli`（`npm i -g @deveco/deveco-cli` 或官方安装包），本仓库在 `HomoCalc/command_line_tools/` 本地存放了工具链。
+- HarmonyOS SDK `26.0.0`（本地放置在 `HomoCalc/SDK/`）。
+- `SDK/`、`command_line_tools/`、`local.properties`、`oh_modules/`、构建产物与签名文件均被 `.gitignore` 排除，需自行准备。
+- 一台已连接的华为真机或模拟器（`devecocli device list` / `devecocli emulator` 查看）。
+- 调试签名：`HomoCalc/build-profile.json5` 的 `signingConfigs` 指向本机 `.ohos/config` 下的自动调试证书；换机器时用 `devecocli signature` 重新生成即可。仓库不包含真实签名私钥。
+
+## 快速开始
+
+以下命令都在 `HomoCalc/` 目录执行。
+
+```bash
+# 安装依赖（oh_modules 不入库）
+ohpm install
+
+# 构建
+devecocli build
+
+# ArkTS 代码检查（可传目录做全量检查）
+devecocli check lint entry/src/main/ets
+
+# 列出设备
+devecocli device list
+
+# 构建 + 安装 + 启动
+devecocli run --device <device-serial-or-name>
+
+# 截图（目标文件不能已存在）
+devecocli ui screenshot --device <device-serial-or-name> --path ./preview.png
+
+# 读取设备 UI 布局，取真实坐标做点击验证
+devecocli ui layout --device <device-serial-or-name>
+```
+
+## 测试
+
+引擎层单元测试位于 `HomoCalc/entry/src/test/`，使用 hypium（`@ohos/hypium`），`List.test.ets` 汇总 6 个套件、152 个 `it()` 用例，覆盖表达式求值与优先级、连续运算、除零、进制与位运算、单位换算、日期算法、函数解析与显示格式化。
+
+`devecocli` 没有 `test` 子命令，在 DevEco Studio 里运行是最完整的方式。日常快速回归可以用 Node 直接跑引擎：把无 ArkUI 依赖的 `model/*.ets` 复制成临时 `.ts`，用 `.mts` 脚本 import 并断言（Node 24 默认开启类型剥离），几秒内可跑几十条端到端用例；跑完删除临时文件，不要把副本提交进仓库。UI 行为仍以真机/模拟器验证为准——点击坐标取 `devecocli ui layout` 输出的设备坐标，不要用截图换算。
+
+## Windows → HarmonyOS 映射
+
+| Windows 参考 | HomoCalc 对应 |
+|---|---|
+| `src/Calculator/Views/MainPage.xaml`（导航 + 停靠面板） | `pages/Index.ets`（`SideBarContainer`、`MODE_DESCRIPTORS`、断点判断） |
+| `Views/Calculator.xaml` + `NumberPad.xaml` + `CalculatorStandardOperators.xaml` | `pages/StandardView.ets` |
+| `Views/CalculatorScientificOperators.xaml` + `CalculatorScientificAngleButtons.xaml` | `pages/ScientificView.ets` |
+| `Views/CalculatorProgrammer*.xaml` | `pages/ProgrammerView.ets` + `model/ProgrammerEngine.ets` |
+| `Views/HistoryList.xaml`、`Views/Memory.xaml` | `pages/HistoryPanel.ets` |
+| `Views/UnitConverter.xaml`、`ViewModels/UnitConverterViewModel.cs`、`DataLoaders/UnitConverterDataLoader.cs` | `pages/ConverterView.ets` + `model/UnitConverterEngine.ets`（数据源见 `docs/unit-converter-spec.md`） |
+| `Views/DateCalculator.xaml`、`ViewModels/Common/DateCalculator.cs` | `pages/DateCalcView.ets` + `model/DateCalcEngine.ets`（见 `docs/date-calculator-spec.md`） |
+| `Views/GraphingCalculator/*`、`src/GraphControl` | `pages/GraphingView.ets` + `model/FunctionPlotterEngine.ets` |
+| `src/CalcManager/CEngine`（`scicomm.cpp` 的 `NPrecedenceOfOp` 等） | `model/CalculatorEngine.ets`（优先级表 `EXPR_PRECEDENCE_LEVELS`） |
+| `Resources/{en-US,zh-CN}/Resources.resw` | `resources/zh_CN`、`resources/en_US`、`pages/A11yLabels.ets` |
+
+移植时以 `calculator/` 源码为语义权威：遇到行为分歧，先读 Windows 实现再决定，并在提交说明里写明有意的偏离。
+
+## 版本与发布
+
+版本号为日期式，写在 `HomoCalc/AppScope/app.json5`：
+
+- `versionName` — `YY.MM.DD.NNN`，如 `26.11.17.001`（`NNN` 为当天构建序号，从 `001` 起）
+- `versionCode` — 同一段数字去掉分隔符的整数，如 `261117001`
+- `buildVersion` — 不带前导零的构建序号（schema 拒绝 `"001"`）
+
+同一天再次发版时，`NNN` 与 `versionCode` 末三位一起递增，不可复用已发布的组合。
+
+发布到 Gitee（`.dsh/skills/gitee-release.md` 描述了完整 API 流程，全程无需浏览器）：
+
+```
+bump app.json5 → devecocli check lint + devecocli build → commit & push main
+→ git tag -a v<versionName> && git push tag
+→ 创建 Release 并上传签名产物 entry/build/default/outputs/default/entry-default-signed.hap
+```
+
+环境变量 `GITEE_TOKEN`（Windows 用户级）必须存在。仓库：`https://gitee.com/system_administrator/homocalc.git`，默认分支 `main`。
+
+## 已知差异与限制
+
+- 货币模式使用 `CurrencyData.ets` 内置的静态汇率，未接入实时汇率接口，界面会标注数据时效。
+- 绘图模式覆盖常用函数与不等式，尚未达到 Windows 版 GraphControl 的全部交互（如逐点追踪、完整参数化方程）。
+- 历史记录的记录时机是有意偏离 Windows 的实现：二元运算只在 `=` 入历史，一元运算记录完整算式（`sin(30) = 0.5`），`C` 仅在一元运算后提交。表达式（括号）模式仍记录原始 token。
+- 应用为内存态状态，未做进程重启后的状态恢复；部分本地化词条仍为硬编码中文。
+
+## 参考
+
+- `docs/` — 单位转换器与日期计算器的逐字段移植规格
+- `calculator/README.md` — Windows Calculator 官方说明
+- Microsoft Calculator — MIT License，`calculator/LICENSE`
+
+## 许可
+
+本仓库中的 HarmonyOS 移植代码随项目提供；`calculator/` 目录保留 Microsoft 的 MIT 许可与 `NOTICE.txt`，仅作只读参考。请勿提交任何签名私钥、证书或 `.env`/token 文件。
