@@ -66,7 +66,7 @@ struct Index {
   @State expression: string = '';
   @State history: string[] = [];
   @State memory: number = 0;
-  @State memoryStack: number[] = [];
+  @State memoryStack: string[] = [];
   @State hasMemory: boolean = false;
   @State pendingOperator: string = '';
   @State storedValue: number = 0;
@@ -98,6 +98,8 @@ struct Index {
   @State progDecValue: string = '0';
   @State progOctValue: string = '0';
   @State progBinValue: string = '0';
+  @State progMemoryStack: string[] = [];
+  @State progHasMemory: boolean = false;
   @State unitCategory: string = 'length';
   @State unitFrom: string = 'm';
   @State unitTo: string = 'ft';
@@ -375,7 +377,22 @@ struct Index {
           progHexValue: this.progHexValue,
           progDecValue: this.progDecValue,
           progOctValue: this.progOctValue,
-          progBinValue: this.progBinValue
+          progBinValue: this.progBinValue,
+          progHistory: this.progHistory,
+          progMemoryStack: this.progMemoryStack,
+          hasMemory: this.progHasMemory,
+          isDocked: this.isDocked,
+          isHistorySheetOpen: this.isHistorySheetOpen,
+          sidePaneTab: this.sidePaneTab,
+          onMemoryClear: () => this.progMemoryClear(),
+          onMemoryRecall: () => this.progMemoryRecall(),
+          onMemoryAdd: () => this.progMemoryAdd(),
+          onMemorySubtract: () => this.progMemorySubtract(),
+          onMemoryStore: () => this.progMemoryStore(),
+          onOpenMemoryPanel: () => this.progOpenMemoryPanel(),
+          onRestoreHistory: (index: number) => this.restoreHistoryItem(index),
+          onClearHistory: () => this.clearHistory(),
+          onClearMemory: () => this.clearMemory()
         })
       } else if (this.currentMode === MODE_CONVERTER) {
         ConverterView({
@@ -519,8 +536,8 @@ struct Index {
       if (this.isDocked && this.currentSupportsHistoryPane()) {
         HistoryPanel({
           sidePaneTab: this.sidePaneTab,
-          history: this.history,
-          memoryStack: this.memoryStack,
+          history: this.currentMode === MODE_PROGRAMMER ? this.progHistory : this.history,
+          memoryStack: this.currentMode === MODE_PROGRAMMER ? this.progMemoryStack : this.memoryStack,
           isUltraWide: this.isUltraWide,
           onRestoreHistory: (index: number) => this.restoreHistoryItem(index),
           onClearHistory: () => this.clearHistory(),
@@ -630,17 +647,12 @@ struct Index {
     this.expression = snapshot.expression;
     this.history = snapshot.history;
     this.memory = snapshot.memory;
-    this.memoryStack = snapshot.memoryStack;
+    this.memoryStack = snapshot.memoryStack.map((v: number): string => groupDecimalDigits(v.toString()));
     this.hasMemory = snapshot.hasMemory;
     this.pendingOperator = snapshot.pendingOperator;
     this.storedValue = snapshot.storedValue;
     this.waitingForOperand = snapshot.waitingForOperand;
     this.isScientificNotation = snapshot.scientificNotation;
-  }
-
-  private clearMemory(): void {
-    this.activeEngine().memoryClear();
-    this.syncEngineState();
   }
 
   private memoryStore(): void {
@@ -679,14 +691,69 @@ struct Index {
   }
 
   private clearHistory(): void {
+    if (this.currentMode === MODE_PROGRAMMER) {
+      this.programmerEngine.clearHistory();
+      this.syncProgrammerState();
+      return;
+    }
     this.activeEngine().clearHistory();
     this.syncEngineState();
   }
 
   private restoreHistoryItem(index: number): void {
+    if (this.currentMode === MODE_PROGRAMMER) {
+      this.programmerEngine.restoreHistoryItem(index);
+      this.syncProgrammerState();
+      this.showHistoryPanel = false;
+      return;
+    }
     this.activeEngine().restoreHistoryItem(index);
     this.syncEngineState();
     this.showHistoryPanel = false;
+  }
+
+  private clearMemory(): void {
+    if (this.currentMode === MODE_PROGRAMMER) {
+      this.programmerEngine.memoryClear();
+      this.syncProgrammerState();
+      return;
+    }
+    this.activeEngine().memoryClear();
+    this.syncEngineState();
+  }
+
+  private progMemoryStore(): void {
+    this.programmerEngine.memoryStore();
+    this.syncProgrammerState();
+  }
+
+  private progMemoryAdd(): void {
+    this.programmerEngine.memoryAdd();
+    this.syncProgrammerState();
+  }
+
+  private progMemorySubtract(): void {
+    this.programmerEngine.memorySubtract();
+    this.syncProgrammerState();
+  }
+
+  private progMemoryRecall(): void {
+    this.programmerEngine.memoryRecall();
+    this.syncProgrammerState();
+  }
+
+  private progMemoryClear(): void {
+    this.programmerEngine.memoryClear();
+    this.syncProgrammerState();
+  }
+
+  private progOpenMemoryPanel(): void {
+    this.sidePaneTab = '记忆';
+    if (this.isDocked) {
+      this.showHistoryPanel = true;
+    } else {
+      this.isHistorySheetOpen = true;
+    }
   }
 
   @Builder
@@ -889,6 +956,8 @@ struct Index {
     this.progDecValue = snapshot.decValue;
     this.progOctValue = snapshot.octValue;
     this.progBinValue = snapshot.binValue;
+    this.progMemoryStack = snapshot.memoryStack;
+    this.progHasMemory = snapshot.hasMemory;
   }
 
   private setProgRadix(radix: number): void {

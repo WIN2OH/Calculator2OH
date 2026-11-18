@@ -1,4 +1,6 @@
 import { groupDecimalDigits } from '../model/NumberDisplay';
+import { HistorySheetContent } from './HistoryPanel';
+import { MEMORY_ACCESSIBILITY } from './A11yLabels';
 
 @Component
 export struct ProgrammerView {
@@ -12,11 +14,26 @@ export struct ProgrammerView {
   @Prop progDecValue: string = '0';
   @Prop progOctValue: string = '0';
   @Prop progBinValue: string = '0';
+  @Prop progHistory: string[] = [];
+  @Prop progMemoryStack: string[] = [];
+  @Prop hasMemory: boolean = false;
+  @Prop isDocked: boolean = false;
   @Prop accentColor: Resource = $r('app.color.accent_color');
+  @Link isHistorySheetOpen: boolean;
+  @Link sidePaneTab: string;
   onKey: (label: string, kind: string) => void = (_label: string, _kind: string) => {};
   onSetRadix: (radix: number) => void = (_radix: number) => {};
   onSetBitWidth: (width: number) => void = (_width: number) => {};
   onToggleBit: (bitPos: number) => void = (_bitPos: number) => {};
+  onMemoryClear: () => void = () => {};
+  onMemoryRecall: () => void = () => {};
+  onMemoryAdd: () => void = () => {};
+  onMemorySubtract: () => void = () => {};
+  onMemoryStore: () => void = () => {};
+  onOpenMemoryPanel: () => void = () => {};
+  onRestoreHistory: (index: number) => void = (_index: number) => {};
+  onClearHistory: () => void = () => {};
+  onClearMemory: () => void = () => {};
   @State showBitGrid: boolean = false;
   @State showBitwiseFlyout: boolean = false;
   @State showShiftFlyout: boolean = false;
@@ -345,6 +362,20 @@ export struct ProgrammerView {
           })
           .accessibilityText('位宽' + this.bitWidthLabel() + '，点击切换');
         Blank();
+        Text('MS')
+          .fontSize(14)
+          .fontColor($r('app.color.primary_text'))
+          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+          .onClick(() => this.onMemoryStore())
+          .accessibilityText(MEMORY_ACCESSIBILITY.store);
+        if (!this.isDocked) {
+          Text('M⌄')
+            .fontSize(14)
+            .fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text'))
+            .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+            .onClick(() => { if (this.hasMemory) this.onOpenMemoryPanel(); })
+            .accessibilityText(this.hasMemory ? MEMORY_ACCESSIBILITY.openPanel : MEMORY_ACCESSIBILITY.empty);
+        }
       }
       .height(36)
       .width('100%')
@@ -431,6 +462,23 @@ export struct ProgrammerView {
       }
     }
     .width('100%')
-    .layoutWeight(1);
+    .layoutWeight(1)
+    .clip(true)
+    .bindSheet($$this.isHistorySheetOpen, this.historySheet(), {
+      height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: $r('app.color.card_background'), blurStyle: BlurStyle.BACKGROUND_THICK
+    });
+  }
+
+  @Builder
+  historySheet() {
+    HistorySheetContent({
+      sidePaneTab: this.sidePaneTab,
+      history: this.progHistory,
+      memoryStack: this.progMemoryStack,
+      accentColor: this.accentColor,
+      onRestoreHistory: (index: number) => this.onRestoreHistory(index),
+      onClearHistory: () => this.onClearHistory(),
+      onClearMemory: () => this.onClearMemory()
+    })
   }
 }

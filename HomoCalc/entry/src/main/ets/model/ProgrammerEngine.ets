@@ -10,6 +10,8 @@ export interface ProgrammerSnapshot {
   decValue: string;
   octValue: string;
   binValue: string;
+  memoryStack: string[];
+  hasMemory: boolean;
 }
 
 interface ProgToken {
@@ -35,6 +37,8 @@ export class ProgrammerEngine {
   private openGroups: number = 0;
   private exprPos: number = 0;
   private waitingForExprOperand: boolean = false;
+  // 记忆栈：与标准/科学模式语义一致，值按当前位宽掩码存储
+  private memoryValues: bigint[] = [];
 
   getSnapshot(): ProgrammerSnapshot {
     const value: bigint = this.currentDisplayValue();
@@ -49,7 +53,9 @@ export class ProgrammerEngine {
       hexValue: this.formatRadix(value, 16),
       decValue: this.formatRadix(value, 10),
       octValue: this.formatRadix(value, 8),
-      binValue: this.formatRadix(value, 2)
+      binValue: this.formatRadix(value, 2),
+      memoryStack: this.memoryDisplayStack(),
+      hasMemory: this.memoryValues.length > 0
     };
   }
 
@@ -590,6 +596,67 @@ export class ProgrammerEngine {
       bits.push(bit === 1n ? 1 : 0);
     }
     return bits;
+  }
+
+  private memoryDisplayStack(): string[] {
+    const stack: string[] = [];
+    for (const v of this.memoryValues) {
+      stack.push(this.formatRadix(v, this.radixValue));
+    }
+    return stack;
+  }
+
+  memoryStore(): void {
+    this.memoryValues.push(this.currentDisplayValue() & this.mask());
+  }
+
+  memoryClear(): void {
+    this.memoryValues = [];
+  }
+
+  removeMemoryAt(index: number): void {
+    if (index >= 0 && index < this.memoryValues.length) {
+      this.memoryValues.splice(index, 1);
+    }
+  }
+
+  memoryAdd(): void {
+    const value: bigint = this.currentDisplayValue();
+    if (this.memoryValues.length === 0) {
+      this.memoryValues.push(value & this.mask());
+    } else {
+      const last: number = this.memoryValues.length - 1;
+      this.memoryValues[last] = this.applyMask(this.memoryValues[last] + value);
+    }
+  }
+
+  memorySubtract(): void {
+    const value: bigint = this.currentDisplayValue();
+    if (this.memoryValues.length === 0) {
+      this.memoryValues.push(this.applyMask(-value));
+    } else {
+      const last: number = this.memoryValues.length - 1;
+      this.memoryValues[last] = this.applyMask(this.memoryValues[last] - value);
+    }
+  }
+
+  memoryRecall(): void {
+    if (this.memoryValues.length === 0) return;
+    this.currentValue = this.memoryValues[this.memoryValues.length - 1] & this.mask();
+    this.inputBuffer = '';
+    this.waitingForOperand = true;
+  }
+
+  /** 历史条目格式为“表达式 = 结果”，结果按记录时的进制解析回当前值 */
+  restoreHistoryItem(index: number): void {
+    const entry: string = this.historyValues[index];
+    if (entry === undefined) return;
+    const separator: string = ' = ';
+    const separatorIndex: number = entry.lastIndexOf(separator);
+    if (separatorIndex < 0) return;
+    this.currentValue = this.applyMask(this.parseRadixToken(entry.substring(separatorIndex + separator.length)));
+    this.inputBuffer = '';
+    this.waitingForOperand = true;
   }
 
   backspace(): void {

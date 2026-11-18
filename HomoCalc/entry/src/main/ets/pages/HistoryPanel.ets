@@ -1,11 +1,9 @@
-import { groupDecimalDigits } from '../model/NumberDisplay';
-
 @Component
 export struct HistoryPanel {
   @Prop sidePaneTab: string = '历史记录';
   @State currentTab: string = '历史记录';
   @Prop history: string[] = [];
-  @Prop memoryStack: number[] = [];
+  @Prop memoryStack: string[] = [];
   @Prop isUltraWide: boolean = false;
   @Prop accentColor: Resource = $r('app.color.accent_color');
   onRestoreHistory: (index: number) => void = (_index: number) => {};
@@ -54,16 +52,16 @@ export struct HistoryPanel {
   memoryContent() {
     if (this.memoryStack.length > 0) {
       List() {
-        ForEach(this.memoryStack, (item: number, index: number) => {
+        ForEach(this.memoryStack, (item: string, index: number) => {
           ListItem() {
-            Text(groupDecimalDigits(item.toString()))
+            Text(item)
               .fontSize(24)
               .fontColor($r('app.color.secondary_text'))
               .textAlign(TextAlign.End)
               .width('100%')
               .padding({ left: 20, right: 20, top: 16 });
           }
-        }, (item: number, index: number) => index.toString() + item.toString());
+        }, (item: string, index: number) => index.toString() + item);
       }
       .layoutWeight(1)
       .width('100%');
@@ -170,7 +168,7 @@ export struct HistoryPanel {
 export struct HistorySheetContent {
   @Link sidePaneTab: string;
   @Prop history: string[] = [];
-  @Prop memoryStack: number[] = [];
+  @Prop memoryStack: string[] = [];
   @Prop accentColor: Resource = $r('app.color.accent_color');
   onRestoreHistory: (index: number) => void = (_index: number) => {};
   onClearHistory: () => void = () => {};
@@ -244,16 +242,16 @@ export struct HistorySheetContent {
         .width('100%');
       } else if (this.memoryStack.length > 0) {
         List() {
-          ForEach(this.memoryStack, (item: number, index: number) => {
+          ForEach(this.memoryStack, (item: string, index: number) => {
             ListItem() {
-              Text(groupDecimalDigits(item.toString()))
+              Text(item)
                 .fontSize(24)
                 .fontColor($r('app.color.secondary_text'))
                 .textAlign(TextAlign.End)
                 .width('100%')
                 .padding({ left: 16, right: 16, top: 16 })
             }
-          }, (item: number, index: number) => index.toString() + item.toString());
+          }, (item: string, index: number) => index.toString() + item);
         }
         .layoutWeight(1)
         .width('100%');

@@ -11,7 +11,7 @@ export struct StandardView {
   @Prop isUltraWide: boolean = false;
   @Prop accentColor: Resource = $r('app.color.accent_color');
   @Prop history: string[] = [];
-  @Prop memoryStack: number[] = [];
+  @Prop memoryStack: string[] = [];
   @Link isHistorySheetOpen: boolean;
   @Link sidePaneTab: string;
   onKeyClick: (label: string) => void = (_label: string) => {};
