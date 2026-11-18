@@ -69,7 +69,7 @@ export struct ProgrammerView {
         .fontSize(15)
         .fontColor($r('app.color.primary_text'))
         .layoutWeight(1)
-        .maxLines(1)
+        .maxLines(2)
         .textOverflow({ overflow: TextOverflow.Ellipsis });
     }
     .width('100%')
@@ -253,6 +253,8 @@ export struct ProgrammerView {
                   ForEach(group, (arrayIndex: number) => {
                     Text(this.bitCellText(arrayIndex))
                       .fontSize(13)
+                      .minFontSize(12)
+                      .maxFontSize(24)
                       .fontWeight(FontWeight.Medium)
                       .fontColor(this.bitCellEnabled(arrayIndex) ?
                         (this.bitCellValue(arrayIndex) === 1 ? this.accentColor : $r('app.color.primary_text')) :
@@ -272,7 +274,7 @@ export struct ProgrammerView {
                   .fontSize(11)
                   .fontColor(this.bitCellEnabled(group[3]) ? $r('app.color.primary_text') : $r('app.color.muted_text'))
                   .width(78)
-                  .textAlign(TextAlign.Center);
+                  .textAlign(TextAlign.End);
               }
             }, (group: number[]) => 'gridgroup' + group[0].toString());
           }
