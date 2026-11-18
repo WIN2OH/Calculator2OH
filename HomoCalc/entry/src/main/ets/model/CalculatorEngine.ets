@@ -113,7 +113,7 @@ export class CalculatorEngine {
   getSnapshot(): CalculatorSnapshot {
     return {
       display: this.displayValue,
-      expression: this.expressionValue,
+      expression: this.expressionDisplay(),
       history: this.historyValues.slice(),
       memory: this.memoryValues.length > 0 ? this.memoryValues[this.memoryValues.length - 1] : 0,
       memoryStack: this.memoryValues.slice(),
@@ -122,6 +122,12 @@ export class CalculatorEngine {
       storedValue: this.storedValueValue,
       waitingForOperand: this.waitingForOperandValue
     };
+  }
+
+  /** 一元运算后把完整算式拼接到表达式行，保持“公式 + 结果”同时可见 */
+  private expressionDisplay(): string {
+    if (!this.lastPressWasUnaryValue || this.unaryExprValue === '') return this.expressionValue;
+    return this.expressionValue === '' ? this.unaryExprValue : this.expressionValue + ' ' + this.unaryExprValue;
   }
 
   setAngleMode(mode: string): void {

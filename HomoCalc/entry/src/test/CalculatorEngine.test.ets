@@ -517,5 +517,30 @@ export default function calculatorEngineTest() {
       engine.press('C');
       expect(engine.getSnapshot().history.length).assertEqual(1);
     });
+
+    it('shows the unary formula in the expression line', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('6');
+      engine.pressScientific('sin');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.expression).assertEqual('sin(6)');
+      expect(snapshot.display).assertEqual('0.1045284633');
+      engine.pressScientific('x²');
+      expect(engine.getSnapshot().expression).assertEqual('x²(sin(6))');
+    });
+
+    it('shows the unary formula after a pending operator', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('5');
+      engine.press('+');
+      engine.press('3');
+      engine.press('0');
+      engine.pressScientific('sin');
+      expect(engine.getSnapshot().expression).assertEqual('5 + sin(30)');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.expression).assertEqual('');
+      expect(snapshot.history[0]).assertEqual('5 + sin(30) = 5.5');
+    });
   });
 }
