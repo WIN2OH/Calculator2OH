@@ -211,6 +211,8 @@ export struct ProgrammerView {
         kind === 'operator' ? $r('app.color.function_background') :
         $r('app.color.key_background')
       )
+      .borderWidth(1)
+      .borderColor(kind === 'equals' ? this.accentColor : $r('app.color.button_outline'))
       .borderRadius(5)
       .height('100%')
       .enabled(this.isKeyEnabled(display, send, kind))
