@@ -13,6 +13,20 @@ export interface CalculatorSnapshot {
 type UnaryOp = (value: number) => number;
 type BinaryOp = (left: number, right: number) => number;
 
+// 表达式模式二元运算符优先级，由低到高，对齐 Windows Calculator 的 NPrecedenceOfOp
+const EXPR_PRECEDENCE_LEVELS: string[][] = [
+  ['+', '−'],
+  ['×', '÷', 'mod'],
+  ['xʸ'],
+];
+
+function exprPrecedence(label: string): number {
+  for (let level = 0; level < EXPR_PRECEDENCE_LEVELS.length; level++) {
+    if (EXPR_PRECEDENCE_LEVELS[level].includes(label)) return level;
+  }
+  return -1;
+}
+
 const TRIG_LABELS: string[] = [
   'sin', 'cos', 'tan', 'sec', 'csc', 'cot',
   'sin⁻¹', 'cos⁻¹', 'tan⁻¹', 'sec⁻¹', 'csc⁻¹', 'cot⁻¹'
@@ -205,7 +219,7 @@ export class CalculatorEngine {
   }
 
   private handleExprPress(label: string): void {
-    if (label >= '0' && label <= '9') {
+    if (label.length === 1 && label >= '0' && label <= '9') {
       this.appendExprChar(label);
       return;
     }
@@ -257,7 +271,7 @@ export class CalculatorEngine {
       this.closeParenthesis();
       return;
     }
-    if (label === '÷' || label === '×' || label === '−' || label === '+' || label === 'xʸ' || label === 'mod') {
+    if (exprPrecedence(label) >= 0 && this.binaryOps.has(label)) {
       this.exprTokens.push(label);
       this.expressionValue = this.exprTokens.join(' ');
       this.waitingForOperandValue = false;
@@ -317,7 +331,12 @@ export class CalculatorEngine {
     const op = this.unaryOps.get(label);
     if (op === undefined) return;
     const result: number = op(Number(this.currentExprToken()));
-    this.exprTokens.push(this.format(result));
+    const formatted: string = this.format(result);
+    if (this.exprTokens.length > 0 && this.isNumberToken(this.exprTokens[this.exprTokens.length - 1])) {
+      this.exprTokens[this.exprTokens.length - 1] = formatted;
+    } else {
+      this.exprTokens.push(formatted);
+    }
     this.displayValue = this.currentExprToken();
     this.expressionValue = this.exprTokens.join(' ');
     this.waitingForOperandValue = true;
@@ -328,7 +347,7 @@ export class CalculatorEngine {
     this.exprTokens = [];
     this.exprMode = false;
     this.openGroups = 0;
-    const evaluator: ExprEvaluator = new ExprEvaluator(tokens);
+    const evaluator: ExprEvaluator = new ExprEvaluator(tokens, this.binaryOps);
     const result: number = evaluator.evaluate();
     const formatted: string = isNaN(result) ? '无法除以零' : this.format(result);
     const expressionText: string = tokens.join(' ');
@@ -601,49 +620,29 @@ export class CalculatorEngine {
 class ExprEvaluator {
   private tokens: string[] = [];
   private pos: number = 0;
+  private readonly ops: Map<string, BinaryOp>;
 
-  constructor(tokens: string[]) {
+  constructor(tokens: string[], ops: Map<string, BinaryOp>) {
     this.tokens = tokens;
+    this.ops = ops;
   }
 
   evaluate(): number {
     if (this.tokens.length === 0) return NaN;
-    const result: number = this.evalAddSub();
-    return result;
+    const result: number = this.evalLevel(0);
+    return this.pos === this.tokens.length ? result : NaN;
   }
 
-  private evalAddSub(): number {
-    let left: number = this.evalMulDiv();
-    while (this.pos < this.tokens.length && (this.tokens[this.pos] === '+' || this.tokens[this.pos] === '−')) {
+  /** 优先级爬升：第 level 层只消费本层运算符，操作数交给下一层，括号进入 evalAtom */
+  private evalLevel(level: number): number {
+    if (level >= EXPR_PRECEDENCE_LEVELS.length) return this.evalAtom();
+    let left: number = this.evalLevel(level + 1);
+    while (this.pos < this.tokens.length && exprPrecedence(this.tokens[this.pos]) === level) {
       const op: string = this.tokens[this.pos];
       this.pos++;
-      const right: number = this.evalMulDiv();
-      if (op === '+') left = left + right;
-      else left = left - right;
-    }
-    return left;
-  }
-
-  private evalMulDiv(): number {
-    let left: number = this.evalPowerMod();
-    while (this.pos < this.tokens.length && (this.tokens[this.pos] === '×' || this.tokens[this.pos] === '÷')) {
-      const op: string = this.tokens[this.pos];
-      this.pos++;
-      const right: number = this.evalPowerMod();
-      if (op === '×') left = left * right;
-      else left = right === 0 ? NaN : left / right;
-    }
-    return left;
-  }
-
-  private evalPowerMod(): number {
-    let left: number = this.evalAtom();
-    while (this.pos < this.tokens.length && (this.tokens[this.pos] === 'xʸ' || this.tokens[this.pos] === 'mod')) {
-      const op: string = this.tokens[this.pos];
-      this.pos++;
-      const right: number = this.evalAtom();
-      if (op === 'xʸ') left = Math.pow(left, right);
-      else left = right === 0 ? NaN : left % right;
+      const right: number = this.evalLevel(level + 1);
+      const apply: BinaryOp | undefined = this.ops.get(op);
+      left = apply === undefined ? NaN : apply(left, right);
     }
     return left;
   }
@@ -653,7 +652,7 @@ class ExprEvaluator {
     const token: string = this.tokens[this.pos];
     if (token === '(') {
       this.pos++;
-      const value: number = this.evalAddSub();
+      const value: number = this.evalLevel(0);
       if (this.pos < this.tokens.length && this.tokens[this.pos] === ')') this.pos++;
       return value;
     }

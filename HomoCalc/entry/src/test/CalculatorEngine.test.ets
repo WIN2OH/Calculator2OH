@@ -338,5 +338,57 @@ export default function calculatorEngineTest() {
       engine.press('=');
       expect(engine.getSnapshot().display).assertEqual('0.6');
     });
+
+    it('evaluates power before multiplication in expressions', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressParenthesis(true);
+      engine.press('2');
+      engine.press('×');
+      engine.press('3');
+      engine.pressScientific('xʸ');
+      engine.press('2');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('18');
+    });
+
+    it('evaluates mod at the same precedence as multiplication', 0, () => {
+      // Windows Calculator 的 NPrecedenceOfOp 将 MOD 与 × ÷ 归为同级
+      const engine = new CalculatorEngine();
+      engine.pressParenthesis(true);
+      engine.press('2');
+      engine.press('×');
+      engine.press('6');
+      engine.pressScientific('mod');
+      engine.press('4');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('0');
+    });
+
+    it('applies unary functions to the current operand in expressions', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressParenthesis(true);
+      engine.press('3');
+      engine.pressScientific('x²');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('9');
+
+      const reciprocal = new CalculatorEngine();
+      reciprocal.pressParenthesis(true);
+      reciprocal.press('1');
+      reciprocal.press('2');
+      reciprocal.pressScientific('1/x');
+      reciprocal.press('=');
+      expect(reciprocal.getSnapshot().display).assertEqual('0.0833333333');
+    });
+
+    it('reports an error for unbalanced leftover tokens', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressParenthesis(true);
+      engine.press('2');
+      engine.press('×');
+      engine.pressParenthesis(false);
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('无法除以零');
+    });
   });
 }
