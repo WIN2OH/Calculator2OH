@@ -36,6 +36,7 @@ export default class EntryAbility extends UIAbility {
       try {
         let windowClass = windowStage.getMainWindowSync();
         if (deviceInfo.deviceType == '2in1') {
+          windowClass.resizeAsync(480,960)
           windowClass.setWindowLimits({
             maxWidth: Infinity,
             minWidth: 480,
