@@ -275,6 +275,8 @@ export struct ProgrammerView {
               }
             }, (group: number[]) => 'gridgroup' + group[0].toString());
           }
+
+          .layoutWeight(1)
           .width('100%')
           .justifyContent(FlexAlign.Center);
         }, (row: number[][], rowIndex: number) => 'gridrow' + rowIndex.toString());
@@ -349,6 +351,7 @@ export struct ProgrammerView {
         this.viewToggleIcon($r('sys.symbol.dot_grid_2x2'), '位切换视图', true, () => {
           this.showBitGrid = true;
         });
+        Blank();
         Text(this.bitWidthLabel())
           .fontSize(14)
           .fontColor($r('app.color.primary_text'))
@@ -369,7 +372,7 @@ export struct ProgrammerView {
           .onClick(() => this.onMemoryStore())
           .accessibilityText(MEMORY_ACCESSIBILITY.store);
         if (!this.isDocked) {
-          Text('M⌄')
+          Text('M󰃛')
             .fontSize(14)
             .fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text'))
             .padding({ left: 12, right: 12, top: 6, bottom: 6 })
