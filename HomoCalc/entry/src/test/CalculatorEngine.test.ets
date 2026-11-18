@@ -390,5 +390,132 @@ export default function calculatorEngineTest() {
       engine.press('=');
       expect(engine.getSnapshot().display).assertEqual('无法除以零');
     });
+
+    it('records a single history entry for chained operations', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('1');
+      engine.press('×');
+      engine.press('2');
+      engine.press('×');
+      engine.press('3');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('6');
+      expect(snapshot.history.length).assertEqual(1);
+      expect(snapshot.history[0]).assertEqual('1 × 2 × 3 = 6');
+      expect(snapshot.expression).assertEqual('');
+    });
+
+    it('shows the accumulated expression while chaining', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('1');
+      engine.press('×');
+      engine.press('2');
+      engine.press('×');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.expression).assertEqual('1 × 2 ×');
+      expect(snapshot.display).assertEqual('2');
+      expect(snapshot.history.length).assertEqual(0);
+    });
+
+    it('replaces the operator when two operators are pressed in a row', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('5');
+      engine.press('+');
+      engine.press('×');
+      engine.press('2');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('10');
+      expect(snapshot.history[0]).assertEqual('5 × 2 = 10');
+    });
+
+    it('keeps chaining with scientific binary operators', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.pressScientific('xʸ');
+      engine.press('3');
+      engine.press('×');
+      engine.press('2');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('16');
+      expect(snapshot.history[0]).assertEqual('2 xʸ 3 × 2 = 16');
+    });
+
+    it('treats pi as the current operand for chaining', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressScientific('π');
+      engine.press('×');
+      engine.press('2');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('6.2831853072');
+    });
+
+    it('records a unary calculation when equals is pressed', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('3');
+      engine.press('0');
+      engine.pressScientific('sin');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('0.5');
+      expect(snapshot.history.length).assertEqual(1);
+      expect(snapshot.history[0]).assertEqual('sin(30) = 0.5');
+    });
+
+    it('commits the last unary calculation to history when C is pressed', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('3');
+      engine.press('0');
+      engine.pressScientific('sin');
+      engine.press('C');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('0');
+      expect(snapshot.expression).assertEqual('');
+      expect(snapshot.history[0]).assertEqual('sin(30) = 0.5');
+    });
+
+    it('does not commit unary history when C follows a binary operator', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('5');
+      engine.press('+');
+      engine.press('3');
+      engine.press('0');
+      engine.pressScientific('sin');
+      engine.press('C');
+      expect(engine.getSnapshot().history.length).assertEqual(0);
+    });
+
+    it('keeps the unary expression in binary history', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('5');
+      engine.press('+');
+      engine.press('3');
+      engine.press('0');
+      engine.pressScientific('sin');
+      engine.press('=');
+      expect(engine.getSnapshot().history[0]).assertEqual('5 + sin(30) = 5.5');
+    });
+
+    it('nests consecutive unary expressions in history', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('3');
+      engine.press('0');
+      engine.pressScientific('sin');
+      engine.pressScientific('x²');
+      engine.press('C');
+      expect(engine.getSnapshot().history[0]).assertEqual('x²(sin(30)) = 0.25');
+    });
+
+    it('does not duplicate history when C follows equals', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('3');
+      engine.press('0');
+      engine.pressScientific('sin');
+      engine.press('=');
+      engine.press('C');
+      expect(engine.getSnapshot().history.length).assertEqual(1);
+    });
   });
 }

@@ -49,6 +49,9 @@ export class CalculatorEngine {
   private pendingOperatorValue: string = '';
   private storedValueValue: number = 0;
   private waitingForOperandValue: boolean = true;
+  private lastPressWasOperatorValue: boolean = false;
+  private lastPressWasUnaryValue: boolean = false;
+  private unaryExprValue: string = '';
   private angleModeValue: string = 'DEG';
   private scientificNotationValue: boolean = false;
   private exprTokens: string[] = [];
@@ -145,27 +148,28 @@ export class CalculatorEngine {
       return;
     }
     if (label === 'π') {
-      this.displayValue = this.format(Math.PI);
+      this.currentNumber = Math.PI;
+      this.displayValue = this.format(this.currentNumber);
       this.waitingForOperandValue = true;
+      this.lastPressWasOperatorValue = false;
+      this.clearUnaryRecord();
       return;
     }
     if (label === 'e') {
-      this.displayValue = this.format(Math.E);
+      this.currentNumber = Math.E;
+      this.displayValue = this.format(this.currentNumber);
       this.waitingForOperandValue = true;
+      this.lastPressWasOperatorValue = false;
+      this.clearUnaryRecord();
       return;
     }
     if (this.binaryOps.has(label)) {
-      this.storedValueValue = this.currentNumber;
-      this.pendingOperatorValue = label;
-      this.expressionValue = this.displayValue + ' ' + label;
-      this.waitingForOperandValue = true;
+      this.beginOperator(label);
       return;
     }
     const unary = this.unaryOps.get(label);
     if (unary !== undefined) {
-      this.currentNumber = unary(this.currentNumber);
-      this.displayValue = this.format(this.currentNumber);
-      this.waitingForOperandValue = true;
+      this.applyUnary(label, unary);
     }
   }
 
@@ -175,6 +179,7 @@ export class CalculatorEngine {
   }
 
   private openParenthesis(): void {
+    this.clearUnaryRecord();
     if (this.exprMode) {
       const last: string = this.exprTokens.length > 0 ? this.exprTokens[this.exprTokens.length - 1] : '';
       if (this.isNumberToken(last)) this.exprTokens.push('×');
@@ -438,6 +443,8 @@ export class CalculatorEngine {
       this.displayValue = this.waitingForOperandValue || this.displayValue === '0' ? label : this.displayValue + label;
       this.currentNumber = Number(this.displayValue);
       this.waitingForOperandValue = false;
+      this.lastPressWasOperatorValue = false;
+      this.clearUnaryRecord();
       return;
     }
     if (label === '.') {
@@ -448,27 +455,37 @@ export class CalculatorEngine {
       } else if (!this.displayValue.includes('.')) {
         this.displayValue += '.';
       }
+      this.lastPressWasOperatorValue = false;
+      this.clearUnaryRecord();
       return;
     }
     if (label === 'C') {
+      // 最后一步是一元运算时，先把结算结果记入历史再清零
+      this.commitUnaryHistory();
       this.displayValue = '0';
       this.currentNumber = 0;
       this.expressionValue = '';
       this.pendingOperatorValue = '';
       this.storedValueValue = 0;
       this.waitingForOperandValue = true;
+      this.lastPressWasOperatorValue = false;
+      this.clearUnaryRecord();
       return;
     }
     if (label === 'CE') {
       this.displayValue = '0';
       this.currentNumber = 0;
       this.waitingForOperandValue = true;
+      this.lastPressWasOperatorValue = false;
+      this.clearUnaryRecord();
       return;
     }
     if (label === '⌫') {
       this.displayValue = !this.waitingForOperandValue && this.displayValue.length > 1 ?
         this.displayValue.substring(0, this.displayValue.length - 1) : '0';
       this.currentNumber = Number(this.displayValue);
+      this.lastPressWasOperatorValue = false;
+      this.clearUnaryRecord();
       return;
     }
     if (label === '±') {
@@ -476,31 +493,34 @@ export class CalculatorEngine {
         this.displayValue = this.displayValue.startsWith('-') ? this.displayValue.substring(1) : '-' + this.displayValue;
         this.currentNumber = Number(this.displayValue);
       }
+      this.lastPressWasOperatorValue = false;
+      this.clearUnaryRecord();
       return;
     }
     if (label === '%') {
       this.currentNumber = Number(this.displayValue) / 100;
       this.displayValue = this.format(this.currentNumber);
       this.waitingForOperandValue = true;
+      this.lastPressWasOperatorValue = false;
+      this.clearUnaryRecord();
       return;
     }
     const unary = this.unaryOps.get(label);
     if (unary !== undefined) {
-      this.currentNumber = unary(this.currentNumber);
-      this.displayValue = isNaN(this.currentNumber) ? '无法除以零' : this.format(this.currentNumber);
-      this.waitingForOperandValue = true;
+      this.applyUnary(label, unary);
       return;
     }
     if (label === '=') {
-      this.calculate();
+      if (this.pendingOperatorValue !== '') {
+        this.calculate();
+      } else if (this.lastPressWasUnaryValue && this.unaryExprValue !== '') {
+        this.recordHistory(this.unaryExprValue, this.displayValue);
+        this.clearUnaryRecord();
+      }
       return;
     }
     if (label === '÷' || label === '×' || label === '−' || label === '+') {
-      if (this.pendingOperatorValue !== '' && !this.waitingForOperandValue) this.calculate();
-      this.storedValueValue = this.currentNumber;
-      this.pendingOperatorValue = label;
-      this.expressionValue = this.displayValue + ' ' + label;
-      this.waitingForOperandValue = true;
+      this.beginOperator(label);
     }
   }
 
@@ -559,6 +579,8 @@ export class CalculatorEngine {
       this.currentNumber = value;
       this.displayValue = this.format(value);
       this.waitingForOperandValue = true;
+      this.lastPressWasOperatorValue = false;
+      this.clearUnaryRecord();
     }
   }
 
@@ -587,21 +609,90 @@ export class CalculatorEngine {
     if (separatorIndex >= 0) {
       this.displayValue = entry.substring(separatorIndex + separator.length);
       this.expressionValue = entry.substring(0, separatorIndex);
+      this.currentNumber = Number(this.displayValue);
+      this.pendingOperatorValue = '';
+      this.storedValueValue = 0;
       this.waitingForOperandValue = true;
+      this.lastPressWasOperatorValue = false;
+      this.clearUnaryRecord();
     }
   }
 
-  private calculate(): void {
+  /**
+   * 一元运算：记录完整算式（如 sin(30)），供等号或清零时写入历史。
+   */
+  private applyUnary(label: string, unary: UnaryOp): void {
+    const operand: string = this.operandExprText() !== '' ? this.operandExprText() : this.format(this.currentNumber);
+    this.currentNumber = unary(this.currentNumber);
+    const valid: boolean = isFinite(this.currentNumber) && !isNaN(this.currentNumber);
+    this.displayValue = isNaN(this.currentNumber) ? '无法除以零' : this.format(this.currentNumber);
+    this.unaryExprValue = valid ? label + '(' + operand + ')' : '';
+    this.lastPressWasUnaryValue = valid;
+    this.waitingForOperandValue = true;
+    this.lastPressWasOperatorValue = false;
+  }
+
+  private operandExprText(): string {
+    return this.lastPressWasUnaryValue && this.unaryExprValue !== '' ? this.unaryExprValue : '';
+  }
+
+  private clearUnaryRecord(): void {
+    this.lastPressWasUnaryValue = false;
+    this.unaryExprValue = '';
+  }
+
+  private recordHistory(expression: string, result: string): void {
+    this.historyValues = [expression + ' = ' + result, ...this.historyValues].slice(0, 20);
+  }
+
+  private commitUnaryHistory(): void {
+    if (!this.lastPressWasUnaryValue || this.unaryExprValue === '') return;
+    if (this.pendingOperatorValue !== '') return;
+    this.recordHistory(this.unaryExprValue, this.displayValue);
+  }
+
+  /**
+   * 运算符按下：累计表达式并在后台结算上一步，历史仅在按下等号时写入。
+   */
+  private beginOperator(label: string): void {
+    if (this.pendingOperatorValue === '') {
+      const head: string = this.operandExprText() !== '' ? this.operandExprText() : this.displayValue;
+      this.expressionValue = head + ' ' + label;
+    } else if (this.lastPressWasOperatorValue) {
+      // 连按运算符：替换上一个运算符，不引入新操作数
+      const pending: string = this.pendingOperatorValue;
+      const head: string = this.expressionValue.substring(0, this.expressionValue.length - pending.length).trim();
+      this.expressionValue = head + ' ' + label;
+    } else {
+      const operand: string = this.operandExprText() !== '' ? this.operandExprText() : this.format(this.currentNumber);
+      this.applyPending();
+      this.expressionValue = this.expressionValue + ' ' + operand + ' ' + label;
+    }
+    this.storedValueValue = this.currentNumber;
+    this.pendingOperatorValue = label;
+    this.waitingForOperandValue = true;
+    this.lastPressWasOperatorValue = true;
+    this.clearUnaryRecord();
+  }
+
+  private applyPending(): void {
     const op = this.binaryOps.get(this.pendingOperatorValue);
     if (op === undefined) return;
-    const right: number = this.currentNumber;
-    const result: number = op(this.storedValueValue, right);
-    this.currentNumber = result;
-    this.displayValue = isNaN(result) ? '无法除以零' : this.format(result);
-    this.historyValues = [this.expressionValue + ' ' + this.format(right) + ' = ' + this.displayValue, ...this.historyValues].slice(0, 20);
-    this.expressionValue = '';
+    this.currentNumber = op(this.storedValueValue, this.currentNumber);
+    this.displayValue = isNaN(this.currentNumber) ? '无法除以零' : this.format(this.currentNumber);
     this.pendingOperatorValue = '';
     this.waitingForOperandValue = true;
+  }
+
+  private calculate(): void {
+    if (this.pendingOperatorValue === '') return;
+    const operand: string = this.operandExprText() !== '' ? this.operandExprText() : this.format(this.currentNumber);
+    this.applyPending();
+    const expression: string = (this.expressionValue + ' ' + operand).trim();
+    this.recordHistory(expression, this.displayValue);
+    this.expressionValue = '';
+    this.lastPressWasOperatorValue = false;
+    this.clearUnaryRecord();
   }
 
   private format(value: number): string {
