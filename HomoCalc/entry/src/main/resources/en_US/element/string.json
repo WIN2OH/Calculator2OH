@@ -64,7 +64,7 @@
     {"name": "date_year", "value": "Years"},
     {"name": "date_month", "value": "Months"},
     {"name": "date_day", "value": "Days"},
-    {"name": "date_result", "value": "Result"},
+    {"name": "date_result", "value": "Date"},
     {"name": "date_confirm", "value": "OK"},
 
     {"name": "unit_type", "value": "Unit type"},

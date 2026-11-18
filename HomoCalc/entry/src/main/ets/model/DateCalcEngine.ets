@@ -173,9 +173,7 @@ export class DateCalcEngine {
     const y = date.getFullYear();
     const m = date.getMonth() + 1;
     const d = date.getDate();
-    const weekDays = ['日', '一', '二', '三', '四', '五', '六'];
-    const weekday = weekDays[date.getDay()];
-    return `${y}年${m}月${d}日 星期${weekday}`;
+    return `${y}年${m}月${d}日`;
   }
 
   // Calendar-accurate difference between two dates (years/months/weeks/days).

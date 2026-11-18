@@ -64,7 +64,7 @@
     {"name": "date_year", "value": "年"},
     {"name": "date_month", "value": "月"},
     {"name": "date_day", "value": "天"},
-    {"name": "date_result", "value": "结果"},
+    {"name": "date_result", "value": "日期"},
     {"name": "date_confirm", "value": "确定"},
     {"name": "a11y_date_confirm", "value": "确认日期选择"},
     {"name": "a11y_date_add", "value": "加法"},

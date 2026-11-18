@@ -44,7 +44,7 @@ export default function dateCalcEngineTest() {
       engine.setDayOffset(30);
       engine.setAddDirection(true);
       const result = engine.getOffsetResult();
-      expect(result.display).assertEqual('2024年1月31日 星期三');
+      expect(result.display).assertEqual('2024年1月31日');
     });
 
     it('adds a month with month-end clamping', 0, () => {
@@ -53,7 +53,7 @@ export default function dateCalcEngineTest() {
       engine.setMonthOffset(1);
       engine.setAddDirection(true);
       const result = engine.getOffsetResult();
-      expect(result.display).assertEqual('2024年2月29日 星期四');
+      expect(result.display).assertEqual('2024年2月29日');
     });
 
     it('subtracts days from a date', 0, () => {
@@ -62,7 +62,7 @@ export default function dateCalcEngineTest() {
       engine.setDayOffset(1);
       engine.setAddDirection(false);
       const result = engine.getOffsetResult();
-      expect(result.display).assertEqual('2024年1月30日 星期二');
+      expect(result.display).assertEqual('2024年1月30日');
     });
 
     it('subtracts a year from leap day', 0, () => {
@@ -71,7 +71,7 @@ export default function dateCalcEngineTest() {
       engine.setYearOffset(1);
       engine.setAddDirection(false);
       const result = engine.getOffsetResult();
-      expect(result.display).assertEqual('2023年2月28日 星期二');
+      expect(result.display).assertEqual('2023年2月28日');
     });
   });
 }

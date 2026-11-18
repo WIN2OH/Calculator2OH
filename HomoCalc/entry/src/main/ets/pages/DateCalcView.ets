@@ -31,36 +31,38 @@ export struct DateCalcView {
     const y = date.getFullYear();
     const m = date.getMonth() + 1;
     const d = date.getDate();
-    return `${y}-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
+    return `${y}年${m}月${d}日`;
+  }
+
+  private offsetOptions: SelectOption[] = [];
+
+  aboutToAppear(): void {
+    for (let i = 0; i <= 999; i++) {
+      this.offsetOptions.push({ value: i.toString() });
+    }
   }
 
   @Builder
-  dateOffsetKey(label: string, value: number, onDec: () => void, onInc: () => void) {
-    Row({ space: 6 }) {
-      Button('-')
-        .fontSize(16)
-        .backgroundColor('#E9E9E9')
-        .fontColor($r('app.color.primary_text'))
-        .width(40)
-        .height(34)
-        .onClick(() => onDec())
-        .accessibilityText('减少' + label);
-      Text(label + ': ' + value)
+  dateOffsetSelect(label: ResourceStr, a11yLabel: string, value: number, onPick: (v: number) => void) {
+    Column({ space: 6 }) {
+      Text(label)
         .fontSize(14)
-        .fontColor($r('app.color.primary_text'))
-        .layoutWeight(1)
+        .fontColor($r('app.color.muted_text'))
         .textAlign(TextAlign.Start);
-      Button('+')
-        .fontSize(16)
-        .backgroundColor('#E9E9E9')
+      Select(this.offsetOptions)
+        .selected(value)
+        .value(value.toString())
         .fontColor($r('app.color.primary_text'))
-        .width(40)
-        .height(34)
-        .onClick(() => onInc())
-        .accessibilityText('增加' + label);
+        .font({ size: 16 })
+        .backgroundColor($r('app.color.card_background'))
+        .borderRadius(4)
+        .height(36)
+        .width(80)
+        .onSelect((index: number) => { onPick(index); })
+        .accessibilityText('选择' + a11yLabel + '偏移量，当前' + value);
     }
-    .layoutWeight(1)
-    .width('100%');
+    .layoutWeight(0)
+    .alignItems(HorizontalAlign.Start);
   }
 
   build() {
@@ -171,79 +173,75 @@ export struct DateCalcView {
         .width('100%')
         .padding({ left: 20, right: 20, bottom: 12 });
       } else {
-        Column({ space: 8 }) {
-          Row({ space: 8 }) {
+        Column() {
+          Column({ space: 8 }) {
             Text($r('app.string.date_start'))
-              .fontSize(16)
-              .fontColor($r('app.color.secondary_text'));
-            Text(this.formatDate(this.dateOffsetFrom))
-              .fontSize(16)
-              .fontColor(this.accentColor)
-              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor(Color.Transparent)
-              .borderRadius(6)
-              .layoutWeight(1)
-              .textAlign(TextAlign.Start)
-              .onClick(() => { this.onShowDatePicker(3); })
-              .accessibilityText('选择起始日期，当前' + this.formatDate(this.dateOffsetFrom));
-          }
-          .width('100%');
-          Row({ space: 8 }) {
-            Text(this.dateIsAdd ? $r('app.string.date_add') : $r('app.string.date_subtract'))
-              .fontSize(16)
-              .fontColor($r('app.color.secondary_text'));
-            Text(this.dateYearOffset.toString() + ' ' + $r('app.string.date_year'))
-              .fontSize(15)
-              .fontColor($r('app.color.muted_text'))
-              .layoutWeight(1);
-            Text(this.dateMonthOffset.toString() + ' ' + $r('app.string.date_month'))
-              .fontSize(15)
-              .fontColor($r('app.color.muted_text'))
-              .layoutWeight(1);
-            Text(this.dateDayOffset.toString() + ' ' + $r('app.string.date_day'))
-              .fontSize(15)
-              .fontColor($r('app.color.muted_text'))
-              .layoutWeight(1);
-          }
-          .width('100%');
-          Row({ space: 4 }) {
-            this.dateOffsetKey('Y+', this.dateYearOffset,
-              () => this.onSetYearOffset(Math.max(0, this.dateYearOffset - 1)),
-              () => this.onSetYearOffset(Math.min(999, this.dateYearOffset + 1)));
-            this.dateOffsetKey('M+', this.dateMonthOffset,
-              () => this.onSetMonthOffset(Math.max(0, this.dateMonthOffset - 1)),
-              () => this.onSetMonthOffset(Math.min(999, this.dateMonthOffset + 1)));
-            this.dateOffsetKey('D+', this.dateDayOffset,
-              () => this.onSetDayOffset(Math.max(0, this.dateDayOffset - 1)),
-              () => this.onSetDayOffset(Math.min(999, this.dateDayOffset + 1)));
-          }
-          .width('100%');
-          Row({ space: 4 }) {
-            Button($r('app.string.date_add'))
               .fontSize(14)
-              .fontColor(this.dateIsAdd ? '#FFFFFF' : '#333333')
-              .backgroundColor(this.dateIsAdd ? this.accentColor : '#E9E9E9')
-              .borderRadius(6)
-              .layoutWeight(1)
-              .height(34)
-              .onClick(() => { this.onSetAdd(true); })
-              .accessibilityText($r('app.string.a11y_date_add'));
-            Button($r('app.string.date_subtract'))
-              .fontSize(14)
-              .fontColor(!this.dateIsAdd ? '#FFFFFF' : '#333333')
-              .backgroundColor(!this.dateIsAdd ? this.accentColor : '#E9E9E9')
-              .borderRadius(6)
-              .layoutWeight(1)
-              .height(34)
-              .onClick(() => { this.onSetAdd(false); })
-              .accessibilityText($r('app.string.a11y_date_subtract'));
+              .fontColor($r('app.color.muted_text'));
+            Row({ space: 8 }) {
+              Text(this.formatDate(this.dateOffsetFrom))
+                .fontSize(16)
+                .fontColor($r('app.color.primary_text'))
+                .layoutWeight(0)
+                .textAlign(TextAlign.Start);
+              SymbolGlyph($r('sys.symbol.calendar'))
+                .fontSize(20)
+                .fontColor([$r('app.color.secondary_text')]);
+            }
+            .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+            .borderRadius(4)
+            .border({ width: 1, color: $r('app.color.divider_color') })
+            .onClick(() => { this.onShowDatePicker(3); })
+            .accessibilityText('选择开始日期，当前' + this.formatDate(this.dateOffsetFrom));
           }
-          .width('100%');
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .margin({ top: 8 });
+
+          Row({ space: 20 }) {
+            Row({ space: 6 }) {
+              Radio({ value: 'add', group: 'dateOffsetDirection' })
+                .checked(this.dateIsAdd)
+                .onChange((checked: boolean) => { if (checked) { this.onSetAdd(true); } });
+              Text($r('app.string.date_add'))
+                .fontSize(16)
+                .fontColor($r('app.color.primary_text'));
+            }
+            .onClick(() => { this.onSetAdd(true); })
+            .accessibilityText($r('app.string.a11y_date_add'));
+            Row({ space: 6 }) {
+              Radio({ value: 'subtract', group: 'dateOffsetDirection' })
+                .checked(!this.dateIsAdd)
+                .onChange((checked: boolean) => { if (checked) { this.onSetAdd(false); } });
+              Text($r('app.string.date_subtract'))
+                .fontSize(16)
+                .fontColor($r('app.color.primary_text'));
+            }
+            .onClick(() => { this.onSetAdd(false); })
+            .accessibilityText($r('app.string.a11y_date_subtract'));
+          }
+          .width('100%')
+          .margin({ top: 24 });
+
+          Row({ space: 12 }) {
+            this.dateOffsetSelect($r('app.string.date_year'), '年', this.dateYearOffset,
+              (v: number) => { this.onSetYearOffset(v); });
+            this.dateOffsetSelect($r('app.string.date_month'), '月', this.dateMonthOffset,
+              (v: number) => { this.onSetMonthOffset(v); });
+            this.dateOffsetSelect($r('app.string.date_day'), '天', this.dateDayOffset,
+              (v: number) => { this.onSetDayOffset(v); });
+          }
+          .width('100%')
+          .align(Alignment.Start)
+          .alignItems(VerticalAlign.Top)
+          .margin({ top: 24 });
+
           Column({ space: 6 }) {
             Text($r('app.string.date_result'))
               .fontSize(14)
               .fontColor($r('app.color.muted_text'))
-              .width('100%');
+              .width('100%')
+              .textAlign(TextAlign.Start);
             Text(this.dateOffsetDisplay)
               .fontSize(20)
               .fontWeight(FontWeight.Medium)
@@ -252,9 +250,7 @@ export struct DateCalcView {
               .textAlign(TextAlign.Start);
           }
           .width('100%')
-          .padding({ top: 12, bottom: 12 })
-          .backgroundColor($r('app.color.card_background'))
-          .borderRadius(8);
+          .margin({ top: 32 });
           if (this.showDatePicker === 3) {
             DatePicker({
               start: new Date(1, 0, 1),
@@ -273,7 +269,6 @@ export struct DateCalcView {
               .accessibilityText($r('app.string.a11y_date_confirm'));
           }
         }
-        .width('100%')
         .padding({ left: 20, right: 20, bottom: 12 });
       }
     }
