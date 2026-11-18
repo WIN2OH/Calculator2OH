@@ -21,6 +21,44 @@ import { deviceInfo } from '@kit.BasicServicesKit';
 const THEME_PREFS_NAME = 'app_settings';
 const KEY_THEME = 'app_theme';
 
+const MODE_STANDARD = 'standard';
+const MODE_SCIENTIFIC = 'scientific';
+const MODE_GRAPHING = 'graphing';
+const MODE_PROGRAMMER = 'programmer';
+const MODE_DATE = 'date';
+const MODE_CONVERTER = 'converter';
+const MODE_CURRENCY = 'currency';
+const MODE_SETTINGS = 'settings';
+
+interface ModeDescriptor {
+  key: string;
+  label: string;
+  icon: Resource;
+  hasHistoryPane: boolean;
+}
+
+const MODE_DESCRIPTORS: ModeDescriptor[] = [
+  { key: MODE_STANDARD, label: '标准', icon: $r('sys.symbol.calculator'), hasHistoryPane: true },
+  { key: MODE_SCIENTIFIC, label: '科学', icon: $r('sys.symbol.code_lab'), hasHistoryPane: true },
+  { key: MODE_GRAPHING, label: '绘图', icon: $r('sys.symbol.twist_transformation'), hasHistoryPane: false },
+  { key: MODE_PROGRAMMER, label: '程序员', icon: $r('sys.symbol.code_square'), hasHistoryPane: true },
+  { key: MODE_DATE, label: '日期计算', icon: $r('sys.symbol.calendar'), hasHistoryPane: false },
+];
+
+const CURRENCY_DESCRIPTOR: ModeDescriptor = {
+  key: MODE_CURRENCY,
+  label: '货币',
+  icon: $r('sys.symbol.yuansign_arrow_2_circlepath'),
+  hasHistoryPane: false
+};
+
+const SETTINGS_DESCRIPTOR: ModeDescriptor = {
+  key: MODE_SETTINGS,
+  label: '设置',
+  icon: $r('sys.symbol.gearshape'),
+  hasHistoryPane: false
+};
+
 @Entry
 @Component
 struct Index {
@@ -38,7 +76,8 @@ struct Index {
   @State isDocked: boolean = false;
   @State isUltraWide: boolean = false;
   @State sidePaneTab: string = '历史记录';
-  @State scientificMode: boolean = false;
+  @State currentMode: string = MODE_STANDARD;
+  @State showSettings: boolean = false;
   @State angleMode: string = 'DEG';
   @State scientificShift: boolean = false;
   @State trigShift: boolean = false;
@@ -46,12 +85,7 @@ struct Index {
   @State showTrigFlyout: boolean = false;
   @State showFuncFlyout: boolean = false;
   @State showModeMenu: boolean = false;
-  @State programmerMode: boolean = false;
-  @State converterMode: boolean = false;
-  @State dateMode: boolean = false;
-  @State graphingMode: boolean = false;
   @State graphViewMode: string = 'graph';
-  @State currencyMode: boolean = false;
   @State progDisplay: string = '0';
   @State progExpression: string = '';
   @State progHistory: string[] = [];
@@ -80,7 +114,6 @@ struct Index {
   @State dateOffsetDisplay: string = '';
   @State showDatePicker: number = 0;
   @State showSideBar: boolean = false;
-  @State settingsMode: boolean = false;
   @State appTheme: string = '系统';
   @State appLanguage: LanguageSetting = 'auto';
   @State fromCurrencyCode: string = 'CNY';
@@ -98,7 +131,7 @@ struct Index {
 
   /** 当前活跃的计算器引擎：标准与科学各自维护独立的历史与记忆 */
   private activeEngine(): CalculatorEngine {
-    return this.scientificMode ? this.scientificEngine : this.standardEngine;
+    return this.currentMode === MODE_SCIENTIFIC ? this.scientificEngine : this.standardEngine;
   }
   private programmerEngine: ProgrammerEngine = new ProgrammerEngine();
   private unitEngine: UnitConverterEngine = new UnitConverterEngine();
@@ -185,11 +218,9 @@ struct Index {
               .fontColor($r('app.color.muted_text'))
               .width('100%')
               .padding({ left: 20, top: 16, bottom: 8 });
-            this.sideBarItem('标准', 'calculator');
-            this.sideBarItem('科学', 'science');
-            this.sideBarItem('绘图', 'graph');
-            this.sideBarItem('程序员', 'programmer');
-            this.sideBarItem('日期计算', 'date');
+            ForEach(MODE_DESCRIPTORS, (mode: ModeDescriptor) => {
+              this.sideBarButton(mode);
+            }, (mode: ModeDescriptor) => mode.key)
             Text($r('app.string.sidebar_converter'))
               .fontSize(12)
               .fontColor($r('app.color.muted_text'))
@@ -209,7 +240,7 @@ struct Index {
         .align(Alignment.TopStart)
         .scrollable(ScrollDirection.Vertical)
         .scrollBar(BarState.Auto);
-        this.sideBarItem('设置', 'settings');
+        this.sideBarButton(SETTINGS_DESCRIPTOR);
       }
       .width(280)
       .height('100%')
@@ -233,14 +264,14 @@ struct Index {
             .textAlign(TextAlign.Center)
             .onClick(() => { this.showSideBar = !this.showSideBar; })
             .accessibilityText(this.showSideBar ? $r('app.string.a11y_close_sidebar') : $r('app.string.a11y_open_sidebar'));
-          Text(this.settingsMode ? '设置' : (this.currencyMode ? '货币' : (this.converterMode ? this.unitCategory : this.currentModeLabel())))
+          Text(this.showSettings ? '设置' : (this.currentMode === MODE_CURRENCY ? '货币' : (this.currentMode === MODE_CONVERTER ? this.unitCategory : this.currentModeLabel())))
             .fontSize(20)
             .fontWeight(FontWeight.Medium)
             .fontColor($r('app.color.primary_text'))
             .margin({ left: 8 });
           Blank();
           // 绘图模式：窄屏下显示视图切换按钮（进入设置等非绘图页面时隐藏）
-          if (this.graphingMode && !this.isDocked && !this.settingsMode) {
+          if (this.currentMode === MODE_GRAPHING && !this.isDocked && !this.showSettings) {
             Row({ space: 4 }) {
               Row() {
                 SymbolGlyph($r('sys.symbol.twist_transformation'))
@@ -269,7 +300,7 @@ struct Index {
                 .accessibilityText('表达式视图');
             }
           }
-          if (!this.settingsMode && !this.converterMode && !this.dateMode && !this.currencyMode && !this.graphingMode && !this.isDocked) {
+          if (this.currentSupportsHistoryPane() && !this.isDocked) {
             Text('󰏕')
               .fontSize(23)
               .fontColor(this.history.length > 0 ? $r('app.color.primary_text') : $r('app.color.muted_text'))
@@ -282,7 +313,7 @@ struct Index {
         .width('100%')
         .padding({ left: 12, right: 8, top: 10 });
 
-        if (this.settingsMode) {
+        if (this.showSettings) {
           SettingsView({
             appTheme: this.appTheme,
             appLanguage: this.appLanguage,
@@ -296,10 +327,10 @@ struct Index {
             }
           })
           .layoutWeight(1)
-        } else if (this.graphingMode) {
+        } else if (this.currentMode === MODE_GRAPHING) {
         GraphingView({ isDocked: this.isDocked, viewMode: this.graphViewMode, appTheme: this.appTheme, onToggleViewMode: (mode: string) => { this.graphViewMode = mode; } })
           .layoutWeight(1)
-      } else if (this.currencyMode) {
+      } else if (this.currentMode === MODE_CURRENCY) {
         CurrencyConverterView({
           fromCurrencyCode: this.fromCurrencyCode,
           toCurrencyCode: this.toCurrencyCode,
@@ -325,7 +356,7 @@ struct Index {
           onCloseFromPicker: () => { this.showFromPicker = false; },
           onCloseToPicker: () => { this.showToPicker = false; }
         })
-      } else if (this.programmerMode) {
+      } else if (this.currentMode === MODE_PROGRAMMER) {
         ProgrammerView({
           progDisplay: this.progDisplay,
           progExpression: this.progExpression,
@@ -338,9 +369,10 @@ struct Index {
           onSetBitWidth: (width: number) => this.setProgBitWidth(width),
           onToggleBit: (bitPos: number) => this.toggleProgBit(bitPos)
         })
-      } else if (this.converterMode) {
+      } else if (this.currentMode === MODE_CONVERTER) {
         ConverterView({
           unitCategory: this.unitCategory,
+          allowNegative: this.unitEngine.category.allowNegative,
           unitFrom: this.unitFrom,
           unitTo: this.unitTo,
           unitInput: this.unitInput,
@@ -367,7 +399,7 @@ struct Index {
             this.unitEngine.setActiveSide(side);
           }
         })
-      } else if (this.dateMode) {
+      } else if (this.currentMode === MODE_DATE) {
         DateCalcView({
           dateCalcType: this.dateCalcType,
           dateFrom: this.dateFrom,
@@ -411,7 +443,7 @@ struct Index {
             this.syncDateState();
           }
         }).layoutWeight(1)
-      } else if (this.scientificMode) {
+      } else if (this.currentMode === MODE_SCIENTIFIC) {
         ScientificView({
           display: this.display,
           expression: this.expression,
@@ -473,10 +505,10 @@ struct Index {
       }
     }
       .backgroundColor(Color.Transparent)
-      .width(this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode && !this.graphingMode ? (this.isUltraWide ? '68%' : '60%') : '100%')
+      .width(this.isDocked && this.currentSupportsHistoryPane() ? (this.isUltraWide ? '68%' : '60%') : '100%')
       .height('100%')
       .padding({ top: 0 });
-      if (this.isDocked && !this.converterMode && !this.dateMode && !this.settingsMode && !this.currencyMode && !this.graphingMode) {
+      if (this.isDocked && this.currentSupportsHistoryPane()) {
         HistoryPanel({
           sidePaneTab: this.sidePaneTab,
           history: this.history,
@@ -648,16 +680,19 @@ struct Index {
   }
 
   @Builder
-  sideBarItem(label: string, icon: string) {
+  sideBarButton(mode: ModeDescriptor) {
     Row() {
       Column()
         .width(3)
         .height(18)
         .borderRadius(2)
-        .backgroundColor(this.currentSideBarLabel() === label ? $r('app.color.accent_color') : Color.Transparent)
+        .backgroundColor(this.modeIsActive(mode.key) ? $r('app.color.accent_color') : Color.Transparent)
         .margin({ left: 2, right: 9 });
-      this.sideBarSymbol(icon, $r('app.color.primary_text'));
-      Text(label)
+      SymbolGlyph(mode.icon)
+        .fontSize(20)
+        .fontColor([$r('app.color.primary_text')])
+        .width(24);
+      Text(mode.label)
         .fontSize(15)
         .fontColor($r('app.color.primary_text'))
         .fontWeight(FontWeight.Regular)
@@ -667,84 +702,10 @@ struct Index {
     .width('100%')
     .height(44)
     .padding({ right: 16 })
-    .backgroundColor(this.currentSideBarLabel() === label ? '#0C000000' : Color.Transparent)
+    .backgroundColor(this.modeIsActive(mode.key) ? '#0C000000' : Color.Transparent)
     .borderRadius(6)
-    .onClick(() => {
-      if (label === '设置') {
-        this.settingsMode = true;
-      } else {
-        this.settingsMode = false;
-        this.selectMode(label);
-      }
-      this.showSideBar = false;
-    })
-    .accessibilityText(label + '模式');
-  }
-
-  @Builder
-  sideBarSymbol(icon: string, color: ResourceColor) {
-    if (icon === 'calculator') {
-      SymbolGlyph($r('sys.symbol.calculator'))
-        .fontSize(20)
-        .fontColor([color])
-        .width(24);
-    } else if (icon === 'science') {
-      SymbolGlyph($r('sys.symbol.code_lab'))
-        .fontSize(20)
-        .fontColor([color])
-        .width(24);
-    } else if (icon === 'graph') {
-      SymbolGlyph($r('sys.symbol.twist_transformation'))
-        .fontSize(20)
-        .fontColor([color])
-        .width(24);
-    } else if (icon === 'programmer') {
-      SymbolGlyph($r('sys.symbol.code_square'))
-        .fontSize(20)
-        .fontColor([color])
-        .width(24);
-    } else if (icon === 'date') {
-      SymbolGlyph($r('sys.symbol.calendar'))
-        .fontSize(20)
-        .fontColor([color])
-        .width(24);
-    } else {
-      SymbolGlyph($r('sys.symbol.gearshape'))
-        .fontSize(20)
-        .fontColor([color])
-        .width(24);
-    }
-  }
-
-  @Builder
-  unitCategorySymbol(key: string, color: ResourceColor) {
-    if (key === 'currency') {
-      SymbolGlyph($r('sys.symbol.yuansign_arrow_2_circlepath')).fontSize(20).fontColor([color]).width(24);
-    } else if (key === 'volume') {
-      SymbolGlyph($r('sys.symbol.search_things')).fontSize(20).fontColor([color]).width(24);
-    } else if (key === 'length') {
-      SymbolGlyph($r('sys.symbol.ruler')).fontSize(20).fontColor([color]).width(24);
-    } else if (key === 'weight') {
-      SymbolGlyph($r('sys.symbol.weight_unit')).fontSize(20).fontColor([color]).width(24);
-    } else if (key === 'temperature') {
-      SymbolGlyph($r('sys.symbol.thermometer')).fontSize(20).fontColor([color]).width(24);
-    } else if (key === 'energy') {
-      SymbolGlyph($r('sys.symbol.flame')).fontSize(20).fontColor([color]).width(24);
-    } else if (key === 'area') {
-      SymbolGlyph($r('sys.symbol.grid')).fontSize(20).fontColor([color]).width(24);
-    } else if (key === 'speed') {
-      SymbolGlyph($r('sys.symbol.figure_run_1')).fontSize(20).fontColor([color]).width(24);
-    } else if (key === 'pressure') {
-      SymbolGlyph($r('sys.symbol.gauge_with_dots_needle_33percent')).fontSize(20).fontColor([color]).width(24);
-    } else if (key === 'time') {
-      SymbolGlyph($r('sys.symbol.clock')).fontSize(20).fontColor([color]).width(24);
-    } else if (key === 'power') {
-      SymbolGlyph($r('sys.symbol.bolt')).fontSize(20).fontColor([color]).width(24);
-    } else if (key === 'data') {
-      SymbolGlyph($r('sys.symbol.externaldrive')).fontSize(20).fontColor([color]).width(24);
-    } else {
-      SymbolGlyph($r('sys.symbol.triangleshape')).fontSize(20).fontColor([color]).width(24);
-    }
+    .onClick(() => { this.enterMode(mode.key); })
+    .accessibilityText(mode.label + '模式');
   }
 
   @Builder
@@ -754,10 +715,13 @@ struct Index {
         .width(3)
         .height(18)
         .borderRadius(2)
-        .backgroundColor(this.currencyMode && !this.settingsMode ? $r('app.color.accent_color') : Color.Transparent)
+        .backgroundColor(this.modeIsActive(MODE_CURRENCY) ? $r('app.color.accent_color') : Color.Transparent)
         .margin({ left: 2, right: 9 });
-      this.unitCategorySymbol('currency', $r('app.color.primary_text'));
-      Text('货币')
+      SymbolGlyph(CURRENCY_DESCRIPTOR.icon)
+        .fontSize(20)
+        .fontColor([$r('app.color.primary_text')])
+        .width(24);
+      Text(CURRENCY_DESCRIPTOR.label)
         .fontSize(15)
         .fontColor($r('app.color.primary_text'))
         .fontWeight(FontWeight.Regular)
@@ -767,13 +731,9 @@ struct Index {
     .width('100%')
     .height(44)
     .padding({ right: 16 })
-    .backgroundColor(this.currencyMode && !this.settingsMode ? '#0C000000' : Color.Transparent)
+    .backgroundColor(this.modeIsActive(MODE_CURRENCY) ? '#0C000000' : Color.Transparent)
     .borderRadius(6)
-    .onClick(() => {
-      this.settingsMode = false;
-      this.selectMode('货币');
-      this.showSideBar = false;
-    });
+    .onClick(() => { this.enterMode(MODE_CURRENCY); });
   }
 
   @Builder
@@ -783,10 +743,13 @@ struct Index {
         .width(3)
         .height(18)
         .borderRadius(2)
-        .backgroundColor(this.converterMode && !this.settingsMode && this.unitCategory === cat.label ?
+        .backgroundColor(this.currentMode === MODE_CONVERTER && !this.showSettings && this.unitCategory === cat.label ?
           $r('app.color.accent_color') : Color.Transparent)
         .margin({ left: 2, right: 9 });
-      this.unitCategorySymbol(cat.key, $r('app.color.primary_text'));
+      SymbolGlyph(cat.icon)
+        .fontSize(20)
+        .fontColor([$r('app.color.primary_text')])
+        .width(24);
       Text(cat.label)
         .fontSize(15)
         .fontColor($r('app.color.primary_text'))
@@ -797,54 +760,56 @@ struct Index {
     .width('100%')
     .height(44)
     .padding({ right: 16 })
-    .backgroundColor(this.converterMode && !this.settingsMode && this.unitCategory === cat.label ?
+    .backgroundColor(this.currentMode === MODE_CONVERTER && !this.showSettings && this.unitCategory === cat.label ?
       '#0C000000' : Color.Transparent)
     .borderRadius(6)
     .onClick(() => {
-      this.settingsMode = false;
-      this.selectMode('转换器');
+      this.enterMode(MODE_CONVERTER);
       if (this.unitEngine.category.key !== cat.key) {
         this.setUnitCategory(cat.key);
       }
       this.showUnitFromPicker = false;
       this.showUnitToPicker = false;
-      this.showSideBar = false;
     });
   }
 
-  private currentSideBarLabel(): string {
-    if (this.settingsMode) return '设置';
-    return this.currentModeLabel();
+  private modeIsActive(key: string): boolean {
+    if (key === MODE_SETTINGS) return this.showSettings;
+    return !this.showSettings && this.currentMode === key;
+  }
+
+  private currentSupportsHistoryPane(): boolean {
+    if (this.showSettings) return false;
+    const mode = MODE_DESCRIPTORS.find((m: ModeDescriptor) => m.key === this.currentMode);
+    return mode !== undefined && mode.hasHistoryPane;
   }
 
   private currentModeLabel(): string {
-    if (this.currencyMode) return '货币';
-    if (this.programmerMode) return '程序员';
-    if (this.scientificMode) return '科学';
-    if (this.converterMode) return '转换器';
-    if (this.dateMode) return '日期计算';
-    if (this.graphingMode) return '绘图';
-    return '标准';
+    if (this.currentMode === MODE_CURRENCY) return CURRENCY_DESCRIPTOR.label;
+    if (this.currentMode === MODE_CONVERTER) return '转换器';
+    const mode = MODE_DESCRIPTORS.find((m: ModeDescriptor) => m.key === this.currentMode);
+    return mode === undefined ? MODE_DESCRIPTORS[0].label : mode.label;
   }
 
-  private selectMode(mode: string): void {
-    this.programmerMode = mode === '程序员';
-    this.scientificMode = mode === '科学';
-    this.converterMode = mode === '转换器';
-    this.dateMode = mode === '日期计算';
-    this.currencyMode = mode === '货币';
-    this.graphingMode = mode === '绘图';
-    if (this.converterMode) {
+  private enterMode(key: string): void {
+    this.showSideBar = false;
+    if (key === MODE_SETTINGS) {
+      this.showSettings = true;
+      return;
+    }
+    this.showSettings = false;
+    this.currentMode = key;
+    if (key === MODE_CONVERTER) {
       this.syncUnitState();
     }
-    if (this.dateMode) {
+    if (key === MODE_DATE) {
       this.syncDateState();
     }
-    if (this.currencyMode) {
+    if (key === MODE_CURRENCY) {
       this.syncCurrencyState();
     }
     // 标准/科学切换时同步显示状态，使历史与记忆反映对应引擎
-    if (mode === '标准' || mode === '科学') {
+    if (key === MODE_STANDARD || key === MODE_SCIENTIFIC) {
       this.syncEngineState();
     }
     // 切换模式时收起所有临时浮层，避免切回科学模式时旧浮层状态残留导致重新弹出
@@ -932,7 +897,7 @@ struct Index {
       this.unitEngine.backspace();
     } else if (label === 'C' || label === 'CE') {
       this.unitEngine.clearInput();
-    } else if (label === '±' && (this.unitCategory === '温度' || this.unitCategory === '功率' || this.unitCategory === '角度')) {
+    } else if (label === '±' && this.unitEngine.category.allowNegative) {
       this.unitEngine.negate();
     } else if (kind === 'number') {
       this.unitEngine.pressDigit(label);

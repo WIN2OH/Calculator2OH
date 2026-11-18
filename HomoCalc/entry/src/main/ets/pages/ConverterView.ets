@@ -4,6 +4,7 @@ import { UNIT_CATEGORIES, UnitDefinition } from '../model/UnitConverterEngine';
 @Component
 export struct ConverterView {
   @Prop unitCategory: string = 'length';
+  @Prop allowNegative: boolean = false;
   @Prop unitFrom: string = 'm';
   @Prop unitTo: string = 'ft';
   @Prop unitInput: string = '0';
@@ -24,10 +25,6 @@ export struct ConverterView {
   private currentCategoryUnits(): UnitDefinition[] {
     const category = UNIT_CATEGORIES.find((c): boolean => c.label === this.unitCategory);
     return category ? category.units : [];
-  }
-
-  private converterSupportsNegative(): boolean {
-    return this.unitCategory === '温度' || this.unitCategory === '功率' || this.unitCategory === '角度';
   }
 
   @Builder
@@ -186,7 +183,7 @@ export struct ConverterView {
       .layoutWeight(1)
       .width('100%');
       Row({ space: 4 }) {
-        if (this.converterSupportsNegative()) {
+        if (this.allowNegative) {
           this.unitKey('±', 'number');
         } else {
           Blank().layoutWeight(1);

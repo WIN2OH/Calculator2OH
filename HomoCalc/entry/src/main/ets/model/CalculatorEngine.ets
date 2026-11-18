@@ -10,7 +10,22 @@ export interface CalculatorSnapshot {
   waitingForOperand: boolean;
 }
 
+type UnaryOp = (value: number) => number;
+type BinaryOp = (left: number, right: number) => number;
+
+const TRIG_LABELS: string[] = [
+  'sin', 'cos', 'tan', 'sec', 'csc', 'cot',
+  'sin⁻¹', 'cos⁻¹', 'tan⁻¹', 'sec⁻¹', 'csc⁻¹', 'cot⁻¹'
+];
+
+const HYPERBOLIC_LABELS: string[] = [
+  'sinh', 'cosh', 'tanh', 'sech', 'csch', 'coth',
+  'sinh⁻¹', 'cosh⁻¹', 'tanh⁻¹', 'sech⁻¹', 'csch⁻¹', 'coth⁻¹'
+];
+
 export class CalculatorEngine {
+  private readonly unaryOps: Map<string, UnaryOp> = new Map<string, UnaryOp>();
+  private readonly binaryOps: Map<string, BinaryOp> = new Map<string, BinaryOp>();
   private displayValue: string = '0';
   private currentNumber: number = 0;
   private expressionValue: string = '';
@@ -25,6 +40,54 @@ export class CalculatorEngine {
   private exprTokens: string[] = [];
   private exprMode: boolean = false;
   private openGroups: number = 0;
+
+  constructor() {
+    this.registerOperations();
+  }
+
+  /**
+   * 运算注册表：新增一元/二元运算只需在此登记，按键派发与表达式求值自动支持。
+   */
+  private registerOperations(): void {
+    for (const label of TRIG_LABELS) {
+      this.unaryOps.set(label, (value: number): number => this.trigonometric(label, value));
+    }
+    for (const label of HYPERBOLIC_LABELS) {
+      this.unaryOps.set(label, (value: number): number => this.hyperbolic(label, value));
+    }
+    this.unaryOps.set('x²', (value: number): number => value * value);
+    this.unaryOps.set('x³', (value: number): number => value * value * value);
+    this.unaryOps.set('√x', (value: number): number => value < 0 ? NaN : Math.sqrt(value));
+    this.unaryOps.set('∛x', (value: number): number => Math.cbrt(value));
+    this.unaryOps.set('1/x', (value: number): number => value === 0 ? NaN : 1 / value);
+    this.unaryOps.set('ln', (value: number): number => value > 0 ? Math.log(value) : NaN);
+    this.unaryOps.set('log', (value: number): number => value > 0 ? Math.log10(value) : NaN);
+    this.unaryOps.set('10ˣ', (value: number): number => Math.pow(10, value));
+    this.unaryOps.set('eˣ', (value: number): number => Math.exp(value));
+    this.unaryOps.set('2ˣ', (value: number): number => Math.pow(2, value));
+    this.unaryOps.set('abs', (value: number): number => Math.abs(value));
+    this.unaryOps.set('x!', (value: number): number => this.factorialResult(value));
+    this.unaryOps.set('floor', (value: number): number => Math.floor(value));
+    this.unaryOps.set('ceil', (value: number): number => Math.ceil(value));
+    this.unaryOps.set('rand', (_value: number): number => Math.random());
+
+    this.binaryOps.set('+', (left: number, right: number): number => left + right);
+    this.binaryOps.set('−', (left: number, right: number): number => left - right);
+    this.binaryOps.set('×', (left: number, right: number): number => left * right);
+    this.binaryOps.set('÷', (left: number, right: number): number => right === 0 ? NaN : left / right);
+    this.binaryOps.set('xʸ', (left: number, right: number): number => Math.pow(left, right));
+    this.binaryOps.set('mod', (left: number, right: number): number => right === 0 ? NaN : left % right);
+    this.binaryOps.set('nPr', (left: number, right: number): number => right > left ? NaN : this.permutation(left, right));
+    this.binaryOps.set('nCr', (left: number, right: number): number => right > left ? NaN : this.combination(left, right));
+    this.binaryOps.set('ʸ√x', (left: number, right: number): number => right === 0 ? NaN : Math.pow(left, 1 / right));
+    this.binaryOps.set('logᵧ', (left: number, right: number): number =>
+      left <= 0 || right <= 0 || left === 1 ? NaN : Math.log(left) / Math.log(right));
+  }
+
+  private factorialResult(value: number): number {
+    if (value < 0 || !Number.isInteger(value) || value > 170) return NaN;
+    return this.factorialOf(value);
+  }
 
   get angleMode(): string {
     return this.angleModeValue;
@@ -77,130 +140,16 @@ export class CalculatorEngine {
       this.waitingForOperandValue = true;
       return;
     }
-    const value: number = this.currentNumber;
-    if (label === 'nPr') {
-      this.storedValueValue = value;
-      this.pendingOperatorValue = 'nPr';
-      this.expressionValue = this.displayValue + ' nPr';
+    if (this.binaryOps.has(label)) {
+      this.storedValueValue = this.currentNumber;
+      this.pendingOperatorValue = label;
+      this.expressionValue = this.displayValue + ' ' + label;
       this.waitingForOperandValue = true;
       return;
     }
-    if (label === 'nCr') {
-      this.storedValueValue = value;
-      this.pendingOperatorValue = 'nCr';
-      this.expressionValue = this.displayValue + ' nCr';
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'sinh' || label === 'cosh' || label === 'tanh' ||
-        label === 'sech' || label === 'csch' || label === 'coth' ||
-        label === 'sinh⁻¹' || label === 'cosh⁻¹' || label === 'tanh⁻¹' ||
-        label === 'sech⁻¹' || label === 'csch⁻¹' || label === 'coth⁻¹') {
-      this.currentNumber = this.hyperbolic(label, value);
-      this.displayValue = this.format(this.currentNumber);
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'floor' || label === 'ceil' || label === 'rand') {
-      if (label === 'floor') this.currentNumber = Math.floor(value);
-      if (label === 'ceil') this.currentNumber = Math.ceil(value);
-      if (label === 'rand') this.currentNumber = Math.random();
-      this.displayValue = this.format(this.currentNumber);
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === '2ˣ') {
-      this.currentNumber = Math.pow(2, value);
-      this.displayValue = this.format(this.currentNumber);
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'xʸ') {
-      this.storedValueValue = value;
-      this.pendingOperatorValue = 'xʸ';
-      this.expressionValue = this.displayValue + ' xʸ';
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'mod') {
-      this.storedValueValue = value;
-      this.pendingOperatorValue = 'mod';
-      this.expressionValue = this.displayValue + ' mod';
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'ʸ√x') {
-      this.storedValueValue = value;
-      this.pendingOperatorValue = 'ʸ√x';
-      this.expressionValue = this.displayValue + ' ʸ√x';
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'logᵧ') {
-      this.storedValueValue = value;
-      this.pendingOperatorValue = 'logᵧ';
-      this.expressionValue = this.displayValue + ' logᵧ';
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'sin' || label === 'cos' || label === 'tan' ||
-        label === 'sec' || label === 'csc' || label === 'cot' ||
-        label === 'sin⁻¹' || label === 'cos⁻¹' || label === 'tan⁻¹' ||
-        label === 'sec⁻¹' || label === 'csc⁻¹' || label === 'cot⁻¹') {
-      this.currentNumber = this.trigonometric(label, value);
-      this.displayValue = this.format(this.currentNumber);
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'ln') {
-      this.currentNumber = value > 0 ? Math.log(value) : NaN;
-      this.displayValue = this.format(this.currentNumber);
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'log') {
-      this.currentNumber = value > 0 ? Math.log10(value) : NaN;
-      this.displayValue = this.format(this.currentNumber);
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'x²' || label === 'x³' || label === '√x' || label === '∛x' || label === '1/x') {
-      if (label === 'x²') this.currentNumber = value * value;
-      if (label === 'x³') this.currentNumber = value * value * value;
-      if (label === '√x') this.currentNumber = value < 0 ? NaN : Math.sqrt(value);
-      if (label === '∛x') this.currentNumber = Math.cbrt(value);
-      if (label === '1/x') this.currentNumber = value === 0 ? NaN : 1 / value;
-      this.displayValue = this.format(this.currentNumber);
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'x!') {
-      if (value < 0 || !Number.isInteger(value) || value > 170) {
-        this.displayValue = '无效输入';
-        this.currentNumber = NaN;
-      } else {
-        let factorial: number = 1;
-        for (let i = 2; i <= value; i++) factorial *= i;
-        this.currentNumber = factorial;
-        this.displayValue = this.format(factorial);
-      }
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === '10ˣ') {
-      this.currentNumber = Math.pow(10, value);
-      this.displayValue = this.format(this.currentNumber);
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'eˣ') {
-      this.currentNumber = Math.exp(value);
-      this.displayValue = this.format(this.currentNumber);
-      this.waitingForOperandValue = true;
-      return;
-    }
-    if (label === 'abs') {
-      this.currentNumber = Math.abs(value);
+    const unary = this.unaryOps.get(label);
+    if (unary !== undefined) {
+      this.currentNumber = unary(this.currentNumber);
       this.displayValue = this.format(this.currentNumber);
       this.waitingForOperandValue = true;
     }
@@ -314,11 +263,7 @@ export class CalculatorEngine {
       this.waitingForOperandValue = false;
       return;
     }
-    if (label === '1/x' || label === 'x²' || label === '√x') {
-      this.applyExprUnaryStandard(label);
-      return;
-    }
-    this.applyExprUnaryScientific(label);
+    this.applyExprUnary(label);
   }
 
   private appendExprChar(ch: string): void {
@@ -368,45 +313,10 @@ export class CalculatorEngine {
     return false;
   }
 
-  private applyExprUnaryStandard(label: string): void {
-    const value: number = Number(this.currentExprToken());
-    let result: number = value;
-    if (label === '1/x') result = value === 0 ? NaN : 1 / value;
-    if (label === 'x²') result = value * value;
-    if (label === '√x') result = value < 0 ? NaN : Math.sqrt(value);
-    this.exprTokens.push(this.format(result));
-    this.displayValue = this.currentExprToken();
-    this.expressionValue = this.exprTokens.join(' ');
-    this.waitingForOperandValue = true;
-  }
-
-  private applyExprUnaryScientific(label: string): void {
-    const value: number = Number(this.currentExprToken());
-    let result: number = value;
-    if (label === 'x³') result = value * value * value;
-    if (label === '∛x') result = Math.cbrt(value);
-    if (label === 'sin' || label === 'cos' || label === 'tan' ||
-        label === 'sec' || label === 'csc' || label === 'cot' ||
-        label === 'sin⁻¹' || label === 'cos⁻¹' || label === 'tan⁻¹' ||
-        label === 'sec⁻¹' || label === 'csc⁻¹' || label === 'cot⁻¹') {
-      result = this.trigonometric(label, value);
-    }
-    if (label === 'sinh' || label === 'cosh' || label === 'tanh' ||
-        label === 'sech' || label === 'csch' || label === 'coth' ||
-        label === 'sinh⁻¹' || label === 'cosh⁻¹' || label === 'tanh⁻¹' ||
-        label === 'sech⁻¹' || label === 'csch⁻¹' || label === 'coth⁻¹') {
-      result = this.hyperbolic(label, value);
-    }
-    if (label === 'ln') result = value > 0 ? Math.log(value) : NaN;
-    if (label === 'log') result = value > 0 ? Math.log10(value) : NaN;
-    if (label === '10ˣ') result = Math.pow(10, value);
-    if (label === 'eˣ') result = Math.exp(value);
-    if (label === '2ˣ') result = Math.pow(2, value);
-    if (label === 'abs') result = Math.abs(value);
-    if (label === 'x!') {
-      if (value < 0 || !Number.isInteger(value) || value > 170) result = NaN;
-      else result = this.factorialOf(value);
-    }
+  private applyExprUnary(label: string): void {
+    const op = this.unaryOps.get(label);
+    if (op === undefined) return;
+    const result: number = op(Number(this.currentExprToken()));
     this.exprTokens.push(this.format(result));
     this.displayValue = this.currentExprToken();
     this.expressionValue = this.exprTokens.join(' ');
@@ -505,7 +415,7 @@ export class CalculatorEngine {
       this.handleExprPress(label);
       return;
     }
-    if (label >= '0' && label <= '9') {
+    if (label.length === 1 && label >= '0' && label <= '9') {
       this.displayValue = this.waitingForOperandValue || this.displayValue === '0' ? label : this.displayValue + label;
       this.currentNumber = Number(this.displayValue);
       this.waitingForOperandValue = false;
@@ -555,10 +465,9 @@ export class CalculatorEngine {
       this.waitingForOperandValue = true;
       return;
     }
-    if (label === '1/x' || label === 'x²' || label === '√x') {
-      if (label === '1/x') this.currentNumber = this.currentNumber === 0 ? NaN : 1 / this.currentNumber;
-      if (label === 'x²') this.currentNumber = this.currentNumber * this.currentNumber;
-      if (label === '√x') this.currentNumber = this.currentNumber < 0 ? NaN : Math.sqrt(this.currentNumber);
+    const unary = this.unaryOps.get(label);
+    if (unary !== undefined) {
+      this.currentNumber = unary(this.currentNumber);
       this.displayValue = isNaN(this.currentNumber) ? '无法除以零' : this.format(this.currentNumber);
       this.waitingForOperandValue = true;
       return;
@@ -664,19 +573,10 @@ export class CalculatorEngine {
   }
 
   private calculate(): void {
-    if (this.pendingOperatorValue === '') return;
+    const op = this.binaryOps.get(this.pendingOperatorValue);
+    if (op === undefined) return;
     const right: number = this.currentNumber;
-    let result: number = this.storedValueValue;
-    if (this.pendingOperatorValue === '+') result = this.storedValueValue + right;
-    if (this.pendingOperatorValue === '−') result = this.storedValueValue - right;
-    if (this.pendingOperatorValue === '×') result = this.storedValueValue * right;
-    if (this.pendingOperatorValue === 'xʸ') result = Math.pow(this.storedValueValue, right);
-    if (this.pendingOperatorValue === 'mod') result = right === 0 ? NaN : this.storedValueValue % right;
-    if (this.pendingOperatorValue === 'nPr') result = right > this.storedValueValue ? NaN : this.permutation(this.storedValueValue, right);
-    if (this.pendingOperatorValue === 'nCr') result = right > this.storedValueValue ? NaN : this.combination(this.storedValueValue, right);
-    if (this.pendingOperatorValue === 'ʸ√x') result = right === 0 ? NaN : Math.pow(this.storedValueValue, 1 / right);
-    if (this.pendingOperatorValue === 'logᵧ') result = this.storedValueValue <= 0 || right <= 0 || this.storedValueValue === 1 ? NaN : Math.log(this.storedValueValue) / Math.log(right);
-    if (this.pendingOperatorValue === '÷') result = right === 0 ? NaN : this.storedValueValue / right;
+    const result: number = op(this.storedValueValue, right);
     this.currentNumber = result;
     this.displayValue = isNaN(result) ? '无法除以零' : this.format(result);
     this.historyValues = [this.expressionValue + ' ' + this.format(right) + ' = ' + this.displayValue, ...this.historyValues].slice(0, 20);
@@ -686,8 +586,8 @@ export class CalculatorEngine {
   }
 
   private format(value: number): string {
-    if (this.scientificNotationValue && value !== 0) return value.toExponential(6);
     if (!isFinite(value)) return '无效输入';
+    if (this.scientificNotationValue && value !== 0) return value.toExponential(6);
     if (Number.isInteger(value)) return value.toString();
     // 15位有效数字消除 IEEE754 浮点尾数（0.1+0.2=0.30000000000000004 → 0.3）
     const p = parseFloat(value.toPrecision(15));

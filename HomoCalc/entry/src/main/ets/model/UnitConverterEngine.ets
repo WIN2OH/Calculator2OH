@@ -1,6 +1,8 @@
 export interface UnitCategory {
   key: string;
   label: string;
+  icon: Resource;
+  allowNegative: boolean;
   units: UnitDefinition[];
 }
 
@@ -139,18 +141,18 @@ const angleUnits: UnitDefinition[] = [
 ];
 
 export const UNIT_CATEGORIES: UnitCategory[] = [
-  { key: 'volume', label: '体积', units: volumeUnits },
-  { key: 'length', label: '长度', units: lengthUnits },
-  { key: 'weight', label: '重量', units: weightUnits },
-  { key: 'temperature', label: '温度', units: temperatureUnits },
-  { key: 'energy', label: '能量', units: energyUnits },
-  { key: 'area', label: '面积', units: areaUnits },
-  { key: 'speed', label: '速度', units: speedUnits },
-  { key: 'time', label: '时间', units: timeUnits },
-  { key: 'power', label: '功率', units: powerUnits },
-  { key: 'data', label: '数据', units: dataUnits },
-  { key: 'pressure', label: '压力', units: pressureUnits },
-  { key: 'angle', label: '角度', units: angleUnits },
+  { key: 'volume', label: '体积', icon: $r('sys.symbol.search_things'), allowNegative: false, units: volumeUnits },
+  { key: 'length', label: '长度', icon: $r('sys.symbol.ruler'), allowNegative: false, units: lengthUnits },
+  { key: 'weight', label: '重量', icon: $r('sys.symbol.weight_unit'), allowNegative: false, units: weightUnits },
+  { key: 'temperature', label: '温度', icon: $r('sys.symbol.thermometer'), allowNegative: true, units: temperatureUnits },
+  { key: 'energy', label: '能量', icon: $r('sys.symbol.flame'), allowNegative: false, units: energyUnits },
+  { key: 'area', label: '面积', icon: $r('sys.symbol.grid'), allowNegative: false, units: areaUnits },
+  { key: 'speed', label: '速度', icon: $r('sys.symbol.figure_run_1'), allowNegative: false, units: speedUnits },
+  { key: 'time', label: '时间', icon: $r('sys.symbol.clock'), allowNegative: false, units: timeUnits },
+  { key: 'power', label: '功率', icon: $r('sys.symbol.bolt'), allowNegative: true, units: powerUnits },
+  { key: 'data', label: '数据', icon: $r('sys.symbol.externaldrive'), allowNegative: false, units: dataUnits },
+  { key: 'pressure', label: '压力', icon: $r('sys.symbol.gauge_with_dots_needle_33percent'), allowNegative: false, units: pressureUnits },
+  { key: 'angle', label: '角度', icon: $r('sys.symbol.triangleshape'), allowNegative: true, units: angleUnits },
 ];
 
 export interface UnitSnapshot {
