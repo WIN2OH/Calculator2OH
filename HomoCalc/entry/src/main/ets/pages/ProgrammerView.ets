@@ -240,7 +240,7 @@ export struct ProgrammerView {
     return value < this.progRadix;
   }
 
-  /** 位网格：每 4 位一组，组下方标签为组内最高 4 倍数位号（QWORD: 60,56,...,0） */
+  /** 位网格：固定 64 位 4×4 组布局，超出当前位宽的位渲染为禁用态 */
   @Builder
   bitGridPanel() {
     Scroll() {
@@ -251,25 +251,26 @@ export struct ProgrammerView {
               Column({ space: 2 }) {
                 Row({ space: 2 }) {
                   ForEach(group, (arrayIndex: number) => {
-                    Text(this.progBits[arrayIndex] === 1 ? '1' : '0')
-                      .fontSize(12)
-                      .fontWeight(FontWeight.Bold)
-                      .fontColor(this.progBits[arrayIndex] === 1 ? '#FFFFFF' : $r('app.color.muted_text'))
+                    Text(this.bitCellText(arrayIndex))
+                      .fontSize(13)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor(this.bitCellEnabled(arrayIndex) ?
+                        (this.bitCellValue(arrayIndex) === 1 ? this.accentColor : $r('app.color.primary_text')) :
+                        $r('app.color.muted_text'))
                       .textAlign(TextAlign.Center)
                       .width(18)
-                      .height(26)
-                      .borderRadius(4)
-                      .backgroundColor(this.progBits[arrayIndex] === 1 ? this.accentColor : $r('app.color.function_background'))
+                      .height(22)
                       .onClick(() => {
-                        const bitPos: number = this.progBitWidth - 1 - arrayIndex;
+                        if (!this.bitCellEnabled(arrayIndex)) return;
+                        const bitPos: number = 64 - 1 - arrayIndex;
                         this.onToggleBit(bitPos);
                       })
-                      .accessibilityText('第' + (this.progBitWidth - arrayIndex) + '位，当前' + (this.progBits[arrayIndex] === 1 ? '1' : '0'));
+                      .accessibilityText(this.bitCellA11y(arrayIndex));
                   }, (arrayIndex: number) => 'gridbit' + arrayIndex.toString());
                 }
                 Text(this.groupLabel(group))
                   .fontSize(11)
-                  .fontColor($r('app.color.muted_text'))
+                  .fontColor(this.bitCellEnabled(group[3]) ? $r('app.color.primary_text') : $r('app.color.muted_text'))
                   .width(78)
                   .textAlign(TextAlign.Center);
               }
@@ -289,14 +290,35 @@ export struct ProgrammerView {
     .align(Alignment.Top);
   }
 
+  /** 数组下标 0 为第 64 位；超出当前位宽的位格不可用 */
+  private bitCellEnabled(arrayIndex: number): boolean {
+    return 64 - 1 - arrayIndex < this.progBitWidth;
+  }
+
+  /** progBits 只含当前位宽的位（下标 0 为该位宽最高位），需按位宽偏移换算 */
+  private bitCellValue(arrayIndex: number): number {
+    if (!this.bitCellEnabled(arrayIndex)) return 0;
+    return this.progBits[arrayIndex - (64 - this.progBitWidth)];
+  }
+
+  private bitCellText(arrayIndex: number): string {
+    return this.bitCellValue(arrayIndex) === 1 ? '1' : '0';
+  }
+
+  private bitCellA11y(arrayIndex: number): string {
+    const bitNo: number = 64 - arrayIndex;
+    if (!this.bitCellEnabled(arrayIndex)) {
+      return '第' + bitNo + '位超出当前位宽，不可用';
+    }
+    return '第' + bitNo + '位，当前' + (this.bitCellValue(arrayIndex) === 1 ? '1' : '0');
+  }
+
   private bitGridRows(): number[][][] {
     const rows: number[][][] = [];
-    const nibbles: number = this.progBitWidth / 4;
-    const rowCount: number = Math.max(1, nibbles / 4);
     let arrayIndex: number = 0;
-    for (let r = 0; r < rowCount; r++) {
+    for (let r = 0; r < 4; r++) {
       const row: number[][] = [];
-      for (let g = 0; g < 4 && arrayIndex < nibbles * 4; g++) {
+      for (let g = 0; g < 4; g++) {
         const group: number[] = [];
         for (let b = 0; b < 4; b++) {
           group.push(arrayIndex);
@@ -310,7 +332,7 @@ export struct ProgrammerView {
   }
 
   private groupLabel(group: number[]): string {
-    const highBit: number = this.progBitWidth - 1 - group[0];
+    const highBit: number = 64 - 1 - group[0];
     return (Math.floor(highBit / 4) * 4).toString();
   }
 
