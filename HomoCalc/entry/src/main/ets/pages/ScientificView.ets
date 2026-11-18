@@ -430,7 +430,7 @@ export struct ScientificView {
     .layoutWeight(1)
     .clip(true)
     .bindSheet($$this.isHistorySheetOpen, this.historySheet(), {
-      height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: $r('app.color.card_background')
+      height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: $r('app.color.card_background'),blurStyle:BlurStyle.BACKGROUND_THICK
     });
   }
 

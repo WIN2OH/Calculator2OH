@@ -120,7 +120,7 @@ export struct StandardView {
     .layoutWeight(4)
     .width('100%')
     .bindSheet($$this.isHistorySheetOpen, this.historySheet(), {
-      height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: $r('app.color.card_background')
+      height: 420, dragBar: true, preferType: SheetType.BOTTOM, backgroundColor: $r('app.color.card_background'),blurStyle:BlurStyle.BACKGROUND_THICK
     });
     }
     .layoutWeight(1)
