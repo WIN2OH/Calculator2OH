@@ -1,3 +1,5 @@
+import { resStr } from '../utils/ResourceText';
+
 @Component
 export struct DateCalcView {
   @Prop dateCalcType: string = 'diff';
@@ -33,8 +35,8 @@ export struct DateCalcView {
     const y = date.getFullYear();
     const m = date.getMonth() + 1;
     const d = date.getDate();
-    // 格式化参数必须走 getStringSync 的可变参数：$r 烤入的参数只有 ArkUI 渲染管线会消费
-    return getContext(this).resourceManager.getStringSync($r('app.string.date_long_format'), y, m, d);
+    // 数字 id 路径才按当前语言解析（Resource 对象路径恒返回 base，见 utils/ResourceText.ets）
+    return resStr(getContext(this).resourceManager, $r('app.string.date_long_format'), y, m, d);
   }
 
   /** 差值组合文案：渲染期按当前语言格式化（语言切换后随 UI 刷新） */
@@ -42,25 +44,25 @@ export struct DateCalcView {
     try {
       const mgr = getContext(this).resourceManager;
       if (this.dateDiffSame) {
-        return mgr.getStringSync($r('app.string.date_same_dates'));
+        return resStr(mgr, $r('app.string.date_same_dates'));
       }
       const parts: string[] = [];
       if (this.dateDiffYears > 0) {
-        parts.push(mgr.getStringSync($r('app.string.date_diff_part_years'), this.dateDiffYears));
+        parts.push(resStr(mgr, $r('app.string.date_diff_part_years'), this.dateDiffYears));
       }
       if (this.dateDiffMonths > 0) {
-        parts.push(mgr.getStringSync($r('app.string.date_diff_part_months'), this.dateDiffMonths));
+        parts.push(resStr(mgr, $r('app.string.date_diff_part_months'), this.dateDiffMonths));
       }
       if (this.dateDiffWeeks > 0) {
-        parts.push(mgr.getStringSync($r('app.string.date_diff_part_weeks'), this.dateDiffWeeks));
+        parts.push(resStr(mgr, $r('app.string.date_diff_part_weeks'), this.dateDiffWeeks));
       }
       if (this.dateDiffDays > 0) {
-        parts.push(mgr.getStringSync($r('app.string.date_diff_part_days'), this.dateDiffDays));
+        parts.push(resStr(mgr, $r('app.string.date_diff_part_days'), this.dateDiffDays));
       }
       if (parts.length > 0) {
         return parts.join(', ');
       }
-      return mgr.getStringSync($r('app.string.date_diff_part_days'), 0);
+      return resStr(mgr, $r('app.string.date_diff_part_days'), 0);
     } catch (err) {
       // 资源管理器不可用时回退为数值原文
     }
@@ -72,9 +74,9 @@ export struct DateCalcView {
     try {
       const mgr = getContext(this).resourceManager;
       if (this.dateOffsetOutOfBound) {
-        return mgr.getStringSync($r('app.string.date_out_of_bound'));
+        return resStr(mgr, $r('app.string.date_out_of_bound'));
       }
-      return mgr.getStringSync($r('app.string.date_long_format'),
+      return resStr(mgr, $r('app.string.date_long_format'),
         this.dateOffsetResultY, this.dateOffsetResultM, this.dateOffsetResultD);
     } catch (err) {
       // 资源管理器不可用时回退为 ISO 数值原文
@@ -116,8 +118,8 @@ export struct DateCalcView {
   /** 偏移量 Select 的 a11y 文案：按当前语言解析单位标签后拼接 */
   private offsetUnitA11y(unit: string, value: number): string {
     const resourceMgr = getContext(this).resourceManager;
-    const label: string = resourceMgr.getStringSync(this.offsetUnitLabel(unit));
-    return resourceMgr.getStringSync($r('app.string.date_a11y_offset'), label, value.toString());
+    const label: string = resStr(resourceMgr, this.offsetUnitLabel(unit));
+    return resStr(resourceMgr, $r('app.string.date_a11y_offset'), label, value.toString());
   }
 
   @Builder
@@ -146,8 +148,8 @@ export struct DateCalcView {
   /** 计算类型菜单项 a11y 文案：先按当前语言解析标签，再拼入 date_a11y_type 模板 */
   private calcTypeA11y(label: ResourceStr): string {
     const resourceMgr = getContext(this).resourceManager;
-    const labelStr: string = typeof label === 'string' ? label : resourceMgr.getStringSync(label);
-    return resourceMgr.getStringSync($r('app.string.date_a11y_type'), labelStr);
+    const labelStr: string = typeof label === 'string' ? label : resStr(resourceMgr, label);
+    return resStr(resourceMgr, $r('app.string.date_a11y_type'), labelStr);
   }
 
   @Builder

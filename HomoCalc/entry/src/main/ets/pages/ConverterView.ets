@@ -1,6 +1,7 @@
 import { groupDecimalDigits } from '../model/NumberDisplay';
 import { UNIT_CATEGORIES, UnitDefinition, unitLabel } from '../model/UnitConverterEngine';
 import { resolveEngineDisplay } from './EngineText';
+import { resStr } from '../utils/ResourceText';
 import { LanguageManager } from '../utils/LanguageManager';
 
 @Component
@@ -47,7 +48,7 @@ export struct ConverterView {
     return groupDecimalDigits(value);
   }
 
-  /** 选择源/目标单位的 a11y 文案：资源含 %1$s，需 getStringSync 先解析再拼动态值 */
+  /** 选择源/目标单位的 a11y 文案：数字 id 路径按当前语言解析并格式化 */
   private selectUnitA11y(isFrom: boolean): string {
     const current = isFrom ? this.unitFrom : this.unitTo;
     try {
@@ -55,8 +56,7 @@ export struct ConverterView {
       const res = isFrom
         ? $r('app.string.conv_a11y_select_source_unit')
         : $r('app.string.conv_a11y_select_target_unit');
-      // 格式化参数必须走 getStringSync 的可变参数：$r 烤入的参数只有 ArkUI 渲染管线会消费
-      return getContext(this).resourceManager.getStringSync(res, name);
+      return resStr(getContext(this).resourceManager, res, name);
     } catch (err) {
       // 资源管理器不可用时回退为已解析的单位名
       return this.unitDisplayName(current);
@@ -64,12 +64,13 @@ export struct ConverterView {
   }
 
   /** CE/⌫/± 键的 a11y 文案：accessibilityText 重载不接受 ResourceStr 联合类型，
-   *  统一经 getStringSync 解析为 string；资源不可用时回退为键面字符。 */
+   *  统一解析为 string；资源不可用时回退为键面字符。 */
   private keyA11y(label: string): string {
     try {
-      if (label === 'CE') return getContext(this).resourceManager.getStringSync($r('app.string.conv_a11y_clear_entry'));
-      if (label === '⌫') return getContext(this).resourceManager.getStringSync($r('app.string.conv_a11y_backspace'));
-      if (label === '±') return getContext(this).resourceManager.getStringSync($r('app.string.conv_a11y_toggle_sign'));
+      const mgr = getContext(this).resourceManager;
+      if (label === 'CE') return resStr(mgr, $r('app.string.conv_a11y_clear_entry'));
+      if (label === '⌫') return resStr(mgr, $r('app.string.conv_a11y_backspace'));
+      if (label === '±') return resStr(mgr, $r('app.string.conv_a11y_toggle_sign'));
     } catch (err) {
       // 资源管理器不可用时回退
     }

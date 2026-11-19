@@ -14,6 +14,7 @@ import { CurrencyConverterView } from './CurrencyConverterView';
 import { GraphingView } from './GraphingView';
 import { CurrencyConverterEngine } from '../model/CurrencyConverterEngine';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
+import { resStr } from '../utils/ResourceText';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { deviceInfo } from '@kit.BasicServicesKit';
@@ -234,11 +235,12 @@ struct Index {
   /** 引擎错误令牌 → 当前语言文本（未识别的令牌原样返回）。箭头属性以保持 this 绑定。 */
   private engineErrorLocalizer = (token: string): string => {
     try {
+      const mgr = getContext(this).resourceManager;
       if (token === 'ERR_DIV_BY_ZERO') {
-        return getContext(this).resourceManager.getStringSync($r('app.string.err_div_by_zero'));
+        return resStr(mgr, $r('app.string.err_div_by_zero'));
       }
       if (token === 'ERR_INVALID_INPUT') {
-        return getContext(this).resourceManager.getStringSync($r('app.string.err_invalid_input'));
+        return resStr(mgr, $r('app.string.err_invalid_input'));
       }
     } catch (err) {
       // 资源管理器不可用时回退为令牌原文

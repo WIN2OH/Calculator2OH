@@ -192,13 +192,20 @@ When adding ArkUI builders or helper methods, avoid naming methods `key`, becaus
    branches for labels or Chinese-text matching when a table field can carry the data.
 8. ArkTS constraints to respect: `@State` must live inside `@Component` structs (engines stay
    stateless and pass data through parameters/results); object literals are not valid return types —
-   define explicit result classes; do not name builder/helper methods `key` because `CustomComponent`
-   already exposes `key`; ArkUI does not track state reads inside a callback prop, so read the
-   `@Prop` directly (or `void this.someProp;`) when a child must re-render on parent change.
-9. To isolate a page while debugging, temporarily point the `Index` body at the target view
-   (e.g. `ConverterView({ isDocked: this.isDocked })`) instead of the `SideBarContainer`, and revert
-   before committing. There is no `tempShowGraphing` flag any more.
-10. When a `sys.symbol.*` name fails with error `10903329 Unknown resource name`, use the
+   define explicit result classes; do not name builder/helper methods `key` because
+   `CustomComponent` already exposes `key`; ArkUI does not track state reads inside a callback prop,
+   so read the `@Prop` directly (or `void this.someProp;`) when a child must re-render on parent change.
+9. Localization gotchas (probed on emulator): `getStringSync($r('app.string.x'))` — the
+   Resource-object path always resolves the **base** resource regardless of the app preferred
+   language; use `resStr(mgr, $r(...), args)` from `utils/ResourceText.ets` (numeric-id path) when a
+   plain localized string is needed. `$r` format args are consumed by the ArkUI rendering pipeline
+   (`Text($r(...))`) but not by `getStringSync`. `I18n.System.setAppPreferredLanguage('default')`
+   only takes effect on cold start — for "follow system" in-app switching set
+   `I18n.System.getSystemLanguage()` explicitly.
+10. To isolate a page while debugging, temporarily point the `Index` body at the target view
+    (e.g. `ConverterView({ isDocked: this.isDocked })`) instead of the `SideBarContainer`, and revert
+    before committing. There is no `tempShowGraphing` flag any more.
+11. When a `sys.symbol.*` name fails with error `10903329 Unknown resource name`, use the
     `.dsh/skills/harmonyos-sys-symbol-lookup.md` skill instead of guessing names.
 
 ## History semantics (intentional divergence)

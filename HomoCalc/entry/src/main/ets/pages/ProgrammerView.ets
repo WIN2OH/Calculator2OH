@@ -1,4 +1,5 @@
 import { groupDecimalDigits, groupRadixDigits } from '../model/NumberDisplay';
+import { resStr } from '../utils/ResourceText';
 import { HistorySheetContent } from './HistoryPanel';
 import { MEMORY_ACCESSIBILITY } from './A11yLabels';
 
@@ -187,9 +188,9 @@ export struct ProgrammerView {
   /** 位位移模式项 a11y 文案：显示标签按当前语言解析，选中时追加 prog_a11y_selected 后缀 */
   private shiftModeA11y(mode: string): string {
     const resourceMgr = getContext(this).resourceManager;
-    const label: string = resourceMgr.getStringSync(this.shiftModeLabel(mode));
+    const label: string = resStr(resourceMgr, this.shiftModeLabel(mode));
     return this.shiftMode === mode ?
-      label + resourceMgr.getStringSync($r('app.string.prog_a11y_selected')) : label;
+      label + resStr(resourceMgr, $r('app.string.prog_a11y_selected')) : label;
   }
 
   /** 位位移模式项：Radio 圆点指示选中态，选择后关闭弹层并切换键盘移位键 */

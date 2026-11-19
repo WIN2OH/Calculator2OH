@@ -2,6 +2,7 @@ import { groupDecimalDigits } from '../model/NumberDisplay';
 import { CURRENCIES, CurrencyInfo, findCurrencyByCode, currencyDisplay as localizedCurrencyName } from '../model/CurrencyData';
 import { CurrencyConverterEngine } from '../model/CurrencyConverterEngine';
 import { resolveEngineDisplay } from './EngineText';
+import { resStr } from '../utils/ResourceText';
 import { LanguageManager } from '../utils/LanguageManager';
 
 @Component
@@ -52,7 +53,7 @@ export struct CurrencyConverterView {
     return groupDecimalDigits(value);
   }
 
-  /** 选择源/目标货币的 a11y 文案：资源含 %1$s，需 getStringSync 先解析再拼动态值 */
+  /** 选择源/目标货币的 a11y 文案：数字 id 路径按当前语言解析并格式化 */
   private selectCurrencyA11y(isFrom: boolean): string {
     const info = isFrom ? this.fromCurrencyInfo() : this.toCurrencyInfo();
     try {
@@ -60,8 +61,7 @@ export struct CurrencyConverterView {
       const res = isFrom
         ? $r('app.string.currency_a11y_select_source')
         : $r('app.string.currency_a11y_select_target');
-      // 格式化参数必须走 getStringSync 的可变参数：$r 烤入的参数只有 ArkUI 渲染管线会消费
-      return getContext(this).resourceManager.getStringSync(res, name);
+      return resStr(getContext(this).resourceManager, res, name);
     } catch (err) {
       // 资源管理器不可用时回退为货币代码
       return info.code;
@@ -69,12 +69,13 @@ export struct CurrencyConverterView {
   }
 
   /** CE/⌫/± 键的 a11y 文案：accessibilityText 重载不接受 ResourceStr 联合类型，
-   *  统一经 getStringSync 解析为 string；资源不可用时回退为键面字符。 */
+   *  统一解析为 string；资源不可用时回退为键面字符。 */
   private keyA11y(label: string): string {
     try {
-      if (label === 'CE') return getContext(this).resourceManager.getStringSync($r('app.string.currency_a11y_clear_entry'));
-      if (label === '⌫') return getContext(this).resourceManager.getStringSync($r('app.string.currency_a11y_backspace'));
-      if (label === '±') return getContext(this).resourceManager.getStringSync($r('app.string.currency_a11y_toggle_sign'));
+      const mgr = getContext(this).resourceManager;
+      if (label === 'CE') return resStr(mgr, $r('app.string.currency_a11y_clear_entry'));
+      if (label === '⌫') return resStr(mgr, $r('app.string.currency_a11y_backspace'));
+      if (label === '±') return resStr(mgr, $r('app.string.currency_a11y_toggle_sign'));
     } catch (err) {
       // 资源管理器不可用时回退
     }

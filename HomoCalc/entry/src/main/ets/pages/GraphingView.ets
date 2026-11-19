@@ -1,4 +1,5 @@
 import { FunctionPlotterEngine, Token } from '../model/FunctionPlotterEngine';
+import { resStr } from '../utils/ResourceText';
 
 /**
  * 函数绘图页 - 按原版 Windows Calculator「绘图」模式重构
@@ -699,24 +700,25 @@ export struct GraphingView {
     .accessibilityText($r('app.string.graph_a11y_settings'));
   }
 
-  /** 画布工具按钮 a11y 文本：按稳定 key 解析资源（accessibilityText 不接受联合类型，
-   *  经 getStringSync 解析为 string；资源不可用时回退为 key）。 */
+  /** 画布工具按钮 a11y 文本：按稳定 key 解析（数字 id 路径按当前语言解析）。 */
   private canvasToolA11y(toolKey: string): string {
     try {
-      if (toolKey === 'select') return getContext(this).resourceManager.getStringSync($r('app.string.graph_a11y_select'));
-      if (toolKey === 'reset') return getContext(this).resourceManager.getStringSync($r('app.string.graph_a11y_reset_view'));
+      const mgr = getContext(this).resourceManager;
+      if (toolKey === 'select') return resStr(mgr, $r('app.string.graph_a11y_select'));
+      if (toolKey === 'reset') return resStr(mgr, $r('app.string.graph_a11y_reset_view'));
     } catch (err) {
       // 资源管理器不可用时回退
     }
     return toolKey;
   }
 
-  /** 缩放按钮 a11y 文本：按稳定 key 解析资源（同上，解析为 string） */
+  /** 缩放按钮 a11y 文本：按稳定 key 解析（数字 id 路径按当前语言解析）。 */
   private zoomA11y(toolKey: string): string {
     try {
-      if (toolKey === 'zoom-in') return getContext(this).resourceManager.getStringSync($r('app.string.graph_a11y_zoom_in'));
-      if (toolKey === 'zoom-out') return getContext(this).resourceManager.getStringSync($r('app.string.graph_a11y_zoom_out'));
-      if (toolKey === 'reset') return getContext(this).resourceManager.getStringSync($r('app.string.graph_a11y_reset_view'));
+      const mgr = getContext(this).resourceManager;
+      if (toolKey === 'zoom-in') return resStr(mgr, $r('app.string.graph_a11y_zoom_in'));
+      if (toolKey === 'zoom-out') return resStr(mgr, $r('app.string.graph_a11y_zoom_out'));
+      if (toolKey === 'reset') return resStr(mgr, $r('app.string.graph_a11y_reset_view'));
     } catch (err) {
       // 资源管理器不可用时回退
     }
