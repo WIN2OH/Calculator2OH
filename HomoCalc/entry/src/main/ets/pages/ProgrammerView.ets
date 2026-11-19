@@ -252,35 +252,38 @@ export struct ProgrammerView {
             ForEach(row, (group: number[]) => {
               Column({ space: 2 }) {
                 Row({ space: 2 }) {
-                  ForEach(group, (arrayIndex: number) => {
-                    Text(this.bitCellText(arrayIndex))
-                      .fontSize(13)
-                      .minFontSize(12)
-                      .maxFontSize(24)
-                      .fontWeight(FontWeight.Medium)
-                      .fontColor(this.bitCellEnabled(arrayIndex) ?
-                        (this.bitCellValue(arrayIndex) === 1 ? this.accentColor : $r('app.color.primary_text')) :
-                        $r('app.color.muted_text'))
-                      .textAlign(TextAlign.Center)
-                      .width(18)
-                      .height(22)
-                      .onClick(() => {
-                        if (!this.bitCellEnabled(arrayIndex)) return;
-                        const bitPos: number = 64 - 1 - arrayIndex;
-                        this.onToggleBit(bitPos);
-                      })
-                      .accessibilityText(this.bitCellA11y(arrayIndex));
+                  ForEach(group, (arrayIndex: number, index:number) => {
+                    Column(){
+                      Text(this.bitCellText(arrayIndex))
+                        .fontSize(13)
+                        .minFontSize(12)
+                        .maxFontSize(28)
+                        .fontWeight(FontWeight.Medium)
+                        .fontColor(this.bitCellEnabled(arrayIndex) ?
+                          (this.bitCellValue(arrayIndex) === 1 ? this.accentColor : $r('app.color.primary_text')) :
+                          $r('app.color.muted_text'))
+                        .textAlign(TextAlign.Center)
+                        .onClick(() => {
+                          if (!this.bitCellEnabled(arrayIndex)) return;
+                          const bitPos: number = 64 - 1 - arrayIndex;
+                          this.onToggleBit(bitPos);
+                        })
+                        .accessibilityText(this.bitCellA11y(arrayIndex));
+                      Text(this.groupLabel(group))
+                        .fontSize(11)
+                        .fontColor(index == 3 ? this.bitCellEnabled(group[3]) ? $r('app.color.primary_text') : $r('app.color.muted_text') : Color.Transparent)
+                        .textAlign(TextAlign.End)
+                    }
                   }, (arrayIndex: number) => 'gridbit' + arrayIndex.toString());
                 }
-                Text(this.groupLabel(group))
-                  .fontSize(11)
-                  .fontColor(this.bitCellEnabled(group[3]) ? $r('app.color.primary_text') : $r('app.color.muted_text'))
-                  .width(78)
-                  .textAlign(TextAlign.End);
+                .width('100%')
+                .align(Alignment.Center)
+                .justifyContent(FlexAlign.SpaceEvenly)
+
               }
+              .layoutWeight(1)
             }, (group: number[]) => 'gridgroup' + group[0].toString());
           }
-
           .layoutWeight(1)
           .width('100%')
           .justifyContent(FlexAlign.Center);
@@ -411,6 +414,8 @@ export struct ProgrammerView {
       .height(36)
       .width('100%')
       .padding({ left: 14, right: 14 });
+
+      Divider()
 
       if (!this.showBitGrid) {
         Row({ space: 18 }) {
