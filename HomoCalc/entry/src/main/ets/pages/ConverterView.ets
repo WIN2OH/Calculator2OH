@@ -1,8 +1,8 @@
 import { groupDecimalDigits } from '../model/NumberDisplay';
-import { UNIT_CATEGORIES, UnitDefinition, unitLabel } from '../model/UnitConverterEngine';
+import { UNIT_CATEGORIES, UnitDefinition } from '../model/UnitConverterEngine';
+import { UNIT_NAME_RES } from './UnitResources';
 import { resolveEngineDisplay } from './EngineText';
 import { resStr } from '../utils/ResourceText';
-import { LanguageManager } from '../utils/LanguageManager';
 
 @Component
 export struct ConverterView {
@@ -25,19 +25,15 @@ export struct ConverterView {
   onCloseToPicker: () => void = () => {};
   onToggleActiveSide: (side: string) => void = (_side: string) => {};
 
-  private currentLang(): string {
-    return LanguageManager.getInstance().getCurrentLanguage();
-  }
-
   private currentCategoryUnits(): UnitDefinition[] {
     const category = UNIT_CATEGORIES.find((c): boolean => c.key === this.unitCategory);
     return category ? category.units : [];
   }
 
-  /** 按语言解析单位显示名（unitFrom/unitTo 状态存 key；未命中回退原值） */
+  /** 按当前语言解析单位显示名（unitFrom/unitTo 状态存 key；未命中回退原值） */
   private unitDisplayName(unitKey: string): string {
-    const unit = this.currentCategoryUnits().find((u): boolean => u.key === unitKey);
-    return unit ? unitLabel(unit, this.currentLang()) : unitKey;
+    const res = UNIT_NAME_RES.get(unitKey);
+    return res ? resStr(getContext(this).resourceManager, res) : unitKey;
   }
 
   /** 引擎输出本地化：错误令牌先解析，数字走千分位分组 */
@@ -157,7 +153,7 @@ export struct ConverterView {
     Scroll() {
       Column() {
         ForEach(this.currentCategoryUnits(), (unit: UnitDefinition) => {
-          Text(unitLabel(unit, this.currentLang()))
+          Text(UNIT_NAME_RES.get(unit.key))
             .fontSize(16)
             .fontColor($r('app.color.primary_text'))
             .width('100%')

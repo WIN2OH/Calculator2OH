@@ -1,6 +1,7 @@
 import { CalculatorEngine } from '../model/CalculatorEngine';
 import { ProgrammerEngine } from '../model/ProgrammerEngine';
-import { UnitConverterEngine, UNIT_CATEGORIES, UnitCategory, unitCategoryLabel } from '../model/UnitConverterEngine';
+import { UnitConverterEngine, UNIT_CATEGORIES, UnitCategory } from '../model/UnitConverterEngine';
+import { UNIT_CATEGORY_RES, UNIT_NAME_RES } from './UnitResources';
 import { DateCalcEngine } from '../model/DateCalcEngine';
 import { groupDecimalDigits } from '../model/NumberDisplay';
 import { SettingsView } from './SettingsView';
@@ -948,7 +949,7 @@ struct Index {
         .fontSize(20)
         .fontColor([$r('app.color.primary_text')])
         .width(24);
-      Text(unitCategoryLabel(cat, LanguageManager.getInstance().getCurrentLanguage()))
+      Text(UNIT_CATEGORY_RES.get(cat.key) ?? cat.key)
         .fontSize(15)
         .fontColor($r('app.color.primary_text'))
         .fontWeight(FontWeight.Regular)
@@ -976,11 +977,9 @@ struct Index {
     return !this.showSettings && this.currentMode === key;
   }
 
-  /** 转换器标题栏分类显示名：unitCategory 存 key，按当前语言解析；未命中回退原值。 */
-  private currentUnitCategoryLabel(): string {
-    const cat = UNIT_CATEGORIES.find((c: UnitCategory): boolean => c.key === this.unitCategory);
-    if (!cat) return this.unitCategory;
-    return unitCategoryLabel(cat, LanguageManager.getInstance().getCurrentLanguage());
+  /** 转换器标题栏分类显示名：unitCategory 存 key，资源化显示；未命中回退原值。 */
+  private currentUnitCategoryLabel(): ResourceStr {
+    return UNIT_CATEGORY_RES.get(this.unitCategory) ?? this.unitCategory;
   }
 
   private currentSupportsHistoryPane(): boolean {
