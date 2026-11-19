@@ -216,7 +216,7 @@ export struct SettingsView {
               onToggle: () => { this.toggleTheme(); }
             })
             if (this.themeExpanded) {
-              Divider().color($r('app.color.divider_color')).strokeWidth(1);
+              Divider().strokeWidth(1);
               Column() {
                 this.themeRadioButton('light');
                 this.themeRadioButton('dark');
@@ -249,7 +249,7 @@ export struct SettingsView {
               onToggle: () => { this.toggleLanguage(); }
             })
             if (this.languageExpanded) {
-              Divider().color($r('app.color.divider_color')).strokeWidth(1);
+              Divider().strokeWidth(1);
               Column() {
                 this.languageRadioButton($r('app.string.settings_language_auto'), 'auto');
                 this.languageRadioButton($r('app.string.settings_language_zh'), 'zh');
@@ -298,7 +298,7 @@ export struct SettingsView {
               .width('100%')
               .padding({ left: 16, right: 16, top: 8, bottom: 8 });
             if (this.aboutExpanded) {
-              Divider().color($r('app.color.divider_color')).strokeWidth(1);
+              Divider().strokeWidth(1);
               Column({ space: 24 }) {
                 this.aboutLink($r('app.string.settings_eula'),'');
                 this.aboutLink($r('app.string.settings_services_agreement'),'https://www.microsoft.com/zh-cn/servicesagreement');
