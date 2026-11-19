@@ -9,6 +9,7 @@ export struct StandardView {
   @Prop hasMemory: boolean = false;
   @Prop isDocked: boolean = false;
   @Prop isUltraWide: boolean = false;
+  @Prop compactMode: boolean = false;
   @Prop accentColor: Resource = $r('app.color.accent_color');
   @Prop history: string[] = [];
   @Prop memoryStack: string[] = [];
@@ -85,28 +86,30 @@ export struct StandardView {
       .layoutWeight(1.2)
       .width('100%');
 
-    Row({ space: 4 }) {
-      Text('MC').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryClear()).accessibilityText(MEMORY_ACCESSIBILITY.clear);
-      Text('MR').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryRecall()).accessibilityText(MEMORY_ACCESSIBILITY.recall);
-      Text('M+').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor($r('app.color.primary_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryAdd()).accessibilityText(MEMORY_ACCESSIBILITY.add);
-      Text('M−').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor($r('app.color.primary_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemorySubtract()).accessibilityText(MEMORY_ACCESSIBILITY.subtract);
-      Text('MS').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor($r('app.color.primary_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryStore()).accessibilityText(MEMORY_ACCESSIBILITY.store);
-      Blank()
-        .layoutWeight(1)
-        .visibility(this.isUltraWide ? Visibility.Visible : Visibility.None)
-      if (!this.isDocked) {
-        Text('M󰃛')
-          .fontSize(14)
-          .fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text'))
+    if (!this.compactMode) {
+      Row({ space: 4 }) {
+        Text('MC').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryClear()).accessibilityText(MEMORY_ACCESSIBILITY.clear);
+        Text('MR').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryRecall()).accessibilityText(MEMORY_ACCESSIBILITY.recall);
+        Text('M+').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor($r('app.color.primary_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryAdd()).accessibilityText(MEMORY_ACCESSIBILITY.add);
+        Text('M−').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor($r('app.color.primary_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemorySubtract()).accessibilityText(MEMORY_ACCESSIBILITY.subtract);
+        Text('MS').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor($r('app.color.primary_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryStore()).accessibilityText(MEMORY_ACCESSIBILITY.store);
+        Blank()
           .layoutWeight(1)
-          .textAlign(TextAlign.Center)
-          .onClick(() => { if (this.hasMemory) this.onOpenMemoryPanel(); })
-          .accessibilityText(this.hasMemory ? MEMORY_ACCESSIBILITY.openPanel : MEMORY_ACCESSIBILITY.empty);
+          .visibility(this.isUltraWide ? Visibility.Visible : Visibility.None)
+        if (!this.isDocked) {
+          Text('M󰃛')
+            .fontSize(14)
+            .fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text'))
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center)
+            .onClick(() => { if (this.hasMemory) this.onOpenMemoryPanel(); })
+            .accessibilityText(this.hasMemory ? MEMORY_ACCESSIBILITY.openPanel : MEMORY_ACCESSIBILITY.empty);
+        }
       }
+      .height(34)
+      .width('100%')
+      .padding({ left: 14, right: 14 });
     }
-    .height(34)
-    .width('100%')
-    .padding({ left: 14, right: 14 });
 
     Column({ space: 4 }) {
       this.keyRow(['%', 'CE', 'C', '⌫'], ['operator', 'operator', 'operator', 'operator']);
@@ -124,6 +127,7 @@ export struct StandardView {
     });
     }
     .layoutWeight(1)
+    .constraintSize({ maxWidth: this.compactMode ? 440 : '100%' })
     .clip(true)
     .backgroundColor("#00FFFFFF")
   }

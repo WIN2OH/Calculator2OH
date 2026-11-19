@@ -17,6 +17,7 @@ import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { deviceInfo } from '@kit.BasicServicesKit';
+import { display, window } from '@kit.ArkUI';
 
 const THEME_PREFS_NAME = 'app_settings';
 const KEY_THEME = 'app_theme';
@@ -75,6 +76,8 @@ struct Index {
   @State isHistorySheetOpen: boolean = false;
   @State isDocked: boolean = false;
   @State isUltraWide: boolean = false;
+  @State keepOnTop: boolean = false;
+  private savedWindowRect: number[] | null = null;
   @State sidePaneTab: string = '历史记录';
   @State currentMode: string = MODE_STANDARD;
   @State showSettings: boolean = false;
@@ -265,7 +268,7 @@ struct Index {
             .width('100%')
             .textAlign(TextAlign.Start)
         }
-        .visibility(deviceInfo.deviceType == '2in1' ? Visibility.Visible : Visibility.None)
+        .visibility(deviceInfo.deviceType == '2in1' && !this.keepOnTop ? Visibility.Visible : Visibility.None)
         .padding({left:20,top:8})
         Row() {
           Text('󰄿')
@@ -274,12 +277,29 @@ struct Index {
             .width(36)
             .textAlign(TextAlign.Center)
             .onClick(() => { this.showSideBar = !this.showSideBar; })
-            .accessibilityText(this.showSideBar ? $r('app.string.a11y_close_sidebar') : $r('app.string.a11y_open_sidebar'));
+            .accessibilityText(this.showSideBar ? $r('app.string.a11y_close_sidebar') : $r('app.string.a11y_open_sidebar'))
+            .visibility(this.keepOnTop ? Visibility.None : Visibility.Visible);
           Text(this.showSettings ? '设置' : (this.currentMode === MODE_CURRENCY ? '货币' : (this.currentMode === MODE_CONVERTER ? this.unitCategory : this.currentModeLabel())))
             .fontSize(20)
             .fontWeight(FontWeight.Medium)
             .fontColor($r('app.color.primary_text'))
-            .margin({ left: 8 });
+            .margin({ left: 8 })
+            .visibility(this.keepOnTop ? Visibility.None : Visibility.Visible);
+          // 2in1 标准模式：置顶简洁模式切换（对齐 Windows 计算器「置顶」按钮）
+          if (deviceInfo.deviceType === '2in1' && this.currentMode === MODE_STANDARD && !this.showSettings) {
+            Row() {
+              SymbolGlyph($r('sys.symbol.arrow_inward_and_rectangle'))
+                .fontSize(18)
+                .fontColor([this.keepOnTop ? $r('app.color.accent_color') : $r('app.color.secondary_text')]);
+            }
+            .justifyContent(FlexAlign.Center)
+            .width(36)
+            .height(30)
+            .borderRadius(6)
+            .backgroundColor(this.keepOnTop ? $r('app.color.function_background') : Color.Transparent)
+            .onClick(() => this.toggleKeepOnTop())
+            .accessibilityText(this.keepOnTop ? '退出置顶简洁模式' : '置顶简洁模式');
+          }
           Blank();
           // 绘图模式：窄屏下显示视图切换按钮（进入设置等非绘图页面时隐藏）
           if (this.currentMode === MODE_GRAPHING && !this.isDocked && !this.showSettings) {
@@ -311,7 +331,7 @@ struct Index {
                 .accessibilityText('表达式视图');
             }
           }
-          if (this.currentSupportsHistoryPane() && !this.isDocked) {
+          if (this.currentSupportsHistoryPane() && !this.isDocked && !this.keepOnTop) {
             Text('󰏕')
               .fontSize(23)
               .fontColor(this.history.length > 0 ? $r('app.color.primary_text') : $r('app.color.muted_text'))
@@ -517,6 +537,7 @@ struct Index {
           hasMemory: this.hasMemory,
           isDocked: this.isDocked,
           isUltraWide: this.isUltraWide,
+          compactMode: this.keepOnTop,
                     isHistorySheetOpen: this.isHistorySheetOpen,
           sidePaneTab: this.sidePaneTab,
           history: this.history,
@@ -535,10 +556,10 @@ struct Index {
       }
     }
       .backgroundColor(Color.Transparent)
-      .width(this.isDocked && this.currentSupportsHistoryPane() ? (this.isUltraWide ? '68%' : '60%') : '100%')
+      .width(this.isDocked && this.currentSupportsHistoryPane() && !this.keepOnTop ? (this.isUltraWide ? '68%' : '60%') : '100%')
       .height('100%')
       .padding({ top: 0 });
-      if (this.isDocked && this.currentSupportsHistoryPane()) {
+      if (this.isDocked && this.currentSupportsHistoryPane() && !this.keepOnTop) {
         HistoryPanel({
           sidePaneTab: this.sidePaneTab,
           history: this.currentMode === MODE_PROGRAMMER ? this.progHistory : this.history,
@@ -693,6 +714,37 @@ struct Index {
       this.sidePaneTab = '历史记录';
       this.isHistorySheetOpen = true;
     }
+  }
+
+  private toggleKeepOnTop(): void {
+    this.keepOnTop = !this.keepOnTop;
+    if (this.keepOnTop) {
+      this.showSideBar = false;
+      this.isHistorySheetOpen = false;
+    }
+    this.applyKeepOnTopWindow();
+  }
+
+  // 置顶简洁模式：窗口缩为约 1/5 屏幕的正方形并移至右上角；退出时恢复原尺寸和位置
+  private applyKeepOnTopWindow(): void {
+    window.getLastWindow(this.getUIContext().getHostContext()).then((win: window.Window) => {
+      if (this.keepOnTop) {
+        const props = win.getWindowProperties();
+        this.savedWindowRect = [props.windowRect.left, props.windowRect.top, props.windowRect.width, props.windowRect.height];
+        const disp = display.getDefaultDisplaySync();
+        const size = Math.floor(Math.min(disp.width, disp.height) / 5);
+        const margin = Math.floor(size * 0.06);
+        win.resize(size, size);
+        win.moveWindowTo(disp.width - size - margin, margin);
+      } else if (this.savedWindowRect !== null) {
+        const rect = this.savedWindowRect;
+        this.savedWindowRect = null;
+        win.resize(rect[2], rect[3]);
+        win.moveWindowTo(rect[0], rect[1]);
+      }
+    }).catch((_err: Error) => {
+      // 窗口操作不可用（如全屏设备）时仅保留应用内简洁布局
+    });
   }
 
   private clearHistory(): void {
