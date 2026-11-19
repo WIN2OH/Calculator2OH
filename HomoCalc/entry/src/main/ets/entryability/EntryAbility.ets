@@ -33,10 +33,16 @@ export default class EntryAbility extends UIAbility {
       hilog.error(DOMAIN, 'testTag', 'Failed to set colorMode. Cause: %{public}s', JSON.stringify(err));
     }
     windowStage.getMainWindow(async (err: BusinessError, data) => {
+      if (err.code) {
+        hilog.error(DOMAIN, 'testTag', 'Failed to get main window. Cause: %{public}s', JSON.stringify(err));
+        return;
+      }
       try {
         let windowClass = windowStage.getMainWindowSync();
         if (deviceInfo.deviceType == '2in1') {
-          windowClass.resizeAsync(600,930)
+          windowClass.resizeAsync(600,930).catch((error: number) => {
+            hilog.error(error, 'testTag', 'Failed to resizeAsync. Cause: %{public}s'); // 窗口尺寸失败
+          })
           windowClass.setWindowLimits({
             maxWidth: Infinity,
             minWidth: 400,

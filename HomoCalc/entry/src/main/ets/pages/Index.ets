@@ -195,6 +195,8 @@ struct Index {
     LanguageManager.getInstance().loadLanguageSetting().then((setting: LanguageSetting) => {
       this.appLanguage = setting;
       LanguageManager.getInstance().applyLanguage(setting);
+    }).catch((err: Error) => {
+      console.error(`Failed to load language setting: ${JSON.stringify(err)}`);
     });
 
     // 加载保存的主题设置并应用
