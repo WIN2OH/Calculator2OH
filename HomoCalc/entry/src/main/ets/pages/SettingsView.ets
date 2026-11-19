@@ -275,7 +275,7 @@ export struct SettingsView {
             .fontSize(12)
             .fontColor($r('app.color.muted_text'))
             .width('100%')
-            .padding({ left: 32, top: 8, bottom: 8 });
+            .padding({ left: 32, right: 16, top: 8, bottom: 8 });
 
           Text($r('app.string.settings_about'))
             .fontSize(14)
