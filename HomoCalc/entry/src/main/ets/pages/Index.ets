@@ -336,15 +336,15 @@ struct Index {
           // 2in1 标准模式：置顶简洁模式切换（对齐 Windows 计算器「置顶」按钮）
           if (deviceInfo.deviceType === '2in1' && this.currentMode === MODE_STANDARD && !this.showSettings) {
             Row() {
-              SymbolGlyph($r('sys.symbol.arrow_inward_and_rectangle'))
+              SymbolGlyph(this.keepOnTop ? $r('sys.symbol.enlarge_window'): $r('sys.symbol.arrow_right_up_and_square'))
                 .fontSize(18)
-                .fontColor([this.keepOnTop ? $r('app.color.accent_color') : $r('app.color.secondary_text')]);
+                .fontColor([$r('app.color.secondary_text')]);
             }
             .justifyContent(FlexAlign.Center)
             .width(36)
             .height(30)
             .borderRadius(6)
-            .backgroundColor(this.keepOnTop ? $r('app.color.function_background') : Color.Transparent)
+            .backgroundColor(Color.Transparent)
             .onClick(() => this.toggleKeepOnTop())
             .accessibilityText(this.keepOnTop ? $r('app.string.index_exit_keep_on_top') : $r('app.string.index_keep_on_top'));
           }
