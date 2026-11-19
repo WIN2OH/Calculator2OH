@@ -36,12 +36,12 @@ export default class EntryAbility extends UIAbility {
       try {
         let windowClass = windowStage.getMainWindowSync();
         if (deviceInfo.deviceType == '2in1') {
-          windowClass.resizeAsync(480,960)
+          windowClass.resizeAsync(600,930)
           windowClass.setWindowLimits({
             maxWidth: Infinity,
-            minWidth: 480,
+            minWidth: 400,
             maxHeight: Infinity,
-            minHeight: 720
+            minHeight: 680
           }).catch((err: number) => {
             hilog.error(err, 'testTag', 'Failed to setWindowLimits. Cause: %{public}s'); // 窗口尺寸失败
           })
