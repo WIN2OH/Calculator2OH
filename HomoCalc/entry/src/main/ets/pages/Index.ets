@@ -266,7 +266,7 @@ struct Index {
             .textAlign(TextAlign.Start)
         }
         .visibility(deviceInfo.deviceType == '2in1' ? Visibility.Visible : Visibility.None)
-        .padding({left:16,top:8})
+        .padding({left:20,top:8})
         Row() {
           Text('󰄿')
             .fontSize(24)
