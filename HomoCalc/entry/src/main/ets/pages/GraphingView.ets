@@ -1339,6 +1339,7 @@ export struct GraphingView {
       }
       .width('100%')
       .height('100%')
+      .expandSafeArea( [SafeAreaType.SYSTEM], this.isDocked ? undefined : [SafeAreaEdge.BOTTOM])
       .backgroundColor(Color.Transparent)
       .onAreaChange((_oldValue: Area, _newValue: Area) => {
         const widthBreakpoint = this.getUIContext().getWindowWidthBreakpoint();
@@ -1366,6 +1367,7 @@ export struct GraphingView {
           .markAnchor({ x: '100%', y: 0 })
           .translate({ x: -8 })
           .borderRadius(12)
+          .backdropBlur(100)
           .backgroundColor($r('app.color.popup_background'))
           .shadow({ radius: 24, color: '#40000000', offsetX: 0, offsetY: 6 });
         } else {
@@ -1385,6 +1387,7 @@ export struct GraphingView {
           .height('60%')
           .borderRadius({ topLeft: 16, topRight: 16 })
           .backgroundColor($r('app.color.popup_background'))
+          .backdropBlur(100)
           .clip(true)
           .shadow({ radius: 24, color: '#40000000', offsetX: 0, offsetY: -4 });
         }
