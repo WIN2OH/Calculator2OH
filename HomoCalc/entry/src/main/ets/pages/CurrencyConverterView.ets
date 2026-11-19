@@ -58,9 +58,10 @@ export struct CurrencyConverterView {
     try {
       const name = this.currencyName(info);
       const res = isFrom
-        ? $r('app.string.currency_a11y_select_source', name)
-        : $r('app.string.currency_a11y_select_target', name);
-      return getContext(this).resourceManager.getStringSync(res);
+        ? $r('app.string.currency_a11y_select_source')
+        : $r('app.string.currency_a11y_select_target');
+      // 格式化参数必须走 getStringSync 的可变参数：$r 烤入的参数只有 ArkUI 渲染管线会消费
+      return getContext(this).resourceManager.getStringSync(res, name);
     } catch (err) {
       // 资源管理器不可用时回退为货币代码
       return info.code;

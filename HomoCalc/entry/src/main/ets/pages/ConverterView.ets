@@ -53,9 +53,10 @@ export struct ConverterView {
     try {
       const name = this.unitDisplayName(current);
       const res = isFrom
-        ? $r('app.string.conv_a11y_select_source_unit', name)
-        : $r('app.string.conv_a11y_select_target_unit', name);
-      return getContext(this).resourceManager.getStringSync(res);
+        ? $r('app.string.conv_a11y_select_source_unit')
+        : $r('app.string.conv_a11y_select_target_unit');
+      // 格式化参数必须走 getStringSync 的可变参数：$r 烤入的参数只有 ArkUI 渲染管线会消费
+      return getContext(this).resourceManager.getStringSync(res, name);
     } catch (err) {
       // 资源管理器不可用时回退为已解析的单位名
       return this.unitDisplayName(current);

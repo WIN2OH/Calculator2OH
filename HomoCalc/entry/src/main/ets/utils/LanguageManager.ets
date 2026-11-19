@@ -66,8 +66,9 @@ export class LanguageManager {
   applyLanguage(setting: LanguageSetting): void {
     try {
       if (setting === 'auto') {
-        // 跟随系统语言
-        I18n.System.setAppPreferredLanguage('default');
+        // 跟随系统语言：显式设置系统语言标签以触发配置更新；
+        // 'default' 只清除偏好而不触发 UI 刷新，需重启才生效。
+        I18n.System.setAppPreferredLanguage(I18n.System.getSystemLanguage());
       } else if (setting === 'zh') {
         // 简体中文
         I18n.System.setAppPreferredLanguage('zh-Hans-CN');

@@ -1,7 +1,7 @@
 import { CalculatorEngine } from '../model/CalculatorEngine';
 import { ProgrammerEngine } from '../model/ProgrammerEngine';
 import { UnitConverterEngine, UNIT_CATEGORIES, UnitCategory, unitCategoryLabel } from '../model/UnitConverterEngine';
-import { DateCalcEngine, DateDiffResult, DateOffsetResult } from '../model/DateCalcEngine';
+import { DateCalcEngine } from '../model/DateCalcEngine';
 import { groupDecimalDigits } from '../model/NumberDisplay';
 import { SettingsView } from './SettingsView';
 import { HistoryPanel } from './HistoryPanel';
@@ -122,10 +122,16 @@ struct Index {
   @State dateMonthOffset: number = 0;
   @State dateDayOffset: number = 0;
   @State dateIsAdd: boolean = true;
-  @State dateDiffDisplay: string = '';
+  @State dateDiffYears: number = 0;
+  @State dateDiffMonths: number = 0;
+  @State dateDiffWeeks: number = 0;
+  @State dateDiffDays: number = 0;
   @State dateDiffTotalDays: number = 0;
   @State dateDiffSame: boolean = false;
-  @State dateOffsetDisplay: string = '';
+  @State dateOffsetResultY: number = 0;
+  @State dateOffsetResultM: number = 0;
+  @State dateOffsetResultD: number = 0;
+  @State dateOffsetOutOfBound: boolean = false;
   @State showSideBar: boolean = false;
   @State appTheme: string = 'system';
   @State appLanguage: LanguageSetting = 'auto';
@@ -238,52 +244,6 @@ struct Index {
       // 资源管理器不可用时回退为令牌原文
     }
     return token;
-  }
-
-  /** 日期差值结果 → 本地化组合文案（年/月/周/日按 >0 段拼接，全 0 用天数段）。箭头属性以保持 this 绑定。 */
-  private dateDiffDisplayLocalizer = (diff: DateDiffResult): string => {
-    const resourceMgr = getContext(this).resourceManager;
-    try {
-      if (diff.sameDates) {
-        return resourceMgr.getStringSync($r('app.string.date_same_dates'));
-      }
-      const parts: string[] = [];
-      if (diff.years > 0) {
-        parts.push(resourceMgr.getStringSync($r('app.string.date_diff_part_years', diff.years)));
-      }
-      if (diff.months > 0) {
-        parts.push(resourceMgr.getStringSync($r('app.string.date_diff_part_months', diff.months)));
-      }
-      if (diff.weeks > 0) {
-        parts.push(resourceMgr.getStringSync($r('app.string.date_diff_part_weeks', diff.weeks)));
-      }
-      if (diff.days > 0) {
-        parts.push(resourceMgr.getStringSync($r('app.string.date_diff_part_days', diff.days)));
-      }
-      if (parts.length > 0) {
-        return parts.join(', ');
-      }
-      return resourceMgr.getStringSync($r('app.string.date_diff_part_days', 0));
-    } catch (err) {
-      // 资源管理器不可用时回退为数值原文
-    }
-    return `${diff.years}/${diff.months}/${diff.weeks}/${diff.days}`;
-  }
-
-  /** 日期加减结果 → 本地化长日期文案。箭头属性以保持 this 绑定。 */
-  private dateOffsetDisplayLocalizer = (offset: DateOffsetResult): string => {
-    const resourceMgr = getContext(this).resourceManager;
-    try {
-      if (offset.outOfBound || !offset.resultDate) {
-        return resourceMgr.getStringSync($r('app.string.date_out_of_bound'));
-      }
-      const d = offset.resultDate;
-      return resourceMgr.getStringSync(
-        $r('app.string.date_long_format', d.getFullYear(), d.getMonth() + 1, d.getDate()));
-    } catch (err) {
-      // 资源管理器不可用时回退为 ISO 数值原文
-    }
-    return offset.resultDate ? offset.resultDate.toISOString() : 'OUT_OF_BOUND';
   }
 
   private handleLanguageChange(language: LanguageSetting): void {
@@ -544,10 +504,16 @@ struct Index {
           dateMonthOffset: this.dateMonthOffset,
           dateDayOffset: this.dateDayOffset,
           dateIsAdd: this.dateIsAdd,
-          dateDiffDisplay: this.dateDiffDisplay,
+          dateDiffYears: this.dateDiffYears,
+          dateDiffMonths: this.dateDiffMonths,
+          dateDiffWeeks: this.dateDiffWeeks,
+          dateDiffDays: this.dateDiffDays,
           dateDiffSame: this.dateDiffSame,
           dateDiffTotalDays: this.dateDiffTotalDays,
-          dateOffsetDisplay: this.dateOffsetDisplay,
+          dateOffsetResultY: this.dateOffsetResultY,
+          dateOffsetResultM: this.dateOffsetResultM,
+          dateOffsetResultD: this.dateOffsetResultD,
+          dateOffsetOutOfBound: this.dateOffsetOutOfBound,
                     onSetCalcType: (type: string) => {
             if (this.dateCalcType !== type) {
               this.dateCalcType = type;
@@ -1159,10 +1125,19 @@ struct Index {
 
   private syncDateState(): void {
     const diff = this.dateEngine.getDiffResult();
-    this.dateDiffDisplay = this.dateDiffDisplayLocalizer(diff);
+    this.dateDiffYears = diff.years;
+    this.dateDiffMonths = diff.months;
+    this.dateDiffWeeks = diff.weeks;
+    this.dateDiffDays = diff.days;
     this.dateDiffTotalDays = diff.totalDays;
     this.dateDiffSame = diff.sameDates;
-    this.dateOffsetDisplay = this.dateOffsetDisplayLocalizer(this.dateEngine.getOffsetResult());
+    const offset = this.dateEngine.getOffsetResult();
+    this.dateOffsetOutOfBound = offset.outOfBound;
+    if (offset.resultDate !== null) {
+      this.dateOffsetResultY = offset.resultDate.getFullYear();
+      this.dateOffsetResultM = offset.resultDate.getMonth() + 1;
+      this.dateOffsetResultD = offset.resultDate.getDate();
+    }
   }
 
   private setUnitCategory(key: string): void {

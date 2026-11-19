@@ -8,10 +8,16 @@ export struct DateCalcView {
   @Prop dateMonthOffset: number = 0;
   @Prop dateDayOffset: number = 0;
   @Prop dateIsAdd: boolean = true;
-  @Prop dateDiffDisplay: string = '';
+  @Prop dateDiffYears: number = 0;
+  @Prop dateDiffMonths: number = 0;
+  @Prop dateDiffWeeks: number = 0;
+  @Prop dateDiffDays: number = 0;
   @Prop dateDiffSame: boolean = false;
   @Prop dateDiffTotalDays: number = 0;
-  @Prop dateOffsetDisplay: string = '';
+  @Prop dateOffsetResultY: number = 0;
+  @Prop dateOffsetResultM: number = 0;
+  @Prop dateOffsetResultD: number = 0;
+  @Prop dateOffsetOutOfBound: boolean = false;
   onSetCalcType: (type: string) => void = (_type: string) => {};
   onSetFrom: (d: Date) => void = (_d: Date) => {};
   onSetTo: (d: Date) => void = (_d: Date) => {};
@@ -27,7 +33,53 @@ export struct DateCalcView {
     const y = date.getFullYear();
     const m = date.getMonth() + 1;
     const d = date.getDate();
-    return getContext(this).resourceManager.getStringSync($r('app.string.date_long_format', y, m, d));
+    // 格式化参数必须走 getStringSync 的可变参数：$r 烤入的参数只有 ArkUI 渲染管线会消费
+    return getContext(this).resourceManager.getStringSync($r('app.string.date_long_format'), y, m, d);
+  }
+
+  /** 差值组合文案：渲染期按当前语言格式化（语言切换后随 UI 刷新） */
+  private diffDisplay(): string {
+    try {
+      const mgr = getContext(this).resourceManager;
+      if (this.dateDiffSame) {
+        return mgr.getStringSync($r('app.string.date_same_dates'));
+      }
+      const parts: string[] = [];
+      if (this.dateDiffYears > 0) {
+        parts.push(mgr.getStringSync($r('app.string.date_diff_part_years'), this.dateDiffYears));
+      }
+      if (this.dateDiffMonths > 0) {
+        parts.push(mgr.getStringSync($r('app.string.date_diff_part_months'), this.dateDiffMonths));
+      }
+      if (this.dateDiffWeeks > 0) {
+        parts.push(mgr.getStringSync($r('app.string.date_diff_part_weeks'), this.dateDiffWeeks));
+      }
+      if (this.dateDiffDays > 0) {
+        parts.push(mgr.getStringSync($r('app.string.date_diff_part_days'), this.dateDiffDays));
+      }
+      if (parts.length > 0) {
+        return parts.join(', ');
+      }
+      return mgr.getStringSync($r('app.string.date_diff_part_days'), 0);
+    } catch (err) {
+      // 资源管理器不可用时回退为数值原文
+    }
+    return `${this.dateDiffYears}/${this.dateDiffMonths}/${this.dateDiffWeeks}/${this.dateDiffDays}`;
+  }
+
+  /** 加减结果长日期文案：渲染期按当前语言格式化 */
+  private offsetDisplay(): string {
+    try {
+      const mgr = getContext(this).resourceManager;
+      if (this.dateOffsetOutOfBound) {
+        return mgr.getStringSync($r('app.string.date_out_of_bound'));
+      }
+      return mgr.getStringSync($r('app.string.date_long_format'),
+        this.dateOffsetResultY, this.dateOffsetResultM, this.dateOffsetResultD);
+    } catch (err) {
+      // 资源管理器不可用时回退为 ISO 数值原文
+    }
+    return `${this.dateOffsetResultY}-${this.dateOffsetResultM}-${this.dateOffsetResultD}`;
   }
 
   private openDatePicker(which: number): void {
@@ -65,7 +117,7 @@ export struct DateCalcView {
   private offsetUnitA11y(unit: string, value: number): string {
     const resourceMgr = getContext(this).resourceManager;
     const label: string = resourceMgr.getStringSync(this.offsetUnitLabel(unit));
-    return resourceMgr.getStringSync($r('app.string.date_a11y_offset', label, value.toString()));
+    return resourceMgr.getStringSync($r('app.string.date_a11y_offset'), label, value.toString());
   }
 
   @Builder
@@ -95,7 +147,7 @@ export struct DateCalcView {
   private calcTypeA11y(label: ResourceStr): string {
     const resourceMgr = getContext(this).resourceManager;
     const labelStr: string = typeof label === 'string' ? label : resourceMgr.getStringSync(label);
-    return resourceMgr.getStringSync($r('app.string.date_a11y_type', labelStr));
+    return resourceMgr.getStringSync($r('app.string.date_a11y_type'), labelStr);
   }
 
   @Builder
@@ -194,13 +246,13 @@ export struct DateCalcView {
               .fontColor($r('app.color.muted_text'))
               .width('100%')
               .textAlign(TextAlign.Start);
-            Text(this.dateDiffDisplay)
+            Text(this.diffDisplay())
               .fontSize(24)
               .fontWeight(FontWeight.Medium)
               .fontColor($r('app.color.primary_text'))
               .width('100%')
               .textAlign(TextAlign.Start);
-            if (this.dateDiffTotalDays > 0 && this.dateDiffDisplay !== '' && !this.dateDiffSame) {
+            if (this.dateDiffTotalDays > 0 && !this.dateDiffSame) {
               Text($r('app.string.date_diff_part_days', this.dateDiffTotalDays))
                 .fontSize(16)
                 .fontColor($r('app.color.secondary_text'))
@@ -286,7 +338,7 @@ export struct DateCalcView {
               .fontColor($r('app.color.muted_text'))
               .width('100%')
               .textAlign(TextAlign.Start);
-            Text(this.dateOffsetDisplay)
+            Text(this.offsetDisplay())
               .fontSize(20)
               .fontWeight(FontWeight.Medium)
               .fontColor($r('app.color.primary_text'))
