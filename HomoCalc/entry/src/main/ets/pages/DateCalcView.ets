@@ -107,6 +107,7 @@ export struct DateCalcView {
     }
     .padding(0)
     .backgroundColor(Color.Transparent)
+    .backdropBlur(100)
     .borderRadius(8)
   }
 

@@ -221,11 +221,11 @@ export struct ProgrammerView {
   programmerKey(display: string, send: string, kind: string) {
     Button(display)
       .layoutWeight(1)
-      .fontSize(kind === 'equals' ? 22 : (kind === 'bitwise' ? 14 : 18))
+      .fontSize(kind === 'equals' ? 24 : (kind === 'bitwise' ? 18 : 20))
       .labelStyle({
         maxLines: 1,
         minFontSize: 11,
-        maxFontSize: kind === 'equals' ? 22 : (kind === 'bitwise' ? 14 : 18),
+        maxFontSize: kind === 'equals' ? 24 : (kind === 'bitwise' ? 20 : 22),
         overflow: TextOverflow.Clip
       })
       .fontColor(
