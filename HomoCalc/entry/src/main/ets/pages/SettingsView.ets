@@ -254,6 +254,11 @@ export struct SettingsView {
                 this.languageRadioButton($r('app.string.settings_language_auto'), 'auto');
                 this.languageRadioButton($r('app.string.settings_language_zh'), 'zh');
                 this.languageRadioButton($r('app.string.settings_language_en'), 'en');
+                this.languageRadioButton($r('app.string.settings_language_ja'), 'ja');
+                this.languageRadioButton($r('app.string.settings_language_ko'), 'ko');
+                this.languageRadioButton($r('app.string.settings_language_fr'), 'fr');
+                this.languageRadioButton($r('app.string.settings_language_de'), 'de');
+                this.languageRadioButton($r('app.string.settings_language_es'), 'es');
               }
               .width('100%')
               .padding({ left: 16, right: 16, top: 4, bottom: 12 })

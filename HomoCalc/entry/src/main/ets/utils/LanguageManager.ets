@@ -2,10 +2,27 @@ import I18n from '@ohos.i18n';
 import { preferences } from '@kit.ArkData';
 import { Context } from '@kit.AbilityKit';
 
-export type LanguageSetting = 'auto' | 'zh' | 'en';
+/**
+ * 语言设置。'auto' 跟随系统；其余为应用内可选语言。
+ * 双语数据表（单位/货币/键位 a11y）仅有 zh/en 两套：getCurrentLanguage() 对
+ * 其他语言回退 'en'，待数据表扩充后无需再改调用方。
+ */
+export type SpecificLanguage = 'zh' | 'en' | 'ja' | 'ko' | 'fr' | 'de' | 'es';
+export type LanguageSetting = 'auto' | SpecificLanguage;
 
 const PREFERENCES_NAME = 'app_settings';
 const KEY_LANGUAGE = 'app_language';
+
+/** 各语言设置对应的 BCP-47 标签（与 resources 下 qualifier 目录一一对应；'auto' 由调用方单独解析）。 */
+const LANGUAGE_TAGS: Record<SpecificLanguage, string> = {
+  'zh': 'zh-Hans-CN',
+  'en': 'en-Latn-US',
+  'ja': 'ja-JP',
+  'ko': 'ko-KR',
+  'fr': 'fr-FR',
+  'de': 'de-DE',
+  'es': 'es-ES',
+};
 
 export class LanguageManager {
   private static instance: LanguageManager | null = null;
@@ -69,12 +86,11 @@ export class LanguageManager {
         // 跟随系统语言：显式设置系统语言标签以触发配置更新；
         // 'default' 只清除偏好而不触发 UI 刷新，需重启才生效。
         I18n.System.setAppPreferredLanguage(I18n.System.getSystemLanguage());
-      } else if (setting === 'zh') {
-        // 简体中文
-        I18n.System.setAppPreferredLanguage('zh-Hans-CN');
-      } else if (setting === 'en') {
-        // English
-        I18n.System.setAppPreferredLanguage('en-Latn-US');
+      } else {
+        const tag = LANGUAGE_TAGS[setting];
+        if (tag) {
+          I18n.System.setAppPreferredLanguage(tag);
+        }
       }
     } catch (err) {
       console.error(`Failed to apply language: ${err}`);
@@ -83,7 +99,8 @@ export class LanguageManager {
 
   /**
    * 解析当前生效语言（同步，供页面层与其他模块使用）：
-   * 保存值为 'zh'/'en' 时直接返回；'auto' 或未初始化时读取系统应用偏好语言。
+   * 双语数据表（单位/货币/键位 a11y）仅覆盖 zh/en——'zh' 返回 'zh'，
+   * 其余语言一律回退 'en'；'auto' 时读取系统应用偏好语言判定。
    */
   getCurrentLanguage(): 'zh' | 'en' {
     let saved: LanguageSetting;
@@ -98,6 +115,10 @@ export class LanguageManager {
       saved = 'auto';
     }
     if (saved === 'zh') return 'zh';
+    if (saved !== 'auto' && saved !== 'en') {
+      // ja/ko/fr/de/es：数据表回退英文，但不得吞掉 zh
+      return 'en';
+    }
     if (saved === 'en') return 'en';
     try {
       const lang = I18n.System.getAppPreferredLanguage();
@@ -117,6 +138,11 @@ export class LanguageManager {
   getLanguageDisplayName(setting: LanguageSetting): ResourceStr {
     if (setting === 'zh') return $r('app.string.settings_language_zh');
     if (setting === 'en') return $r('app.string.settings_language_en');
+    if (setting === 'ja') return $r('app.string.settings_language_ja');
+    if (setting === 'ko') return $r('app.string.settings_language_ko');
+    if (setting === 'fr') return $r('app.string.settings_language_fr');
+    if (setting === 'de') return $r('app.string.settings_language_de');
+    if (setting === 'es') return $r('app.string.settings_language_es');
     return $r('app.string.settings_language_auto');
   }
 }
