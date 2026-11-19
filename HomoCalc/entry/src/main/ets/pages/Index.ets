@@ -741,10 +741,13 @@ struct Index {
         await win.setWindowTopmost(true).catch((_err: Error) => {
           // 无 WINDOW_TOPMOST 权限或不支持置顶的设备上忽略，保持窗口操作其余效果
         });
+        // 简洁模式标题栏系统按钮只保留关闭（对齐 Windows 简洁窗口）
+        win.setWindowTitleButtonVisible(false, false, true);
       } else if (this.savedWindowRect !== null) {
         const rect = this.savedWindowRect;
         this.savedWindowRect = null;
         await win.setWindowTopmost(false).catch((_err: Error) => {});
+        win.setWindowTitleButtonVisible(true, true, true);
         await win.resize(rect[2], rect[3]);
         await win.moveWindowTo(rect[0], rect[1]);
       }
