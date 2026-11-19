@@ -221,7 +221,7 @@ export struct DateCalcView {
 
           Row({ space: 20 }) {
             Row({ space: 6 }) {
-              Radio({ value: 'add', group: 'dateOffsetDirection' })
+              Radio({ value: 'add', group: 'dateOffsetDirection', indicatorType: RadioIndicatorType.DOT })
                 .checked(this.dateIsAdd)
                 .onChange((checked: boolean) => { if (checked) { this.onSetAdd(true); } });
               Text($r('app.string.date_add'))
@@ -231,7 +231,7 @@ export struct DateCalcView {
             .onClick(() => { this.onSetAdd(true); })
             .accessibilityText($r('app.string.a11y_date_add'));
             Row({ space: 6 }) {
-              Radio({ value: 'subtract', group: 'dateOffsetDirection' })
+              Radio({ value: 'subtract', group: 'dateOffsetDirection', indicatorType: RadioIndicatorType.DOT })
                 .checked(!this.dateIsAdd)
                 .onChange((checked: boolean) => { if (checked) { this.onSetAdd(false); } });
               Text($r('app.string.date_subtract'))

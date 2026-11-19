@@ -127,7 +127,7 @@ export struct SettingsView {
   @Builder
   themeRadioButton(label: string, value: string) {
     Row({ space: 12 }) {
-      Radio({ value: value, group: 'theme' })
+      Radio({ value: value, group: 'theme', indicatorType: RadioIndicatorType.DOT })
         .checked(this.appTheme === value)
         .onChange((isChecked: boolean) => {
           if (isChecked) {
@@ -150,7 +150,7 @@ export struct SettingsView {
   @Builder
   languageRadioButton(label: string, value: LanguageSetting) {
     Row({ space: 12 }) {
-      Radio({ value: value, group: 'language' })
+      Radio({ value: value, group: 'language', indicatorType: RadioIndicatorType.DOT })
         .checked(this.appLanguage === value)
         .onChange((isChecked: boolean) => {
           if (isChecked) {
