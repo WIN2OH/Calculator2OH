@@ -434,8 +434,8 @@ export struct ProgrammerView {
         Column({ space: 4 }) {
           Row({ space: 4 }) {
             this.programmerKey('A', 'A', 'number');
-            this.programmerKey('«', 'Lsh', 'bitwise');
-            this.programmerKey('»', 'Rsh', 'bitwise');
+            this.programmerKey('󰛂', 'Lsh', 'bitwise');
+            this.programmerKey('󰭊', 'Rsh', 'bitwise');
             this.programmerKey('C', 'C', 'operator');
             this.programmerKey('⌫', '⌫', 'operator');
           }
