@@ -1,7 +1,7 @@
 @Component
 export struct HistoryPanel {
-  @Prop sidePaneTab: string = '历史记录';
-  @State currentTab: string = '历史记录';
+  @Prop sidePaneTab: string = 'history';
+  @State currentTab: string = 'history';
   @Prop history: string[] = [];
   @Prop memoryStack: string[] = [];
   @Prop isUltraWide: boolean = false;
@@ -39,7 +39,7 @@ export struct HistoryPanel {
               .width('100%')
               .padding({ left: 20, right: 20, top: 14, bottom: 14 })
               .onClick(() => this.onRestoreHistory(index))
-              .accessibilityText('历史记录：' + item + '，双击恢复');
+              .accessibilityText($r('app.string.a11y_history_item', item));
           }
         }, (item: string, index: number) => index.toString() + item);
       }
@@ -84,30 +84,30 @@ export struct HistoryPanel {
       // Tab bar - text-based tabs matching original design
       Row({ space: 24 }) {
         Column({ space: 8 }) {
-          Text('历史记录')
+          Text($r('app.string.history_title'))
             .fontSize(16)
-            .fontColor(this.currentTab === '历史记录' ? $r('app.color.primary_text') : $r('app.color.muted_text'))
-            .fontWeight(this.currentTab === '历史记录' ? FontWeight.Medium : FontWeight.Regular);
+            .fontColor(this.currentTab === 'history' ? $r('app.color.primary_text') : $r('app.color.muted_text'))
+            .fontWeight(this.currentTab === 'history' ? FontWeight.Medium : FontWeight.Regular);
           Divider()
-            .color(this.currentTab === '历史记录' ? this.accentColor : Color.Transparent)
+            .color(this.currentTab === 'history' ? this.accentColor : Color.Transparent)
             .strokeWidth(3)
             .width(24);
         }
-        .onClick(() => { this.currentTab = '历史记录'; this.onTabChange('历史记录'); })
-        .accessibilityText('切换到历史记录标签')
+        .onClick(() => { this.currentTab = 'history'; this.onTabChange('history'); })
+        .accessibilityText($r('app.string.a11y_switch_history'))
 
         Column({ space: 8 }) {
-          Text('记忆')
+          Text($r('app.string.memory_title'))
             .fontSize(16)
-            .fontColor(this.currentTab === '记忆' ? $r('app.color.primary_text') : $r('app.color.muted_text'))
-            .fontWeight(this.currentTab === '记忆' ? FontWeight.Medium : FontWeight.Regular);
+            .fontColor(this.currentTab === 'memory' ? $r('app.color.primary_text') : $r('app.color.muted_text'))
+            .fontWeight(this.currentTab === 'memory' ? FontWeight.Medium : FontWeight.Regular);
           Divider()
-            .color(this.currentTab === '记忆' ? this.accentColor : Color.Transparent)
+            .color(this.currentTab === 'memory' ? this.accentColor : Color.Transparent)
             .strokeWidth(3)
             .width(24);
         }
-        .onClick(() => { this.currentTab = '记忆'; this.onTabChange('记忆'); })
-        .accessibilityText('切换到记忆标签')
+        .onClick(() => { this.currentTab = 'memory'; this.onTabChange('memory'); })
+        .accessibilityText($r('app.string.a11y_switch_memory'))
 
         Blank();
       }
@@ -116,7 +116,7 @@ export struct HistoryPanel {
       .padding({ left: 20, right: 16, top: 6 });
 
       // Content area
-      if (this.currentTab === '历史记录') {
+      if (this.currentTab === 'history') {
         Column() {
           this.historyContent();
 
@@ -179,30 +179,30 @@ export struct HistorySheetContent {
       // Tab bar
       Row({ space: 24 }) {
         Column({ space: 8 }) {
-          Text('历史记录')
+          Text($r('app.string.history_title'))
             .fontSize(16)
-            .fontColor(this.sidePaneTab === '历史记录' ? $r('app.color.primary_text') : $r('app.color.muted_text'))
-            .fontWeight(this.sidePaneTab === '历史记录' ? FontWeight.Medium : FontWeight.Regular);
+            .fontColor(this.sidePaneTab === 'history' ? $r('app.color.primary_text') : $r('app.color.muted_text'))
+            .fontWeight(this.sidePaneTab === 'history' ? FontWeight.Medium : FontWeight.Regular);
           Divider()
-            .color(this.sidePaneTab === '历史记录' ? this.accentColor : Color.Transparent)
+            .color(this.sidePaneTab === 'history' ? this.accentColor : Color.Transparent)
             .strokeWidth(3)
             .width(24);
         }
-        .onClick(() => { this.sidePaneTab = '历史记录'; })
-        .accessibilityText('切换到历史记录标签')
+        .onClick(() => { this.sidePaneTab = 'history'; })
+        .accessibilityText($r('app.string.a11y_switch_history'))
 
         Column({ space: 8 }) {
-          Text('记忆')
+          Text($r('app.string.memory_title'))
             .fontSize(16)
-            .fontColor(this.sidePaneTab === '记忆' ? $r('app.color.primary_text') : $r('app.color.muted_text'))
-            .fontWeight(this.sidePaneTab === '记忆' ? FontWeight.Medium : FontWeight.Regular);
+            .fontColor(this.sidePaneTab === 'memory' ? $r('app.color.primary_text') : $r('app.color.muted_text'))
+            .fontWeight(this.sidePaneTab === 'memory' ? FontWeight.Medium : FontWeight.Regular);
           Divider()
-            .color(this.sidePaneTab === '记忆' ? this.accentColor : Color.Transparent)
+            .color(this.sidePaneTab === 'memory' ? this.accentColor : Color.Transparent)
             .strokeWidth(3)
             .width(24);
         }
-        .onClick(() => { this.sidePaneTab = '记忆'; })
-        .accessibilityText('切换到记忆标签')
+        .onClick(() => { this.sidePaneTab = 'memory'; })
+        .accessibilityText($r('app.string.a11y_switch_memory'))
 
         Blank();
       }
@@ -211,7 +211,7 @@ export struct HistorySheetContent {
       .padding({ left: 16, right: 16, top: 6 });
 
       // Content
-      if (this.sidePaneTab === '历史记录' && this.history.length === 0) {
+      if (this.sidePaneTab === 'history' && this.history.length === 0) {
         Column() {
           Blank();
           Text($r('app.string.history_empty'))
@@ -223,7 +223,7 @@ export struct HistorySheetContent {
         }
         .layoutWeight(1)
         .width('100%');
-      } else if (this.sidePaneTab === '历史记录') {
+      } else if (this.sidePaneTab === 'history') {
         List() {
           ForEach(this.history, (item: string, index: number) => {
             ListItem() {
@@ -234,7 +234,7 @@ export struct HistorySheetContent {
                 .width('100%')
                 .padding({ left: 16, right: 16, top: 16, bottom: 16 })
                 .onClick(() => this.onRestoreHistory(index))
-                .accessibilityText('历史记录：' + item + '，双击恢复');
+                .accessibilityText($r('app.string.a11y_history_item', item));
             }
           }, (item: string, index: number) => index.toString() + item);
         }
@@ -274,10 +274,10 @@ export struct HistorySheetContent {
         Blank();
         SymbolGlyph($r('sys.symbol.trash'))
           .fontSize(18)
-          .fontColor([(this.sidePaneTab === '历史记录' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.accentColor : $r('app.color.muted_text')])
+          .fontColor([(this.sidePaneTab === 'history' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.accentColor : $r('app.color.muted_text')])
           .padding({ right: 20, bottom: 16 })
-          .onClick(() => this.sidePaneTab === '历史记录' ? this.onClearHistory() : this.onClearMemory())
-          .accessibilityText(this.sidePaneTab === '历史记录' ? $r('app.string.a11y_history_clear_all') : $r('app.string.a11y_memory_clear_all'));
+          .onClick(() => this.sidePaneTab === 'history' ? this.onClearHistory() : this.onClearMemory())
+          .accessibilityText(this.sidePaneTab === 'history' ? $r('app.string.a11y_history_clear_all') : $r('app.string.a11y_memory_clear_all'));
       }
       .width('100%');
     }

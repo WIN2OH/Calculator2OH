@@ -1,6 +1,8 @@
 import { groupDecimalDigits } from '../model/NumberDisplay';
-import { CURRENCIES, CurrencyInfo, findCurrencyByCode } from '../model/CurrencyData';
+import { CURRENCIES, CurrencyInfo, findCurrencyByCode, currencyDisplay as localizedCurrencyName } from '../model/CurrencyData';
 import { CurrencyConverterEngine } from '../model/CurrencyConverterEngine';
+import { resolveEngineDisplay } from './EngineText';
+import { LanguageManager } from '../utils/LanguageManager';
 
 @Component
 export struct CurrencyConverterView {
@@ -25,12 +27,57 @@ export struct CurrencyConverterView {
 
   private engine: CurrencyConverterEngine = new CurrencyConverterEngine();
 
+  private currentLang(): string {
+    return LanguageManager.getInstance().getCurrentLanguage();
+  }
+
   private fromCurrencyInfo(): CurrencyInfo {
     return findCurrencyByCode(this.fromCurrencyCode) || CURRENCIES[1];
   }
 
   private toCurrencyInfo(): CurrencyInfo {
     return findCurrencyByCode(this.toCurrencyCode) || CURRENCIES[0];
+  }
+
+  /** 按语言解析币种显示名 */
+  private currencyName(info: CurrencyInfo): string {
+    return localizedCurrencyName(info, this.currentLang());
+  }
+
+  /** 引擎输出本地化：错误令牌先解析，数字走千分位分组 */
+  private displayValue(value: string): ResourceStr {
+    if (value === 'ERR_INVALID_INPUT') {
+      return resolveEngineDisplay(value);
+    }
+    return groupDecimalDigits(value);
+  }
+
+  /** 选择源/目标货币的 a11y 文案：资源含 %1$s，需 getStringSync 先解析再拼动态值 */
+  private selectCurrencyA11y(isFrom: boolean): string {
+    const info = isFrom ? this.fromCurrencyInfo() : this.toCurrencyInfo();
+    try {
+      const name = this.currencyName(info);
+      const res = isFrom
+        ? $r('app.string.currency_a11y_select_source', name)
+        : $r('app.string.currency_a11y_select_target', name);
+      return getContext(this).resourceManager.getStringSync(res);
+    } catch (err) {
+      // 资源管理器不可用时回退为货币代码
+      return info.code;
+    }
+  }
+
+  /** CE/⌫/± 键的 a11y 文案：accessibilityText 重载不接受 ResourceStr 联合类型，
+   *  统一经 getStringSync 解析为 string；资源不可用时回退为键面字符。 */
+  private keyA11y(label: string): string {
+    try {
+      if (label === 'CE') return getContext(this).resourceManager.getStringSync($r('app.string.currency_a11y_clear_entry'));
+      if (label === '⌫') return getContext(this).resourceManager.getStringSync($r('app.string.currency_a11y_backspace'));
+      if (label === '±') return getContext(this).resourceManager.getStringSync($r('app.string.currency_a11y_toggle_sign'));
+    } catch (err) {
+      // 资源管理器不可用时回退
+    }
+    return label;
   }
 
   @Builder
@@ -41,7 +88,7 @@ export struct CurrencyConverterView {
           .fontSize(32)
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.muted_text'));
-        Text(groupDecimalDigits(isFrom ? this.currencyInput : this.currencyOutput))
+        Text(this.displayValue(isFrom ? this.currencyInput : this.currencyOutput))
           .fontSize(40)
           .fontWeight(isFrom ? FontWeight.Bold : FontWeight.Regular)
           .fontColor($r('app.color.primary_text'))
@@ -53,7 +100,7 @@ export struct CurrencyConverterView {
       .width('100%');
 
       Row({ space: 8 }) {
-        Text(isFrom ? this.fromCurrencyInfo().nameZh : this.toCurrencyInfo().nameZh)
+        Text(isFrom ? this.currencyName(this.fromCurrencyInfo()) : this.currencyName(this.toCurrencyInfo()))
           .fontSize(18)
           .fontColor($r('app.color.secondary_text'));
         Text('󰃛')// exchange icon
@@ -67,7 +114,7 @@ export struct CurrencyConverterView {
           this.onToggleToPicker();
         }
       })
-      .accessibilityText('选择' + (isFrom ? '源' : '目标') + '货币，当前' + (isFrom ? this.fromCurrencyInfo().nameZh : this.toCurrencyInfo().nameZh))
+      .accessibilityText(this.selectCurrencyA11y(isFrom))
       .bindPopup(isFrom ? this.showFromPicker : this.showToPicker, {
         builder: () => { this.currencyPicker(isFrom); },
         placement: Placement.Bottom,
@@ -96,7 +143,7 @@ export struct CurrencyConverterView {
     Scroll() {
       Column() {
         ForEach(CURRENCIES, (currency: CurrencyInfo) => {
-          Text(`${currency.nameZh} (${currency.code})`)
+          Text(`${this.currencyName(currency)} (${currency.code})`)
             .fontSize(16)
             .fontColor($r('app.color.primary_text'))
             .width('100%')
@@ -179,7 +226,7 @@ export struct CurrencyConverterView {
       .borderRadius(5)
       .height('100%')
       .onClick(() => this.onCurrencyKey(label, kind))
-      .accessibilityText(label === 'CE' ? '清除当前输入' : (label === '⌫' ? '退格' : (label === '±' ? '正负号切换' : label)));
+      .accessibilityText(this.keyA11y(label));
   }
 
   @Builder

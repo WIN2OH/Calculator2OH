@@ -9,6 +9,7 @@ export struct DateCalcView {
   @Prop dateDayOffset: number = 0;
   @Prop dateIsAdd: boolean = true;
   @Prop dateDiffDisplay: string = '';
+  @Prop dateDiffSame: boolean = false;
   @Prop dateDiffTotalDays: number = 0;
   @Prop dateOffsetDisplay: string = '';
   onSetCalcType: (type: string) => void = (_type: string) => {};
@@ -26,7 +27,7 @@ export struct DateCalcView {
     const y = date.getFullYear();
     const m = date.getMonth() + 1;
     const d = date.getDate();
-    return `${y}年${m}月${d}日`;
+    return getContext(this).resourceManager.getStringSync($r('app.string.date_long_format', y, m, d));
   }
 
   private openDatePicker(which: number): void {
@@ -53,10 +54,24 @@ export struct DateCalcView {
     }
   }
 
+  /** 偏移量单位稳定 key（'year'|'month'|'day'）→ 本地化显示标签 */
+  private offsetUnitLabel(unit: string): Resource {
+    if (unit === 'year') return $r('app.string.date_year');
+    if (unit === 'month') return $r('app.string.date_month');
+    return $r('app.string.date_day');
+  }
+
+  /** 偏移量 Select 的 a11y 文案：按当前语言解析单位标签后拼接 */
+  private offsetUnitA11y(unit: string, value: number): string {
+    const resourceMgr = getContext(this).resourceManager;
+    const label: string = resourceMgr.getStringSync(this.offsetUnitLabel(unit));
+    return resourceMgr.getStringSync($r('app.string.date_a11y_offset', label, value.toString()));
+  }
+
   @Builder
-  dateOffsetSelect(label: ResourceStr, a11yLabel: string, value: number, onPick: (v: number) => void) {
+  dateOffsetSelect(unit: string, value: number, onPick: (v: number) => void) {
     Column({ space: 6 }) {
-      Text(label)
+      Text(this.offsetUnitLabel(unit))
         .fontSize(14)
         .fontColor($r('app.color.muted_text'))
         .textAlign(TextAlign.Start);
@@ -70,10 +85,17 @@ export struct DateCalcView {
         .height(36)
         .width(80)
         .onSelect((index: number) => { onPick(index); })
-        .accessibilityText('选择' + a11yLabel + '偏移量，当前' + value);
+        .accessibilityText(this.offsetUnitA11y(unit, value));
     }
     .layoutWeight(0)
     .alignItems(HorizontalAlign.Start);
+  }
+
+  /** 计算类型菜单项 a11y 文案：先按当前语言解析标签，再拼入 date_a11y_type 模板 */
+  private calcTypeA11y(label: ResourceStr): string {
+    const resourceMgr = getContext(this).resourceManager;
+    const labelStr: string = typeof label === 'string' ? label : resourceMgr.getStringSync(label);
+    return resourceMgr.getStringSync($r('app.string.date_a11y_type', labelStr));
   }
 
   @Builder
@@ -96,7 +118,7 @@ export struct DateCalcView {
     .padding({ left: 8, right: 12 })
     .alignItems(VerticalAlign.Center)
     .onClick(() => { this.onSetCalcType(type); })
-    .accessibilityText('选择计算类型：' + label);
+    .accessibilityText(this.calcTypeA11y(label));
   }
 
   @Builder
@@ -126,7 +148,7 @@ export struct DateCalcView {
       }
       .padding({ left: 20, right: 20 })
       .bindMenu(this.calcTypeMenu,{backgroundColor:$r('app.color.card_background'),borderRadius:8,backgroundBlurStyle:BlurStyle.NONE})
-      .accessibilityText('切换计算类型，当前' + (this.dateCalcType === 'diff' ? '日期差值' : '日期加减'));
+      .accessibilityText(this.dateCalcType === 'diff' ? $r('app.string.date_a11y_type_diff') : $r('app.string.date_a11y_type_offset'));
 
       if (this.dateCalcType === 'diff') {
         Column({ space: 16 }) {
@@ -143,7 +165,7 @@ export struct DateCalcView {
               .layoutWeight(0)
               .textAlign(TextAlign.Start)
               .onClick(() => { this.openDatePicker(1); })
-              .accessibilityText('选择起始日期，当前' + this.formatDate(this.dateFrom));
+              .accessibilityText($r('app.string.date_a11y_from', this.formatDate(this.dateFrom)));
           }
           .alignItems(HorizontalAlign.Start)
           .backgroundColor(this.DateFromOnHover ? $r('app.color.operator_panel_background') : Color.Transparent)
@@ -161,7 +183,7 @@ export struct DateCalcView {
               .layoutWeight(0)
               .textAlign(TextAlign.Start)
               .onClick(() => { this.openDatePicker(2); })
-              .accessibilityText('选择结束日期，当前' + this.formatDate(this.dateTo));
+              .accessibilityText($r('app.string.date_a11y_to', this.formatDate(this.dateTo)));
           }
           .alignItems(HorizontalAlign.Start)
           .backgroundColor(this.DateToOnHover ? $r('app.color.operator_panel_background') : Color.Transparent)
@@ -178,8 +200,8 @@ export struct DateCalcView {
               .fontColor($r('app.color.primary_text'))
               .width('100%')
               .textAlign(TextAlign.Start);
-            if (this.dateDiffTotalDays > 0 && this.dateDiffDisplay !== '' && this.dateDiffDisplay !== '相同日期') {
-              Text(this.dateDiffTotalDays + ' 天')
+            if (this.dateDiffTotalDays > 0 && this.dateDiffDisplay !== '' && !this.dateDiffSame) {
+              Text($r('app.string.date_diff_part_days', this.dateDiffTotalDays))
                 .fontSize(16)
                 .fontColor($r('app.color.secondary_text'))
                 .width('100%')
@@ -214,7 +236,7 @@ export struct DateCalcView {
             .borderRadius(4)
             .border({ width: 1, color: $r('app.color.divider_color') })
             .onClick(() => { this.openDatePicker(3); })
-            .accessibilityText('选择开始日期，当前' + this.formatDate(this.dateOffsetFrom));
+            .accessibilityText($r('app.string.date_a11y_offset_from', this.formatDate(this.dateOffsetFrom)));
           }
           .width('100%')
           .alignItems(HorizontalAlign.Start)
@@ -246,11 +268,11 @@ export struct DateCalcView {
           .margin({ top: 24 });
 
           Row({ space: 12 }) {
-            this.dateOffsetSelect($r('app.string.date_year'), '年', this.dateYearOffset,
+            this.dateOffsetSelect('year', this.dateYearOffset,
               (v: number) => { this.onSetYearOffset(v); });
-            this.dateOffsetSelect($r('app.string.date_month'), '月', this.dateMonthOffset,
+            this.dateOffsetSelect('month', this.dateMonthOffset,
               (v: number) => { this.onSetMonthOffset(v); });
-            this.dateOffsetSelect($r('app.string.date_day'), '天', this.dateDayOffset,
+            this.dateOffsetSelect('day', this.dateDayOffset,
               (v: number) => { this.onSetDayOffset(v); });
           }
           .width('100%')

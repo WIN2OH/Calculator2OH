@@ -88,7 +88,7 @@ struct EquationRow {
   build() {
     Stack() {
       // 表达式输入框
-      TextInput({ text: this.item.text, placeholder: '输入表达式' })
+      TextInput({ text: this.item.text, placeholder: $r('app.string.graph_expr_placeholder') })
         .id('equationInput' + this.item.id.toString())
         .fontSize(16)
         .fontColor($r('app.color.primary_text'))
@@ -116,7 +116,7 @@ struct EquationRow {
         })
         .onFocus(() => { this.onRowFocus(this.item.id); })
         .onBlur(() => { this.onRowBlur(this.item.id); })
-        .accessibilityText('函数表达式输入');
+        .accessibilityText($r('app.string.graph_a11y_expr_input'));
       // 颜色开关按钮：点击切换该曲线显示/隐藏；右下角显示序号
       Stack() {
         Text('f')
@@ -139,7 +139,7 @@ struct EquationRow {
       .backgroundColor(this.item.visible ? this.item.color() : $r('app.color.divider_color'))
       .alignContent(Alignment.Center)
       .onClick(() => { this.onToggleVisible(this.item.id); })
-      .accessibilityText(this.item.visible ? '隐藏该函数' : '显示该函数');
+      .accessibilityText(this.item.visible ? $r('app.string.graph_a11y_hide_function') : $r('app.string.graph_a11y_show_function'));
       Flex({direction: FlexDirection.Row}){
         // 错误/删除
         Blank()
@@ -147,7 +147,7 @@ struct EquationRow {
           SymbolGlyph($r('sys.symbol.exclamationmark_triangle_fill'))
             .fontSize(18)
             .fontColor(['#E81123'])
-            .accessibilityText('表达式无效');
+            .accessibilityText($r('app.string.graph_a11y_expr_invalid'));
         }
         Blank()
           .width(8)
@@ -156,7 +156,7 @@ struct EquationRow {
           .fontSize(18)
           .fontColor([$r('app.color.muted_text')])
           .onClick(() => { this.onDelete(this.item.id); })
-          .accessibilityText('删除该函数');
+          .accessibilityText($r('app.string.graph_a11y_delete_function'));
         Blank()
           .width(4);
       }
@@ -183,7 +183,7 @@ export struct GraphingView {
   @State trigHyp: boolean = false;
   @State viewport: Viewport = new Viewport(-10, 10, -10, 10);
   // ===== 绘图选项设置 =====
-  @Prop appTheme: string = '系统';
+  @Prop appTheme: string = 'system';
   @State showGraphSettings: boolean = false;
   @State setXMin: string = '-10';
   @State setXMax: string = '10';
@@ -499,7 +499,7 @@ export struct GraphingView {
 
   /** 是否使用深色图形配色（跟随应用主题且应用处于深色） */
   private isDarkGraph(): boolean {
-    return this.matchAppTheme && this.appTheme === '深色';
+    return this.matchAppTheme && this.appTheme === 'dark';
   }
 
   /** 打开设置面板：紧凑模式半模态，宽屏弹窗 */
@@ -521,12 +521,12 @@ export struct GraphingView {
   }
 
   /** 范围字段标签（0=Xmin 1=Xmax 2=Ymin 3=Ymax） */
-  private rangeLabel(which: number): string {
+  private rangeLabel(which: number): Resource {
     switch (which) {
-      case 0: return 'X 最小值';
-      case 1: return 'X 最大值';
-      case 2: return 'Y 最小值';
-      default: return 'Y 最大值';
+      case 0: return $r('app.string.graph_x_min');
+      case 1: return $r('app.string.graph_x_max');
+      case 2: return $r('app.string.graph_y_min');
+      default: return $r('app.string.graph_y_max');
     }
   }
 
@@ -652,8 +652,8 @@ export struct GraphingView {
 
       // 右上角工具按钮
       Row({ space: 4 }) {
-        this.canvasToolButton('sys.symbol.chevron_forward', '选择');
-        this.canvasToolButton('sys.symbol.arrow_counterclockwise', '重置视图');
+        this.canvasToolButton('sys.symbol.chevron_forward', 'select');
+        this.canvasToolButton('sys.symbol.arrow_counterclockwise', 'reset');
         this.graphSettingsButton();
       }
       .padding(6)
@@ -665,11 +665,11 @@ export struct GraphingView {
 
       // 右下角缩放控制
       Column() {
-        this.zoomButton('sys.symbol.plus', '放大');
+        this.zoomButton('sys.symbol.plus', 'zoom-in');
         Divider().color($r('app.color.divider_color')).margin({ left: 6, right: 6 });
-        this.zoomButton('sys.symbol.minus', '缩小');
+        this.zoomButton('sys.symbol.minus', 'zoom-out');
         Divider().color($r('app.color.divider_color')).margin({ left: 6, right: 6 });
-        this.zoomButton('sys.symbol.dot_circle', '重置视图');
+        this.zoomButton('sys.symbol.dot_circle', 'reset');
       }
       .width(44)
       .borderRadius(8)
@@ -696,11 +696,35 @@ export struct GraphingView {
     .backgroundColor(this.showGraphSettings ? $r('app.color.key_background') : Color.Transparent)
     .justifyContent(FlexAlign.Center)
     .onClick(() => { this.openGraphSettings(); })
-    .accessibilityText('设置');
+    .accessibilityText($r('app.string.graph_a11y_settings'));
+  }
+
+  /** 画布工具按钮 a11y 文本：按稳定 key 解析资源（accessibilityText 不接受联合类型，
+   *  经 getStringSync 解析为 string；资源不可用时回退为 key）。 */
+  private canvasToolA11y(toolKey: string): string {
+    try {
+      if (toolKey === 'select') return getContext(this).resourceManager.getStringSync($r('app.string.graph_a11y_select'));
+      if (toolKey === 'reset') return getContext(this).resourceManager.getStringSync($r('app.string.graph_a11y_reset_view'));
+    } catch (err) {
+      // 资源管理器不可用时回退
+    }
+    return toolKey;
+  }
+
+  /** 缩放按钮 a11y 文本：按稳定 key 解析资源（同上，解析为 string） */
+  private zoomA11y(toolKey: string): string {
+    try {
+      if (toolKey === 'zoom-in') return getContext(this).resourceManager.getStringSync($r('app.string.graph_a11y_zoom_in'));
+      if (toolKey === 'zoom-out') return getContext(this).resourceManager.getStringSync($r('app.string.graph_a11y_zoom_out'));
+      if (toolKey === 'reset') return getContext(this).resourceManager.getStringSync($r('app.string.graph_a11y_reset_view'));
+    } catch (err) {
+      // 资源管理器不可用时回退
+    }
+    return toolKey;
   }
 
   @Builder
-  canvasToolButton(symbol: string, a11y: string) {
+  canvasToolButton(symbol: string, toolKey: string) {
     Row() {
       SymbolGlyph($r(symbol))
         .fontSize(18)
@@ -711,13 +735,13 @@ export struct GraphingView {
     .borderRadius(6)
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
-      if (a11y === '重置视图') { this.resetView(); }
+      if (toolKey === 'reset') { this.resetView(); }
     })
-    .accessibilityText(a11y);
+    .accessibilityText(this.canvasToolA11y(toolKey));
   }
 
   @Builder
-  zoomButton(symbol: string, a11y: string) {
+  zoomButton(symbol: string, toolKey: string) {
     Row() {
       SymbolGlyph($r(symbol))
         .fontSize(18)
@@ -727,11 +751,11 @@ export struct GraphingView {
     .height(40)
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
-      if (a11y === '放大') { this.zoomIn(); }
-      else if (a11y === '缩小') { this.zoomOut(); }
+      if (toolKey === 'zoom-in') { this.zoomIn(); }
+      else if (toolKey === 'zoom-out') { this.zoomOut(); }
       else { this.resetView(); }
     })
-    .accessibilityText(a11y);
+    .accessibilityText(this.zoomA11y(toolKey));
   }
 
   // ============ 绘图选项设置面板 ============
@@ -740,7 +764,7 @@ export struct GraphingView {
   graphSettingsPanel() {
     Scroll() {
       Column({ space: 4 }) {
-        Text('绘图选项')
+        Text($r('app.string.graph_options'))
           .fontSize(20)
           .fontWeight(FontWeight.Medium)
           .fontColor($r('app.color.primary_text'))
@@ -749,18 +773,18 @@ export struct GraphingView {
 
         // ---------- 网格 ----------
         Row() {
-          Text('网格')
+          Text($r('app.string.graph_grid'))
             .fontSize(12)
             .fontColor($r('app.color.secondary_text'));
           Blank();
           Row() {
-            Text('重置视图')
+            Text($r('app.string.graph_a11y_reset_view'))
               .fontSize(12)
               .fontColor($r('app.color.accent_color'));
           }
           .padding({ left: 6, right: 2, top: 2, bottom: 2 })
           .onClick(() => { this.resetViewAndSettings(); })
-          .accessibilityText('重置视图');
+          .accessibilityText($r('app.string.graph_a11y_reset_view'));
         }
         .width('100%')
         .margin({ bottom: 6 });
@@ -779,21 +803,21 @@ export struct GraphingView {
         .margin({ top: 8 });
 
         // ---------- 单位 ----------
-        Text('单位')
+        Text($r('app.string.graph_units'))
           .fontSize(12)
           .fontColor($r('app.color.secondary_text'))
           .width('100%')
           .margin({ top: 16, bottom: 6 });
 
         Row({ space: 8 }) {
-          this.unitOption(1, '弧度');
-          this.unitOption(2, '角度');
-          this.unitOption(3, '百分度');
+          this.unitOption(1, $r('app.string.graph_radians'));
+          this.unitOption(2, $r('app.string.graph_degrees'));
+          this.unitOption(3, $r('app.string.graph_grads'));
         }
         .width('100%');
 
         // ---------- 线条粗细 ----------
-        Text('线条粗细')
+        Text($r('app.string.graph_line_width'))
           .fontSize(12)
           .fontColor($r('app.color.secondary_text'))
           .width('100%')
@@ -818,21 +842,21 @@ export struct GraphingView {
             .borderColor($r('app.color.accent_color'))
             .backgroundColor(this.lineWidth === w ? $r('app.color.key_background') : $r('app.color.function_background'))
             .onClick(() => { this.setLineWidthAndRedraw(w); })
-            .accessibilityText('线条粗细 ' + w.toString());
+            .accessibilityText($r('app.string.graph_a11y_line_width', w));
           }, (w: number) => 'lw' + w.toString());
         }
         .width('100%');
 
         // ---------- 图形主题 ----------
-        Text('图形主题')
+        Text($r('app.string.graph_theme'))
           .fontSize(12)
           .fontColor($r('app.color.secondary_text'))
           .width('100%')
           .margin({ top: 16, bottom: 6 });
 
         Column({ space: 8 }) {
-          this.themeOption(false, '始终浅色');
-          this.themeOption(true, '跟随应用主题');
+          this.themeOption(false, $r('app.string.graph_always_light'));
+          this.themeOption(true, $r('app.string.graph_match_app_theme'));
         }
         .width('100%')
         .alignItems(HorizontalAlign.Start);
@@ -873,7 +897,7 @@ export struct GraphingView {
 
   /** 角度单位选项：在 builder 内部直接读取 @State，保证选中态随状态刷新 */
   @Builder
-  unitOption(unit: number, label: string) {
+  unitOption(unit: number, label: Resource) {
     Row() {
       Text(label)
         .fontSize(14)
@@ -892,7 +916,7 @@ export struct GraphingView {
 
   /** 图形主题选项：同样在 builder 内部读取 @State */
   @Builder
-  themeOption(match: boolean, label: string) {
+  themeOption(match: boolean, label: Resource) {
     Row({ space: 8 }) {
       Stack() {
         Circle({ width: 16, height: 16 })
@@ -950,7 +974,7 @@ export struct GraphingView {
           .fontSize(15)
           .fontStyle(FontStyle.Italic)
           .fontColor($r('app.color.secondary_text'));
-        Text('三角学')
+        Text($r('app.string.sci_trig'))
           .fontSize(14)
           .fontColor($r('app.color.primary_text'));
         SymbolGlyph($r('sys.symbol.chevron_down'))
@@ -960,7 +984,7 @@ export struct GraphingView {
       .padding({ left: 6, right: 6, top: 4, bottom: 4 })
       .borderRadius(6)
       .bindPopup(this.showTrigMenu, {
-        builder: () => { this.categoryMenuContent('三角学'); },
+        builder: () => { this.categoryMenuContent('trig'); },
         placement: Placement.Bottom,
         autoCancel: true,
         popupColor: $r('app.color.popup_background'),
@@ -981,7 +1005,7 @@ export struct GraphingView {
         Text('≤')
           .fontSize(15)
           .fontColor($r('app.color.secondary_text'));
-        Text('不等式')
+        Text($r('app.string.graph_category_inequality'))
           .fontSize(14)
           .fontColor($r('app.color.primary_text'));
         SymbolGlyph($r('sys.symbol.chevron_down'))
@@ -991,7 +1015,7 @@ export struct GraphingView {
       .padding({ left: 6, right: 6, top: 4, bottom: 4 })
       .borderRadius(6)
       .bindPopup(this.showIneqMenu, {
-        builder: () => { this.categoryMenuContent('不等式'); },
+        builder: () => { this.categoryMenuContent('inequality'); },
         placement: Placement.Bottom,
         autoCancel: true,
         popupColor: $r('app.color.popup_background'),
@@ -1013,7 +1037,7 @@ export struct GraphingView {
           .fontSize(15)
           .fontStyle(FontStyle.Italic)
           .fontColor($r('app.color.secondary_text'));
-        Text('函数')
+        Text($r('app.string.sci_func'))
           .fontSize(14)
           .fontColor($r('app.color.primary_text'));
         SymbolGlyph($r('sys.symbol.chevron_down'))
@@ -1023,7 +1047,7 @@ export struct GraphingView {
       .padding({ left: 6, right: 6, top: 4, bottom: 4 })
       .borderRadius(6)
       .bindPopup(this.showFuncMenu, {
-        builder: () => { this.categoryMenuContent('函数'); },
+        builder: () => { this.categoryMenuContent('func'); },
         placement: Placement.Bottom,
         autoCancel: true,
         popupColor: $r('app.color.popup_background'),
@@ -1094,7 +1118,7 @@ export struct GraphingView {
 
   @Builder
   categoryMenuContent(category: string) {
-    if (category === '三角学') {
+    if (category === 'trig') {
       // 三角学：左侧 2nd/hyp 切换列 + 右侧 3×2 函数网格
       Row({ space: 8 }) {
         Column({ space: 6 }) {
@@ -1162,7 +1186,7 @@ export struct GraphingView {
       .padding(8)
       .width(300)
       .height(96);
-    } else if (category === '不等式') {
+    } else if (category === 'inequality') {
       Row({ space: 8 }) {
         ForEach([0, 1, 2, 3, 4], (i: number) => {
           Button(this.ineqLabel(i))

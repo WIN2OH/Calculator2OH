@@ -10,6 +10,8 @@ const KEY_LANGUAGE = 'app_language';
 export class LanguageManager {
   private static instance: LanguageManager | null = null;
   private context: Context | null = null;
+  /** 已加载/已保存的语言设置的同步缓存；null 表示尚未加载。 */
+  private savedSetting: LanguageSetting | null = null;
 
   private constructor() {}
 
@@ -34,6 +36,7 @@ export class LanguageManager {
       const dataPreferences = await preferences.getPreferences(this.context, PREFERENCES_NAME);
       await dataPreferences.put(KEY_LANGUAGE, setting);
       await dataPreferences.flush();
+      this.savedSetting = setting;
     } catch (err) {
       console.error(`Failed to save language setting: ${err}`);
     }
@@ -48,6 +51,7 @@ export class LanguageManager {
     try {
       const dataPreferences = await preferences.getPreferences(this.context, PREFERENCES_NAME);
       const setting = await dataPreferences.get(KEY_LANGUAGE, 'auto') as LanguageSetting;
+      this.savedSetting = setting;
       return setting;
     } catch (err) {
       console.error(`Failed to load language setting: ${err}`);
@@ -73,6 +77,36 @@ export class LanguageManager {
       }
     } catch (err) {
       console.error(`Failed to apply language: ${err}`);
+    }
+  }
+
+  /**
+   * 解析当前生效语言（同步，供页面层与其他模块使用）：
+   * 保存值为 'zh'/'en' 时直接返回；'auto' 或未初始化时读取系统应用偏好语言。
+   */
+  getCurrentLanguage(): 'zh' | 'en' {
+    let saved: LanguageSetting;
+    try {
+      // loadLanguageSetting 是异步的；此处用缓存标记保证未初始化时也能同步回退。
+      if (!this.context || this.savedSetting === null) {
+        saved = 'auto';
+      } else {
+        saved = this.savedSetting;
+      }
+    } catch (err) {
+      saved = 'auto';
+    }
+    if (saved === 'zh') return 'zh';
+    if (saved === 'en') return 'en';
+    try {
+      const lang = I18n.System.getAppPreferredLanguage();
+      if (typeof lang === 'string' && lang.startsWith('zh')) {
+        return 'zh';
+      }
+      return 'en';
+    } catch (err) {
+      console.error(`Failed to get app preferred language: ${err}`);
+      return 'zh';
     }
   }
 

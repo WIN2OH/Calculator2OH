@@ -5,7 +5,6 @@ export interface DateDiffResult {
   days: number;
   totalDays: number;
   sameDates: boolean;
-  display: string;
 }
 
 export interface DateOffsetResult {
@@ -14,7 +13,6 @@ export interface DateOffsetResult {
   dayOffset: number;
   isAdd: boolean;
   resultDate: Date | null;
-  display: string;
   outOfBound: boolean;
 }
 
@@ -109,14 +107,7 @@ export class DateCalcEngine {
 
     const totalDays = Math.round((endDate.getTime() - startDate.getTime()) / msPerDay);
 
-    const parts: string[] = [];
-    if (years > 0) parts.push(`${years} 年`);
-    if (months > 0) parts.push(`${months} 月`);
-    if (weeks > 0) parts.push(`${weeks} 周`);
-    if (days > 0) parts.push(`${days} 天`);
-    const display = sameDates ? '相同日期' : (parts.length > 0 ? parts.join(', ') : '0 天');
-
-    return { years, months, weeks, days, totalDays, sameDates, display };
+    return { years, months, weeks, days, totalDays, sameDates };
   }
 
   getOffsetResult(): DateOffsetResult {
@@ -129,14 +120,12 @@ export class DateCalcEngine {
     }
     const year = result.getFullYear();
     const outOfBound = year < 1 || year > 9999;
-    const display = outOfBound ? '日期越界' : this.formatLongDate(result);
     return {
       yearOffset: this.yearOffsetValue,
       monthOffset: this.monthOffsetValue,
       dayOffset: this.dayOffsetValue,
       isAdd: this.isAddValue,
       resultDate: outOfBound ? null : result,
-      display,
       outOfBound,
     };
   }
@@ -167,13 +156,6 @@ export class DateCalcEngine {
 
   setAddDirection(isAdd: boolean): void {
     this.isAddValue = isAdd;
-  }
-
-  formatLongDate(date: Date): string {
-    const y = date.getFullYear();
-    const m = date.getMonth() + 1;
-    const d = date.getDate();
-    return `${y}年${m}月${d}日`;
   }
 
   // Calendar-accurate difference between two dates (years/months/weeks/days).

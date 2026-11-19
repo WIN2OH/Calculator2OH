@@ -129,14 +129,14 @@ export class CurrencyConverterEngine {
   private convert(): void {
     const value = Number(this.inputValue);
     if (isNaN(value)) {
-      this.outputValue = '无效输入';
+      this.outputValue = 'ERR_INVALID_INPUT';
       return;
     }
     const fromRate = this.fromCurrencyValue.rateToUsd;
     const toRate = this.toCurrencyValue.rateToUsd;
     const result = value * (toRate / fromRate);
     if (!isFinite(result)) {
-      this.outputValue = '无效输入';
+      this.outputValue = 'ERR_INVALID_INPUT';
       return;
     }
     this.outputValue = this.formatCurrency(result);

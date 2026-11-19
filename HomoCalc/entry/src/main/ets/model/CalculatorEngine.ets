@@ -373,10 +373,10 @@ export class CalculatorEngine {
     this.openGroups = 0;
     const evaluator: ExprEvaluator = new ExprEvaluator(tokens, this.binaryOps);
     const result: number = evaluator.evaluate();
-    const formatted: string = isNaN(result) ? '无法除以零' : this.format(result);
+    const formatted: string = isNaN(result) ? 'ERR_DIV_BY_ZERO' : this.format(result);
     const expressionText: string = tokens.join(' ');
     this.displayValue = formatted;
-    this.historyValues = [expressionText + ' = ' + formatted, ...this.historyValues].slice(0, 20);
+    this.historyValues = [expressionText + ' = ' + this.localized(formatted), ...this.historyValues].slice(0, 20);
     this.expressionValue = '';
     this.pendingOperatorValue = '';
     this.storedValueValue = 0;
@@ -730,7 +730,7 @@ export class CalculatorEngine {
     const operand: string = this.operandExprText() !== '' ? this.operandExprText() : this.format(this.currentNumber);
     this.currentNumber = unary(this.currentNumber);
     const valid: boolean = isFinite(this.currentNumber) && !isNaN(this.currentNumber);
-    this.displayValue = isNaN(this.currentNumber) ? '无法除以零' : this.format(this.currentNumber);
+    this.displayValue = isNaN(this.currentNumber) ? 'ERR_DIV_BY_ZERO' : this.format(this.currentNumber);
     this.unaryExprValue = valid ? label + '(' + operand + ')' : '';
     this.lastPressWasUnaryValue = valid;
     this.waitingForOperandValue = true;
@@ -747,7 +747,24 @@ export class CalculatorEngine {
   }
 
   private recordHistory(expression: string, result: string): void {
-    this.historyValues = [expression + ' = ' + result, ...this.historyValues].slice(0, 20);
+    const resultText: string = this.localized(result);
+    this.historyValues = [expression + ' = ' + resultText, ...this.historyValues].slice(0, 20);
+  }
+
+  /**
+   * 本地化回调：由视图层注入（引擎保持纯 TS，不依赖资源系统）。
+   * 用于历史记录、表达式行等复合字符串中错误令牌的本地化。
+   * 未注入或令牌不识别时原样返回。
+   */
+  setLocalizer(fn: ((token: string) => string) | null): void {
+    this.localizer = fn;
+  }
+
+  private localizer: ((token: string) => string) | null = null;
+
+  private localized(token: string): string {
+    if (this.localizer === null) return token;
+    return this.localizer(token);
   }
 
   private commitUnaryHistory(): void {
@@ -761,7 +778,7 @@ export class CalculatorEngine {
    */
   private beginOperator(label: string): void {
     if (this.pendingOperatorValue === '') {
-      const head: string = this.operandExprText() !== '' ? this.operandExprText() : this.displayValue;
+      const head: string = this.operandExprText() !== '' ? this.operandExprText() : this.localized(this.displayValue);
       this.expressionValue = head + ' ' + label;
     } else if (this.lastPressWasOperatorValue) {
       // 连按运算符：替换上一个运算符，不引入新操作数
@@ -784,7 +801,7 @@ export class CalculatorEngine {
     const op = this.binaryOps.get(this.pendingOperatorValue);
     if (op === undefined) return;
     this.currentNumber = op(this.storedValueValue, this.currentNumber);
-    this.displayValue = isNaN(this.currentNumber) ? '无法除以零' : this.format(this.currentNumber);
+    this.displayValue = isNaN(this.currentNumber) ? 'ERR_DIV_BY_ZERO' : this.format(this.currentNumber);
     this.pendingOperatorValue = '';
     this.waitingForOperandValue = true;
   }
@@ -801,7 +818,7 @@ export class CalculatorEngine {
   }
 
   private format(value: number): string {
-    if (!isFinite(value)) return '无效输入';
+    if (!isFinite(value)) return 'ERR_INVALID_INPUT';
     if (this.scientificNotationValue && value !== 0) return value.toExponential(6);
     if (Number.isInteger(value)) return value.toString();
     // 15位有效数字消除 IEEE754 浮点尾数（0.1+0.2=0.30000000000000004 → 0.3）

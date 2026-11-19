@@ -69,7 +69,7 @@ struct ExpanderHeader {
 
 @Component
 export struct SettingsView {
-  @Prop appTheme: string = '系统';
+  @Prop appTheme: string = 'system';
   @Prop appLanguage: LanguageSetting = 'auto';
   @State themeExpanded: boolean = false;
   @State languageExpanded: boolean = false;
@@ -82,9 +82,9 @@ export struct SettingsView {
   onThemeChange: (theme: string) => void = (_theme: string) => {};
   onLanguageChange: (language: LanguageSetting) => void = (_language: LanguageSetting) => {};
 
-  private themeLabel(value: string): ResourceStr {
-    if (value === '浅色') return $r('app.string.settings_theme_light');
-    if (value === '深色') return $r('app.string.settings_theme_dark');
+  private themeLabel(value: string): Resource {
+    if (value === 'light') return $r('app.string.settings_theme_light');
+    if (value === 'dark') return $r('app.string.settings_theme_dark');
     return $r('app.string.settings_theme_system');
   }
 
@@ -125,7 +125,7 @@ export struct SettingsView {
   }
 
   @Builder
-  themeRadioButton(label: string, value: string) {
+  themeRadioButton(value: string) {
     Row({ space: 12 }) {
       Radio({ value: value, group: 'theme', indicatorType: RadioIndicatorType.DOT })
         .checked(this.appTheme === value)
@@ -134,7 +134,7 @@ export struct SettingsView {
             this.onThemeChange(value);
           }
         })
-        .accessibilityText(label);
+        .accessibilityText(this.themeLabel(value));
       Text(this.themeLabel(value))
         .fontSize(15)
         .fontColor($r('app.color.primary_text'))
@@ -148,7 +148,7 @@ export struct SettingsView {
   }
 
   @Builder
-  languageRadioButton(label: string, value: LanguageSetting) {
+  languageRadioButton(label: Resource, value: LanguageSetting) {
     Row({ space: 12 }) {
       Radio({ value: value, group: 'language', indicatorType: RadioIndicatorType.DOT })
         .checked(this.appLanguage === value)
@@ -218,9 +218,9 @@ export struct SettingsView {
             if (this.themeExpanded) {
               Divider().color($r('app.color.divider_color')).strokeWidth(1);
               Column() {
-                this.themeRadioButton('浅色', '浅色');
-                this.themeRadioButton('深色', '深色');
-                this.themeRadioButton('系统', '系统');
+                this.themeRadioButton('light');
+                this.themeRadioButton('dark');
+                this.themeRadioButton('system');
               }
               .width('100%')
               .padding({ left: 16, right: 16, top: 4, bottom: 12 })
@@ -251,9 +251,9 @@ export struct SettingsView {
             if (this.languageExpanded) {
               Divider().color($r('app.color.divider_color')).strokeWidth(1);
               Column() {
-                this.languageRadioButton('自动（跟随系统）', 'auto');
-                this.languageRadioButton('简体中文', 'zh');
-                this.languageRadioButton('English', 'en');
+                this.languageRadioButton($r('app.string.settings_language_auto'), 'auto');
+                this.languageRadioButton($r('app.string.settings_language_zh'), 'zh');
+                this.languageRadioButton($r('app.string.settings_language_en'), 'en');
               }
               .width('100%')
               .padding({ left: 16, right: 16, top: 4, bottom: 12 })

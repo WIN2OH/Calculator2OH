@@ -21,7 +21,7 @@ export default function numberDisplayTest() {
     });
 
     it('leaves errors, expressions and formatted values unchanged', 0, () => {
-      expect(groupDecimalDigits('无效输入')).assertEqual('无效输入');
+      expect(groupDecimalDigits('ERR_INVALID_INPUT')).assertEqual('ERR_INVALID_INPUT');
       expect(groupDecimalDigits('1234 + 5678')).assertEqual('1234 + 5678');
       expect(groupDecimalDigits('1,234')).assertEqual('1,234');
       expect(groupDecimalDigits('')).assertEqual('');

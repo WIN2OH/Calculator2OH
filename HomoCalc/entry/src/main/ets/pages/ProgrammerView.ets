@@ -87,11 +87,11 @@ export struct ProgrammerView {
     .height(30)
     .padding({ left: 14, right: 14 })
     .onClick(() => this.onSetRadix(radix))
-    .accessibilityText('切换到' + label + '进制，当前值' + this.baseValue(label));
+    .accessibilityText($r('app.string.prog_a11y_base', label, this.baseValue(label)));
   }
 
   @Builder
-  viewToggleIcon(icon: Resource, label: string, isGridIcon: boolean, onSelect: () => void) {
+  viewToggleIcon(icon: Resource, label: Resource, isGridIcon: boolean, onSelect: () => void) {
     Column({ space: 3 }) {
       SymbolGlyph(icon)
         .fontSize(18)
@@ -106,10 +106,15 @@ export struct ProgrammerView {
     .accessibilityText(label);
   }
 
+  /** 弹层标题稳定 key → 本地化标签：'bitwise' 按位 / 'shift' 位移位 */
+  private flyoutTitleLabel(title: string): ResourceStr {
+    return title === 'bitwise' ? $r('app.string.prog_flyout_bitwise') : $r('app.string.prog_flyout_shift');
+  }
+
   @Builder
   flyoutHeader(title: string, builder: () => void) {
     Row({ space: 6 }) {
-      Text(title)
+      Text(this.flyoutTitleLabel(title))
         .fontSize(15)
         .fontColor($r('app.color.secondary_text'));
       SymbolGlyph($r('sys.symbol.chevron_down'))
@@ -117,7 +122,7 @@ export struct ProgrammerView {
         .fontColor([$r('app.color.muted_text')]);
     }
     .onClick(() => {
-      if (title === '按位') {
+      if (title === 'bitwise') {
         this.showBitwiseFlyout = !this.showBitwiseFlyout;
         this.showShiftFlyout = false;
       } else {
@@ -125,7 +130,7 @@ export struct ProgrammerView {
         this.showBitwiseFlyout = false;
       }
     })
-    .bindPopup(title === '按位' ? this.showBitwiseFlyout : this.showShiftFlyout, {
+    .bindPopup(title === 'bitwise' ? this.showBitwiseFlyout : this.showShiftFlyout, {
       builder: builder,
       placement: Placement.Bottom,
       autoCancel: true,
@@ -162,18 +167,34 @@ export struct ProgrammerView {
   @Builder
   shiftFlyoutContent() {
     Column({ space: 2 }) {
-      this.shiftModeItem('arithmetic', '算术移位');
-      this.shiftModeItem('logical', '逻辑移位');
-      this.shiftModeItem('rotate', '旋转循环移位');
-      this.shiftModeItem('rotateCarry', '带进位旋转循环移位');
+      this.shiftModeItem('arithmetic');
+      this.shiftModeItem('logical');
+      this.shiftModeItem('rotate');
+      this.shiftModeItem('rotateCarry');
     }
     .padding({ left: 12, right: 12, top: 8, bottom: 8 })
     .width(204)
   }
 
+  /** 位位移模式稳定 key → 本地化显示标签 */
+  private shiftModeLabel(mode: string): Resource {
+    if (mode === 'logical') return $r('app.string.prog_shift_logical');
+    if (mode === 'rotate') return $r('app.string.prog_shift_rotate');
+    if (mode === 'rotateCarry') return $r('app.string.prog_shift_rotate_carry');
+    return $r('app.string.prog_shift_arithmetic');
+  }
+
+  /** 位位移模式项 a11y 文案：显示标签按当前语言解析，选中时追加 prog_a11y_selected 后缀 */
+  private shiftModeA11y(mode: string): string {
+    const resourceMgr = getContext(this).resourceManager;
+    const label: string = resourceMgr.getStringSync(this.shiftModeLabel(mode));
+    return this.shiftMode === mode ?
+      label + resourceMgr.getStringSync($r('app.string.prog_a11y_selected')) : label;
+  }
+
   /** 位位移模式项：Radio 圆点指示选中态，选择后关闭弹层并切换键盘移位键 */
   @Builder
-  shiftModeItem(mode: string, label: string) {
+  shiftModeItem(mode: string) {
     Row({ space: 10 }) {
       Radio({ value: mode, group: 'progShiftMode', indicatorType: RadioIndicatorType.DOT })
         .checked(this.shiftMode === mode)
@@ -183,7 +204,7 @@ export struct ProgrammerView {
             this.showShiftFlyout = false;
           }
         })
-      Text(label)
+      Text(this.shiftModeLabel(mode))
         .fontSize(14)
         .fontColor($r('app.color.primary_text'))
         .maxLines(1);
@@ -194,7 +215,7 @@ export struct ProgrammerView {
       this.shiftMode = mode;
       this.showShiftFlyout = false;
     })
-    .accessibilityText(label + (this.shiftMode === mode ? '，已选择' : ''));
+    .accessibilityText(this.shiftModeA11y(mode));
   }
 
   @Builder
@@ -286,7 +307,7 @@ export struct ProgrammerView {
       .borderRadius(5)
       .height('100%')
       .enabled(false)
-      .accessibilityText('小数点，程序员模式下不可用');
+      .accessibilityText($r('app.string.prog_a11y_dot_disabled'));
   }
 
   /** 数字键按当前进制禁用（如 DEC 下 8/9、BIN 下 2-9）；其余键恒可用 */
@@ -367,12 +388,12 @@ export struct ProgrammerView {
     return this.bitCellValue(arrayIndex) === 1 ? '1' : '0';
   }
 
-  private bitCellA11y(arrayIndex: number): string {
+  private bitCellA11y(arrayIndex: number): Resource {
     const bitNo: number = 64 - arrayIndex;
     if (!this.bitCellEnabled(arrayIndex)) {
-      return '第' + bitNo + '位超出当前位宽，不可用';
+      return $r('app.string.prog_a11y_bit_out_of_range', bitNo);
     }
-    return '第' + bitNo + '位，当前' + (this.bitCellValue(arrayIndex) === 1 ? '1' : '0');
+    return $r('app.string.prog_a11y_bit', bitNo, this.bitCellValue(arrayIndex) === 1 ? 1 : 0);
   }
 
   private bitGridRows(): number[][][] {
@@ -431,10 +452,10 @@ export struct ProgrammerView {
       .width('100%');
 
       Row({ space: 12 }) {
-        this.viewToggleIcon($r('sys.symbol.keyboard'), '键盘视图', false, () => {
+        this.viewToggleIcon($r('sys.symbol.keyboard'), $r('app.string.prog_view_keyboard'), false, () => {
           this.showBitGrid = false;
         });
-        this.viewToggleIcon($r('sys.symbol.dot_grid_2x2'), '位切换视图', true, () => {
+        this.viewToggleIcon($r('sys.symbol.dot_grid_2x2'), $r('app.string.prog_view_bits'), true, () => {
           this.showBitGrid = true;
         });
         Blank();
@@ -449,7 +470,7 @@ export struct ProgrammerView {
             const next: number = widths[(widths.indexOf(this.progBitWidth) + 1) % widths.length];
             this.onSetBitWidth(next);
           })
-          .accessibilityText('位宽' + this.bitWidthLabel() + '，点击切换');
+          .accessibilityText($r('app.string.prog_a11y_bitwidth', this.bitWidthLabel()));
         Blank();
         Text('MS')
           .fontSize(14)
@@ -474,8 +495,8 @@ export struct ProgrammerView {
 
       if (!this.showBitGrid) {
         Row({ space: 18 }) {
-          this.flyoutHeader('按位', (): void => { this.bitwiseFlyoutContent(); });
-          this.flyoutHeader('位移位', (): void => { this.shiftFlyoutContent(); });
+          this.flyoutHeader('bitwise', (): void => { this.bitwiseFlyoutContent(); });
+          this.flyoutHeader('shift', (): void => { this.shiftFlyoutContent(); });
           Blank();
         }
         .height(28)

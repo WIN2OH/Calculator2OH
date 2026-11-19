@@ -1,6 +1,7 @@
 import { groupDecimalDigits } from '../model/NumberDisplay';
 import { HistorySheetContent } from './HistoryPanel';
 import { keyAccessibilityLabel, MEMORY_ACCESSIBILITY } from './A11yLabels';
+import { resolveEngineDisplay } from './EngineText';
 
 @Component
 export struct ScientificView {
@@ -57,7 +58,7 @@ export struct ScientificView {
           .layoutWeight(1)
           .height('100%')
           .onClick(() => this.onToggleScientificShift())
-          .accessibilityText(this.scientificShift ? '2nd 已开启' : '2nd 已关闭');
+          .accessibilityText(this.scientificShift ? $r('app.string.sci_a11y_2nd_on') : $r('app.string.sci_a11y_2nd_off'));
         this.scientificKey('π', 'scientific');
         this.scientificKey('e', 'scientific');
         this.scientificKey('C', 'operator');
@@ -369,7 +370,7 @@ export struct ScientificView {
           .textAlign(TextAlign.End)
           .width('100%')
           .height(26);
-        Text(groupDecimalDigits(this.display))
+        Text(resolveEngineDisplay(groupDecimalDigits(this.display)))
           .maxFontSize(42)
           .minFontSize(24)
           .constraintSize({ maxWidth: '100%' })
@@ -399,7 +400,7 @@ export struct ScientificView {
             .width(20);
         }
         .onClick(() => this.onToggleAngleMode())
-        .accessibilityText('角度单位' + this.angleMode + '，点击切换');
+        .accessibilityText($r('app.string.sci_a11y_angle_mode', this.angleMode));
 
         Column({ space: 4 }) {
           Text('F-E')
@@ -413,7 +414,7 @@ export struct ScientificView {
             .width(20);
         }
         .onClick(() => this.onToggleScientificNotation())
-        .accessibilityText(this.fEActive ? '科学计数法已开启，点击关闭' : '科学计数法已关闭，点击开启');
+        .accessibilityText(this.fEActive ? $r('app.string.sci_a11y_fe_on') : $r('app.string.sci_a11y_fe_off'));
 
         Blank();
       }

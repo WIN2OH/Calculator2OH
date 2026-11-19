@@ -73,7 +73,7 @@ export class FunctionPlotterEngine {
     // 语法校验：实际走一遍解析器，检查是否消耗全部 token 且无结构性错误
     this.isValid = this.validateSyntax();
     if (!this.isValid) {
-      this.parseError = '表达式语法错误';
+      this.parseError = 'ERR_SYNTAX';
     }
     return this.isValid;
   }

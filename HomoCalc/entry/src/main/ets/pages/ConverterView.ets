@@ -1,5 +1,7 @@
 import { groupDecimalDigits } from '../model/NumberDisplay';
-import { UNIT_CATEGORIES, UnitDefinition } from '../model/UnitConverterEngine';
+import { UNIT_CATEGORIES, UnitDefinition, unitLabel } from '../model/UnitConverterEngine';
+import { resolveEngineDisplay } from './EngineText';
+import { LanguageManager } from '../utils/LanguageManager';
 
 @Component
 export struct ConverterView {
@@ -22,16 +24,62 @@ export struct ConverterView {
   onCloseToPicker: () => void = () => {};
   onToggleActiveSide: (side: string) => void = (_side: string) => {};
 
+  private currentLang(): string {
+    return LanguageManager.getInstance().getCurrentLanguage();
+  }
+
   private currentCategoryUnits(): UnitDefinition[] {
-    const category = UNIT_CATEGORIES.find((c): boolean => c.label === this.unitCategory);
+    const category = UNIT_CATEGORIES.find((c): boolean => c.key === this.unitCategory);
     return category ? category.units : [];
+  }
+
+  /** 按语言解析单位显示名（unitFrom/unitTo 状态存 key；未命中回退原值） */
+  private unitDisplayName(unitKey: string): string {
+    const unit = this.currentCategoryUnits().find((u): boolean => u.key === unitKey);
+    return unit ? unitLabel(unit, this.currentLang()) : unitKey;
+  }
+
+  /** 引擎输出本地化：错误令牌先解析，数字走千分位分组 */
+  private displayValue(value: string): ResourceStr {
+    if (value === 'ERR_INVALID_INPUT') {
+      return resolveEngineDisplay(value);
+    }
+    return groupDecimalDigits(value);
+  }
+
+  /** 选择源/目标单位的 a11y 文案：资源含 %1$s，需 getStringSync 先解析再拼动态值 */
+  private selectUnitA11y(isFrom: boolean): string {
+    const current = isFrom ? this.unitFrom : this.unitTo;
+    try {
+      const name = this.unitDisplayName(current);
+      const res = isFrom
+        ? $r('app.string.conv_a11y_select_source_unit', name)
+        : $r('app.string.conv_a11y_select_target_unit', name);
+      return getContext(this).resourceManager.getStringSync(res);
+    } catch (err) {
+      // 资源管理器不可用时回退为已解析的单位名
+      return this.unitDisplayName(current);
+    }
+  }
+
+  /** CE/⌫/± 键的 a11y 文案：accessibilityText 重载不接受 ResourceStr 联合类型，
+   *  统一经 getStringSync 解析为 string；资源不可用时回退为键面字符。 */
+  private keyA11y(label: string): string {
+    try {
+      if (label === 'CE') return getContext(this).resourceManager.getStringSync($r('app.string.conv_a11y_clear_entry'));
+      if (label === '⌫') return getContext(this).resourceManager.getStringSync($r('app.string.conv_a11y_backspace'));
+      if (label === '±') return getContext(this).resourceManager.getStringSync($r('app.string.conv_a11y_toggle_sign'));
+    } catch (err) {
+      // 资源管理器不可用时回退
+    }
+    return label;
   }
 
   @Builder
   converterDisplay() {
     Column() {
       Column({ space: 4 }) {
-        Text(groupDecimalDigits(this.unitInput))
+        Text(this.displayValue(this.unitInput))
           .fontSize(40)
           .fontWeight(this.activeSide === 'from' ? FontWeight.Bold : FontWeight.Regular)
           .fontColor($r('app.color.primary_text'))
@@ -40,11 +88,11 @@ export struct ConverterView {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%');
         Row({ space: 8 }) {
-          Text(this.unitFrom + ' ▾')
+          Text(this.unitDisplayName(this.unitFrom) + ' ▾')
             .fontSize(18)
             .fontColor($r('app.color.secondary_text'))
             .onClick(() => { this.onToggleFromPicker(); })
-            .accessibilityText('选择源单位，当前' + this.unitFrom)
+            .accessibilityText(this.selectUnitA11y(true))
             .bindPopup(this.showUnitFromPicker, {
               builder: () => { this.converterUnitPicker(true); },
               placement: Placement.Bottom,
@@ -64,7 +112,7 @@ export struct ConverterView {
       .onClick(() => { this.onToggleActiveSide('from'); });
 
       Column({ space: 4 }) {
-        Text(groupDecimalDigits(this.unitOutput))
+        Text(this.displayValue(this.unitOutput))
           .fontSize(40)
           .fontWeight(this.activeSide === 'to' ? FontWeight.Bold : FontWeight.Regular)
           .fontColor($r('app.color.primary_text'))
@@ -73,11 +121,11 @@ export struct ConverterView {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%');
         Row({ space: 8 }) {
-          Text(this.unitTo + ' ▾')
+          Text(this.unitDisplayName(this.unitTo) + ' ▾')
             .fontSize(18)
             .fontColor($r('app.color.secondary_text'))
             .onClick(() => { this.onToggleToPicker(); })
-            .accessibilityText('选择目标单位，当前' + this.unitTo)
+            .accessibilityText(this.selectUnitA11y(false))
             .bindPopup(this.showUnitToPicker, {
               builder: () => { this.converterUnitPicker(false); },
               placement: Placement.Bottom,
@@ -107,7 +155,7 @@ export struct ConverterView {
     Scroll() {
       Column() {
         ForEach(this.currentCategoryUnits(), (unit: UnitDefinition) => {
-          Text(unit.label)
+          Text(unitLabel(unit, this.currentLang()))
             .fontSize(16)
             .fontColor($r('app.color.primary_text'))
             .width('100%')
@@ -148,7 +196,7 @@ export struct ConverterView {
       .borderRadius(5)
       .height('100%')
       .onClick(() => this.onUnitKey(label, kind))
-      .accessibilityText(label === 'CE' ? '清除当前输入' : (label === '⌫' ? '退格' : (label === '±' ? '正负号切换' : label)));
+      .accessibilityText(this.keyA11y(label));
   }
 
   @Builder

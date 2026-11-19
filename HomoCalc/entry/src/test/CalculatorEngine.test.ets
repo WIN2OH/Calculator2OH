@@ -152,7 +152,7 @@ export default function calculatorEngineTest() {
       engine.press('÷');
       engine.press('0');
       engine.press('=');
-      expect(engine.getSnapshot().display).assertEqual('无法除以零');
+      expect(engine.getSnapshot().display).assertEqual('ERR_DIV_BY_ZERO');
     });
 
     it('formats decimal results', 0, () => {
@@ -444,7 +444,7 @@ export default function calculatorEngineTest() {
       engine.press('×');
       engine.pressParenthesis(false);
       engine.press('=');
-      expect(engine.getSnapshot().display).assertEqual('无法除以零');
+      expect(engine.getSnapshot().display).assertEqual('ERR_DIV_BY_ZERO');
     });
 
     it('records a single history entry for chained operations', 0, () => {

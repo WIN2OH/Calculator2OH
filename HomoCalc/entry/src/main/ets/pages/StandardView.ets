@@ -1,6 +1,7 @@
 import { groupDecimalDigits } from '../model/NumberDisplay';
 import { HistorySheetContent } from './HistoryPanel';
 import { keyAccessibilityLabel, MEMORY_ACCESSIBILITY } from './A11yLabels';
+import { resolveEngineDisplay } from './EngineText';
 
 @Component
 export struct StandardView {
@@ -68,7 +69,7 @@ export struct StandardView {
           .textAlign(TextAlign.End)
           .width('100%')
           .height(26);
-        Text(groupDecimalDigits(this.display))
+        Text(resolveEngineDisplay(groupDecimalDigits(this.display)))
           .maxFontSize(42)
           .minFontSize(24)
           .constraintSize({ maxWidth: '100%' })

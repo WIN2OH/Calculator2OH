@@ -1,7 +1,7 @@
 import { CalculatorEngine } from '../model/CalculatorEngine';
 import { ProgrammerEngine } from '../model/ProgrammerEngine';
-import { UnitConverterEngine, UNIT_CATEGORIES, UnitCategory } from '../model/UnitConverterEngine';
-import { DateCalcEngine } from '../model/DateCalcEngine';
+import { UnitConverterEngine, UNIT_CATEGORIES, UnitCategory, unitCategoryLabel } from '../model/UnitConverterEngine';
+import { DateCalcEngine, DateDiffResult, DateOffsetResult } from '../model/DateCalcEngine';
 import { groupDecimalDigits } from '../model/NumberDisplay';
 import { SettingsView } from './SettingsView';
 import { HistoryPanel } from './HistoryPanel';
@@ -33,29 +33,32 @@ const MODE_SETTINGS = 'settings';
 
 interface ModeDescriptor {
   key: string;
-  label: string;
+  label: ResourceStr;
+  a11yLabel: Resource;
   icon: Resource;
   hasHistoryPane: boolean;
 }
 
 const MODE_DESCRIPTORS: ModeDescriptor[] = [
-  { key: MODE_STANDARD, label: '标准', icon: $r('sys.symbol.calculator'), hasHistoryPane: true },
-  { key: MODE_SCIENTIFIC, label: '科学', icon: $r('sys.symbol.code_lab'), hasHistoryPane: true },
-  { key: MODE_GRAPHING, label: '绘图', icon: $r('sys.symbol.twist_transformation'), hasHistoryPane: false },
-  { key: MODE_PROGRAMMER, label: '程序员', icon: $r('sys.symbol.code_square'), hasHistoryPane: true },
-  { key: MODE_DATE, label: '日期计算', icon: $r('sys.symbol.calendar'), hasHistoryPane: false },
+  { key: MODE_STANDARD, label: $r('app.string.mode_standard'), a11yLabel: $r('app.string.a11y_mode_standard'), icon: $r('sys.symbol.calculator'), hasHistoryPane: true },
+  { key: MODE_SCIENTIFIC, label: $r('app.string.mode_scientific'), a11yLabel: $r('app.string.a11y_mode_scientific'), icon: $r('sys.symbol.code_lab'), hasHistoryPane: true },
+  { key: MODE_GRAPHING, label: $r('app.string.mode_graphing'), a11yLabel: $r('app.string.a11y_mode_graphing'), icon: $r('sys.symbol.twist_transformation'), hasHistoryPane: false },
+  { key: MODE_PROGRAMMER, label: $r('app.string.mode_programmer'), a11yLabel: $r('app.string.a11y_mode_programmer'), icon: $r('sys.symbol.code_square'), hasHistoryPane: true },
+  { key: MODE_DATE, label: $r('app.string.mode_date'), a11yLabel: $r('app.string.a11y_mode_date'), icon: $r('sys.symbol.calendar'), hasHistoryPane: false },
 ];
 
 const CURRENCY_DESCRIPTOR: ModeDescriptor = {
   key: MODE_CURRENCY,
-  label: '货币',
+  label: $r('app.string.mode_currency'),
+  a11yLabel: $r('app.string.a11y_mode_currency'),
   icon: $r('sys.symbol.yuansign_arrow_2_circlepath'),
   hasHistoryPane: false
 };
 
 const SETTINGS_DESCRIPTOR: ModeDescriptor = {
   key: MODE_SETTINGS,
-  label: '设置',
+  label: $r('app.string.settings_title'),
+  a11yLabel: $r('app.string.a11y_mode_settings'),
   icon: $r('sys.symbol.gearshape'),
   hasHistoryPane: false
 };
@@ -78,7 +81,7 @@ struct Index {
   @State isUltraWide: boolean = false;
   @State keepOnTop: boolean = false;
   private savedWindowRect: number[] | null = null;
-  @State sidePaneTab: string = '历史记录';
+  @State sidePaneTab: string = 'history';
   @State currentMode: string = MODE_STANDARD;
   @State showSettings: boolean = false;
   @State angleMode: string = 'DEG';
@@ -121,9 +124,10 @@ struct Index {
   @State dateIsAdd: boolean = true;
   @State dateDiffDisplay: string = '';
   @State dateDiffTotalDays: number = 0;
+  @State dateDiffSame: boolean = false;
   @State dateOffsetDisplay: string = '';
   @State showSideBar: boolean = false;
-  @State appTheme: string = '系统';
+  @State appTheme: string = 'system';
   @State appLanguage: LanguageSetting = 'auto';
   @State fromCurrencyCode: string = 'CNY';
   @State toCurrencyCode: string = 'USD';
@@ -151,9 +155,9 @@ struct Index {
     const appCtx = this.getUIContext().getHostContext()?.getApplicationContext();
     if (!appCtx) return;
     try {
-      if (theme === '深色') {
+      if (theme === 'dark') {
         appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_DARK);
-      } else if (theme === '浅色') {
+      } else if (theme === 'light') {
         appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
       } else {
         appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
@@ -163,11 +167,25 @@ struct Index {
     }
   }
 
+  /** 旧版本 Preferences 以本地化中文文本存储主题，迁移映射为稳定 key（'system' | 'light' | 'dark'） */
+  private normalizeThemeValue(value: string): string {
+    if (value === '深色') return 'dark';
+    if (value === '浅色') return 'light';
+    if (value === '系统') return 'system';
+    return value;
+  }
+
   private async loadThemeSetting(): Promise<void> {
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
       const prefs = await preferences.getPreferences(ctx, THEME_PREFS_NAME);
-      const theme = await prefs.get(KEY_THEME, '系统') as string;
+      const rawTheme = await prefs.get(KEY_THEME, 'system') as string;
+      const theme = this.normalizeThemeValue(rawTheme);
+      if (theme !== rawTheme) {
+        // 旧值迁移后回写，避免下次启动重复迁移
+        await prefs.put(KEY_THEME, theme);
+        await prefs.flush();
+      }
       this.appTheme = theme;
       this.applyColorMode(theme);
     } catch (err) {
@@ -191,6 +209,10 @@ struct Index {
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     LanguageManager.getInstance().init(context);
 
+    // 引擎历史记录等复合字符串中的错误令牌本地化（语言切换需重启，注入一次即可）
+    this.standardEngine.setLocalizer(this.engineErrorLocalizer);
+    this.scientificEngine.setLocalizer(this.engineErrorLocalizer);
+
     // 加载保存的语言设置并应用
     LanguageManager.getInstance().loadLanguageSetting().then((setting: LanguageSetting) => {
       this.appLanguage = setting;
@@ -201,6 +223,67 @@ struct Index {
 
     // 加载保存的主题设置并应用
     this.loadThemeSetting();
+  }
+
+  /** 引擎错误令牌 → 当前语言文本（未识别的令牌原样返回）。箭头属性以保持 this 绑定。 */
+  private engineErrorLocalizer = (token: string): string => {
+    try {
+      if (token === 'ERR_DIV_BY_ZERO') {
+        return getContext(this).resourceManager.getStringSync($r('app.string.err_div_by_zero'));
+      }
+      if (token === 'ERR_INVALID_INPUT') {
+        return getContext(this).resourceManager.getStringSync($r('app.string.err_invalid_input'));
+      }
+    } catch (err) {
+      // 资源管理器不可用时回退为令牌原文
+    }
+    return token;
+  }
+
+  /** 日期差值结果 → 本地化组合文案（年/月/周/日按 >0 段拼接，全 0 用天数段）。箭头属性以保持 this 绑定。 */
+  private dateDiffDisplayLocalizer = (diff: DateDiffResult): string => {
+    const resourceMgr = getContext(this).resourceManager;
+    try {
+      if (diff.sameDates) {
+        return resourceMgr.getStringSync($r('app.string.date_same_dates'));
+      }
+      const parts: string[] = [];
+      if (diff.years > 0) {
+        parts.push(resourceMgr.getStringSync($r('app.string.date_diff_part_years', diff.years)));
+      }
+      if (diff.months > 0) {
+        parts.push(resourceMgr.getStringSync($r('app.string.date_diff_part_months', diff.months)));
+      }
+      if (diff.weeks > 0) {
+        parts.push(resourceMgr.getStringSync($r('app.string.date_diff_part_weeks', diff.weeks)));
+      }
+      if (diff.days > 0) {
+        parts.push(resourceMgr.getStringSync($r('app.string.date_diff_part_days', diff.days)));
+      }
+      if (parts.length > 0) {
+        return parts.join(', ');
+      }
+      return resourceMgr.getStringSync($r('app.string.date_diff_part_days', 0));
+    } catch (err) {
+      // 资源管理器不可用时回退为数值原文
+    }
+    return `${diff.years}/${diff.months}/${diff.weeks}/${diff.days}`;
+  }
+
+  /** 日期加减结果 → 本地化长日期文案。箭头属性以保持 this 绑定。 */
+  private dateOffsetDisplayLocalizer = (offset: DateOffsetResult): string => {
+    const resourceMgr = getContext(this).resourceManager;
+    try {
+      if (offset.outOfBound || !offset.resultDate) {
+        return resourceMgr.getStringSync($r('app.string.date_out_of_bound'));
+      }
+      const d = offset.resultDate;
+      return resourceMgr.getStringSync(
+        $r('app.string.date_long_format', d.getFullYear(), d.getMonth() + 1, d.getDate()));
+    } catch (err) {
+      // 资源管理器不可用时回退为 ISO 数值原文
+    }
+    return offset.resultDate ? offset.resultDate.toISOString() : 'OUT_OF_BOUND';
   }
 
   private handleLanguageChange(language: LanguageSetting): void {
@@ -281,7 +364,7 @@ struct Index {
             .onClick(() => { this.showSideBar = !this.showSideBar; })
             .accessibilityText(this.showSideBar ? $r('app.string.a11y_close_sidebar') : $r('app.string.a11y_open_sidebar'))
             .visibility(this.keepOnTop ? Visibility.None : Visibility.Visible);
-          Text(this.showSettings ? '设置' : (this.currentMode === MODE_CURRENCY ? '货币' : (this.currentMode === MODE_CONVERTER ? this.unitCategory : this.currentModeLabel())))
+          Text(this.showSettings ? $r('app.string.settings_title') : (this.currentMode === MODE_CURRENCY ? $r('app.string.mode_currency') : (this.currentMode === MODE_CONVERTER ? this.currentUnitCategoryLabel() : this.currentModeLabel())))
             .fontSize(20)
             .fontWeight(FontWeight.Medium)
             .fontColor($r('app.color.primary_text'))
@@ -300,7 +383,7 @@ struct Index {
             .borderRadius(6)
             .backgroundColor(this.keepOnTop ? $r('app.color.function_background') : Color.Transparent)
             .onClick(() => this.toggleKeepOnTop())
-            .accessibilityText(this.keepOnTop ? '退出置顶简洁模式' : '置顶简洁模式');
+            .accessibilityText(this.keepOnTop ? $r('app.string.index_exit_keep_on_top') : $r('app.string.index_keep_on_top'));
           }
           Blank();
           // 绘图模式：窄屏下显示视图切换按钮（进入设置等非绘图页面时隐藏）
@@ -317,7 +400,7 @@ struct Index {
               .justifyContent(FlexAlign.Center)
               .backgroundColor(this.graphViewMode === 'graph' ? $r('app.color.accent_color') : Color.Transparent)
               .onClick(() => { this.graphViewMode = 'graph'; })
-              .accessibilityText('图形视图');
+              .accessibilityText($r('app.string.index_graph_view'));
 
               Text('fx')
                 .fontSize(16)
@@ -330,7 +413,7 @@ struct Index {
                 .borderRadius(6)
                 .backgroundColor(this.graphViewMode === 'expression' ? $r('app.color.accent_color') : $r('app.color.function_background'))
                 .onClick(() => { this.graphViewMode = 'expression'; })
-                .accessibilityText('表达式视图');
+                .accessibilityText($r('app.string.index_expression_view'));
             }
           }
           if (this.currentSupportsHistoryPane() && !this.isDocked && !this.keepOnTop) {
@@ -462,6 +545,7 @@ struct Index {
           dateDayOffset: this.dateDayOffset,
           dateIsAdd: this.dateIsAdd,
           dateDiffDisplay: this.dateDiffDisplay,
+          dateDiffSame: this.dateDiffSame,
           dateDiffTotalDays: this.dateDiffTotalDays,
           dateOffsetDisplay: this.dateOffsetDisplay,
                     onSetCalcType: (type: string) => {
@@ -689,7 +773,7 @@ struct Index {
   }
 
   private openMemoryPanel(): void {
-    this.sidePaneTab = '记忆';
+    this.sidePaneTab = 'memory';
     if (this.isDocked) {
       this.showHistoryPanel = true;
     } else {
@@ -713,7 +797,7 @@ struct Index {
     if (this.isDocked) {
       this.showHistoryPanel = !this.showHistoryPanel;
     } else {
-      this.sidePaneTab = '历史记录';
+      this.sidePaneTab = 'history';
       this.isHistorySheetOpen = true;
     }
   }
@@ -816,7 +900,7 @@ struct Index {
   }
 
   private progOpenMemoryPanel(): void {
-    this.sidePaneTab = '记忆';
+    this.sidePaneTab = 'memory';
     if (this.isDocked) {
       this.showHistoryPanel = true;
     } else {
@@ -850,7 +934,7 @@ struct Index {
     .backgroundColor(this.modeIsActive(mode.key) ? '#0C000000' : Color.Transparent)
     .borderRadius(6)
     .onClick(() => { this.enterMode(mode.key); })
-    .accessibilityText(mode.label + '模式');
+    .accessibilityText(mode.a11yLabel);
   }
 
   @Builder
@@ -878,7 +962,8 @@ struct Index {
     .padding({ right: 16 })
     .backgroundColor(this.modeIsActive(MODE_CURRENCY) ? '#0C000000' : Color.Transparent)
     .borderRadius(6)
-    .onClick(() => { this.enterMode(MODE_CURRENCY); });
+    .onClick(() => { this.enterMode(MODE_CURRENCY); })
+    .accessibilityText(CURRENCY_DESCRIPTOR.a11yLabel);
   }
 
   @Builder
@@ -888,14 +973,14 @@ struct Index {
         .width(3)
         .height(18)
         .borderRadius(2)
-        .backgroundColor(this.currentMode === MODE_CONVERTER && !this.showSettings && this.unitCategory === cat.label ?
+        .backgroundColor(this.currentMode === MODE_CONVERTER && !this.showSettings && this.unitCategory === cat.key ?
           $r('app.color.accent_color') : Color.Transparent)
         .margin({ left: 2, right: 9 });
       SymbolGlyph(cat.icon)
         .fontSize(20)
         .fontColor([$r('app.color.primary_text')])
         .width(24);
-      Text(cat.label)
+      Text(unitCategoryLabel(cat, LanguageManager.getInstance().getCurrentLanguage()))
         .fontSize(15)
         .fontColor($r('app.color.primary_text'))
         .fontWeight(FontWeight.Regular)
@@ -905,7 +990,7 @@ struct Index {
     .width('100%')
     .height(44)
     .padding({ right: 16 })
-    .backgroundColor(this.currentMode === MODE_CONVERTER && !this.showSettings && this.unitCategory === cat.label ?
+    .backgroundColor(this.currentMode === MODE_CONVERTER && !this.showSettings && this.unitCategory === cat.key ?
       '#0C000000' : Color.Transparent)
     .borderRadius(6)
     .onClick(() => {
@@ -923,15 +1008,22 @@ struct Index {
     return !this.showSettings && this.currentMode === key;
   }
 
+  /** 转换器标题栏分类显示名：unitCategory 存 key，按当前语言解析；未命中回退原值。 */
+  private currentUnitCategoryLabel(): string {
+    const cat = UNIT_CATEGORIES.find((c: UnitCategory): boolean => c.key === this.unitCategory);
+    if (!cat) return this.unitCategory;
+    return unitCategoryLabel(cat, LanguageManager.getInstance().getCurrentLanguage());
+  }
+
   private currentSupportsHistoryPane(): boolean {
     if (this.showSettings) return false;
     const mode = MODE_DESCRIPTORS.find((m: ModeDescriptor) => m.key === this.currentMode);
     return mode !== undefined && mode.hasHistoryPane;
   }
 
-  private currentModeLabel(): string {
+  private currentModeLabel(): ResourceStr {
     if (this.currentMode === MODE_CURRENCY) return CURRENCY_DESCRIPTOR.label;
-    if (this.currentMode === MODE_CONVERTER) return '转换器';
+    if (this.currentMode === MODE_CONVERTER) return $r('app.string.mode_converter');
     const mode = MODE_DESCRIPTORS.find((m: ModeDescriptor) => m.key === this.currentMode);
     return mode === undefined ? MODE_DESCRIPTORS[0].label : mode.label;
   }
@@ -1058,17 +1150,19 @@ struct Index {
 
   private syncUnitState(): void {
     const snapshot = this.unitEngine.getSnapshot();
-    this.unitCategory = snapshot.category;
-    this.unitFrom = snapshot.fromUnit;
-    this.unitTo = snapshot.toUnit;
+    this.unitCategory = snapshot.categoryKey;
+    this.unitFrom = snapshot.fromKey;
+    this.unitTo = snapshot.toKey;
     this.unitInput = snapshot.input;
     this.unitOutput = snapshot.output;
   }
 
   private syncDateState(): void {
-    this.dateDiffDisplay = this.dateEngine.getDiffResult().display;
-    this.dateDiffTotalDays = this.dateEngine.getDiffResult().totalDays;
-    this.dateOffsetDisplay = this.dateEngine.getOffsetResult().display;
+    const diff = this.dateEngine.getDiffResult();
+    this.dateDiffDisplay = this.dateDiffDisplayLocalizer(diff);
+    this.dateDiffTotalDays = diff.totalDays;
+    this.dateDiffSame = diff.sameDates;
+    this.dateOffsetDisplay = this.dateOffsetDisplayLocalizer(this.dateEngine.getOffsetResult());
   }
 
   private setUnitCategory(key: string): void {

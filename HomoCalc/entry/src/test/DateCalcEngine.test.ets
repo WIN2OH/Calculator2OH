@@ -14,7 +14,6 @@ export default function dateCalcEngineTest() {
       const engine = new DateCalcEngine();
       const result = engine.diffBetween(new Date(2024, 0, 1), new Date(2024, 0, 1));
       expect(result.sameDates).assertTrue();
-      expect(result.display).assertEqual('相同日期');
     });
 
     it('computes difference across months', 0, () => {
@@ -44,7 +43,10 @@ export default function dateCalcEngineTest() {
       engine.setDayOffset(30);
       engine.setAddDirection(true);
       const result = engine.getOffsetResult();
-      expect(result.display).assertEqual('2024年1月31日');
+      expect(result.resultDate !== null).assertTrue();
+      expect(result.resultDate!.getFullYear()).assertEqual(2024);
+      expect(result.resultDate!.getMonth()).assertEqual(0);
+      expect(result.resultDate!.getDate()).assertEqual(31);
     });
 
     it('adds a month with month-end clamping', 0, () => {
@@ -53,7 +55,10 @@ export default function dateCalcEngineTest() {
       engine.setMonthOffset(1);
       engine.setAddDirection(true);
       const result = engine.getOffsetResult();
-      expect(result.display).assertEqual('2024年2月29日');
+      expect(result.resultDate !== null).assertTrue();
+      expect(result.resultDate!.getFullYear()).assertEqual(2024);
+      expect(result.resultDate!.getMonth()).assertEqual(1);
+      expect(result.resultDate!.getDate()).assertEqual(29);
     });
 
     it('subtracts days from a date', 0, () => {
@@ -62,7 +67,10 @@ export default function dateCalcEngineTest() {
       engine.setDayOffset(1);
       engine.setAddDirection(false);
       const result = engine.getOffsetResult();
-      expect(result.display).assertEqual('2024年1月30日');
+      expect(result.resultDate !== null).assertTrue();
+      expect(result.resultDate!.getFullYear()).assertEqual(2024);
+      expect(result.resultDate!.getMonth()).assertEqual(0);
+      expect(result.resultDate!.getDate()).assertEqual(30);
     });
 
     it('subtracts a year from leap day', 0, () => {
@@ -71,7 +79,10 @@ export default function dateCalcEngineTest() {
       engine.setYearOffset(1);
       engine.setAddDirection(false);
       const result = engine.getOffsetResult();
-      expect(result.display).assertEqual('2023年2月28日');
+      expect(result.resultDate !== null).assertTrue();
+      expect(result.resultDate!.getFullYear()).assertEqual(2023);
+      expect(result.resultDate!.getMonth()).assertEqual(1);
+      expect(result.resultDate!.getDate()).assertEqual(28);
     });
   });
 }

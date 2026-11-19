@@ -63,7 +63,16 @@ Implemented:
 - hypium unit tests in `entry/src/test/` — 6 suites, 152 `it()` cases wired by `List.test.ets`.
 
 Known gaps: live currency rates, full GraphControl parity (point tracing, parametric equations),
-state restore across process restart, and some hard-coded Chinese strings still outside resource files.
+state restore across process restart.
+
+User-visible UI strings live in `resources/base/element/string.json` (Chinese
+default) and `resources/en_US/element/string.json`; views reference them via
+`$r('app.string.*')`, internal state uses stable keys (theme
+`system/light/dark`, history/memory tabs, category ids). Engines in `model/`
+stay pure TypeScript: they emit stable error tokens (`ERR_DIV_BY_ZERO`,
+`ERR_INVALID_INPUT`, `ERR_SYNTAX`) resolved by `pages/EngineText.ets`, and
+bilingual data tables (units, currencies, key a11y labels) that views pick by
+`LanguageManager.getCurrentLanguage()`.
 
 ## Build and validation
 
@@ -232,8 +241,9 @@ The original Windows Calculator directory previously contained its own nested `.
 1. Extract `drawGraph` out of `GraphingView.ets` (~1780 lines) into its own rendering module.
 2. Keep display tokens inside expression/parenthesis mode so unary text survives in history.
 3. Live currency rates (network + cache + staleness) to replace the static `CurrencyData` table.
-4. Move remaining hard-coded Chinese UI strings into `resources/{zh_CN,en_US}` and extend
-   `A11yLabels` coverage to graphing/programmer controls.
+4. Extend `A11yLabels` coverage to graphing/programmer controls (base
+   localization migration of all views is done; keep new user-visible strings
+   in `resources/base` + `resources/en_US`, never hard-code display text).
 5. Persist calculator state across restarts (Preferences or file) and per-mode memory restore.
 6. CI: lint + build + hypium test job; validation is currently manual per agent session.
 7. Graphing parity extras: point tracing, inequality shading polish, shared line styles.
