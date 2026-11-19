@@ -38,6 +38,9 @@
       {
         'name': "ohos.permission.SET_WINDOW_TRANSPARENT"
       },
+      {
+        'name': "ohos.permission.WINDOW_TOPMOST"
+      },
     ],
     "extensionAbilities": [
       {

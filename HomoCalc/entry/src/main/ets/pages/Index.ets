@@ -725,22 +725,28 @@ struct Index {
     this.applyKeepOnTopWindow();
   }
 
-  // 置顶简洁模式：窗口缩为约 1/5 屏幕的正方形并移至右上角；退出时恢复原尺寸和位置
+  // 置顶简洁模式：窗口缩为屏幕最长边 1/5 的正方形并移至右上角，且窗口置顶；退出时恢复原尺寸、位置和层级
   private applyKeepOnTopWindow(): void {
-    window.getLastWindow(this.getUIContext().getHostContext()).then((win: window.Window) => {
+    window.getLastWindow(this.getUIContext().getHostContext()).then(async (win: window.Window) => {
       if (this.keepOnTop) {
         const props = win.getWindowProperties();
         this.savedWindowRect = [props.windowRect.left, props.windowRect.top, props.windowRect.width, props.windowRect.height];
         const disp = display.getDefaultDisplaySync();
-        const size = Math.floor(Math.min(disp.width, disp.height) / 5);
-        const margin = Math.floor(size * 0.06);
-        win.resize(size, size);
-        win.moveWindowTo(disp.width - size - margin, margin);
+        const size = Math.floor(Math.max(disp.width, disp.height) / 5);
+        await win.resize(size, size);
+        // resize 可能被系统最小窗口限制钳制，按实际尺寸计算右上角位置，避免溢出屏幕
+        const rect = win.getWindowProperties().windowRect;
+        const margin = Math.floor(rect.width * 0.06);
+        await win.moveWindowTo(disp.width - rect.width - margin, margin);
+        await win.setWindowTopmost(true).catch((_err: Error) => {
+          // 无 WINDOW_TOPMOST 权限或不支持置顶的设备上忽略，保持窗口操作其余效果
+        });
       } else if (this.savedWindowRect !== null) {
         const rect = this.savedWindowRect;
         this.savedWindowRect = null;
-        win.resize(rect[2], rect[3]);
-        win.moveWindowTo(rect[0], rect[1]);
+        await win.setWindowTopmost(false).catch((_err: Error) => {});
+        await win.resize(rect[2], rect[3]);
+        await win.moveWindowTo(rect[0], rect[1]);
       }
     }).catch((_err: Error) => {
       // 窗口操作不可用（如全屏设备）时仅保留应用内简洁布局
