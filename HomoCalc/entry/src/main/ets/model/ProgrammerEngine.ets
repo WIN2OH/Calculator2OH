@@ -39,6 +39,8 @@ export class ProgrammerEngine {
   private waitingForExprOperand: boolean = false;
   // 记忆栈：与标准/科学模式语义一致，值按当前位宽掩码存储
   private memoryValues: bigint[] = [];
+  // 进位标志：带进位旋转循环移位（RolC/RorC）使用并更新，C 键清零
+  private carryValue: bigint = 0n;
 
   getSnapshot(): ProgrammerSnapshot {
     const value: bigint = this.currentDisplayValue();
@@ -166,7 +168,8 @@ export class ProgrammerEngine {
     return token === '+' || token === '−' || token === '×' || token === '÷' ||
       token === 'mod' || token === 'And' || token === 'Or' || token === 'Xor' ||
       token === 'Nand' || token === 'Nor' || token === 'Lsh' || token === 'Rsh' ||
-      token === 'Rol' || token === 'Ror';
+      token === 'LshL' || token === 'RshL' ||
+      token === 'Rol' || token === 'Ror' || token === 'RolC' || token === 'RorC';
   }
 
   inputDigit(digit: string): void {
@@ -446,7 +449,9 @@ export class ProgrammerEngine {
   private evalExprShift(tokens: ProgToken[]): bigint {
     let left: bigint = this.evalExprMulDiv(tokens);
     while (this.peekExpr(tokens) === 'Lsh' || this.peekExpr(tokens) === 'Rsh' ||
-      this.peekExpr(tokens) === 'Rol' || this.peekExpr(tokens) === 'Ror') {
+      this.peekExpr(tokens) === 'LshL' || this.peekExpr(tokens) === 'RshL' ||
+      this.peekExpr(tokens) === 'Rol' || this.peekExpr(tokens) === 'Ror' ||
+      this.peekExpr(tokens) === 'RolC' || this.peekExpr(tokens) === 'RorC') {
       const op: string = tokens[this.exprPos].op;
       this.exprPos++;
       const right: bigint = this.evalExprMulDiv(tokens);
@@ -520,10 +525,35 @@ export class ProgrammerEngine {
     else if (op === 'Xor') result = a ^ b;
     else if (op === 'Nand') result = ~(a & b);
     else if (op === 'Nor') result = ~(a | b);
-    else if (op === 'Lsh') result = a << b;
-    else if (op === 'Rsh') result = a >> b;
-    else if (op === 'Rol') result = this.rotateLeft(a, b);
-    else if (op === 'Ror') result = this.rotateRight(a, b);
+    else if (op === 'Lsh' || op === 'LshL') {
+      // 进位记录移位前最高位；移位量达到位宽时结果为 0（同时避免超大移位量的内存开销）
+      this.carryValue = (a >> BigInt(this.bitWidthValue - 1)) & 1n;
+      if (b >= BigInt(this.bitWidthValue)) {
+        result = 0n;
+      } else {
+        result = a << b;
+      }
+    }
+    else if (op === 'Rsh') {
+      // 算术右移：符号位传播（Windows 算术移位语义）
+      this.carryValue = a & 1n;
+      result = this.toSigned(a) >> b;
+    }
+    else if (op === 'RshL') {
+      // 逻辑右移：零填充
+      this.carryValue = a & 1n;
+      result = a >> b;
+    }
+    else if (op === 'Rol') {
+      this.carryValue = (a >> BigInt(this.bitWidthValue - 1)) & 1n;
+      result = this.rotateLeft(a, b);
+    }
+    else if (op === 'Ror') {
+      this.carryValue = a & 1n;
+      result = this.rotateRight(a, b);
+    }
+    else if (op === 'RolC') result = this.rotateLeftCarry(a, b);
+    else if (op === 'RorC') result = this.rotateRightCarry(a, b);
     else result = a;
     return this.applyMask(result);
   }
@@ -540,6 +570,30 @@ export class ProgrammerEngine {
     const s: bigint = shift % width;
     const mask: bigint = this.mask();
     return ((value >> s) | (value << (width - s))) & mask;
+  }
+
+  /** 带进位循环左移：值与进位组成 width+1 位环，最高位转出到进位，原进位转入最低位 */
+  private rotateLeftCarry(value: bigint, shift: bigint): bigint {
+    const width: bigint = BigInt(this.bitWidthValue);
+    const ring: bigint = width + 1n;
+    const s: bigint = shift % ring;
+    const ringMask: bigint = (1n << ring) - 1n;
+    const combined: bigint = ((value & this.mask()) << 1n) | (this.carryValue & 1n);
+    const rotated: bigint = ((combined << s) | (combined >> (ring - s))) & ringMask;
+    this.carryValue = rotated & 1n;
+    return (rotated >> 1n) & this.mask();
+  }
+
+  /** 带进位循环右移：最低位转出到进位，原进位转入最高位 */
+  private rotateRightCarry(value: bigint, shift: bigint): bigint {
+    const width: bigint = BigInt(this.bitWidthValue);
+    const ring: bigint = width + 1n;
+    const s: bigint = shift % ring;
+    const ringMask: bigint = (1n << ring) - 1n;
+    const combined: bigint = ((value & this.mask()) << 1n) | (this.carryValue & 1n);
+    const rotated: bigint = ((combined >> s) | (combined << (ring - s))) & ringMask;
+    this.carryValue = rotated & 1n;
+    return (rotated >> 1n) & this.mask();
   }
 
   pressNot(): void {
@@ -687,6 +741,7 @@ export class ProgrammerEngine {
     this.openGroups = 0;
     this.exprPos = 0;
     this.waitingForExprOperand = false;
+    this.carryValue = 0n;
   }
 
   clearHistory(): void {

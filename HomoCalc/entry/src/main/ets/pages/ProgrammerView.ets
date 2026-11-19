@@ -1,4 +1,4 @@
-import { groupDecimalDigits } from '../model/NumberDisplay';
+import { groupDecimalDigits, groupRadixDigits } from '../model/NumberDisplay';
 import { HistorySheetContent } from './HistoryPanel';
 import { MEMORY_ACCESSIBILITY } from './A11yLabels';
 
@@ -37,6 +37,8 @@ export struct ProgrammerView {
   @State showBitGrid: boolean = false;
   @State showBitwiseFlyout: boolean = false;
   @State showShiftFlyout: boolean = false;
+  // 位位移模式（对齐 Windows 选择器）：arithmetic 算术移位 / logical 逻辑移位 / rotate 旋转循环移位 / rotateCarry 带进位旋转循环移位
+  @State shiftMode: string = 'arithmetic';
 
   private bitWidthLabel(): string {
     if (this.progBitWidth === 64) return 'QWORD';
@@ -46,10 +48,19 @@ export struct ProgrammerView {
   }
 
   private baseValue(label: string): string {
-    if (label === 'HEX') return this.progHexValue;
-    if (label === 'DEC') return this.progDecValue;
-    if (label === 'OCT') return this.progOctValue;
-    return this.progBinValue;
+    if (label === 'HEX') return groupRadixDigits(this.progHexValue, 4, ' ');
+    if (label === 'DEC') return groupDecimalDigits(this.progDecValue);
+    if (label === 'OCT') return groupRadixDigits(this.progOctValue, 3, ' ');
+    return groupRadixDigits(this.progBinValue, 4, ' ');
+  }
+
+  /** 主显示按当前进制分组：DEC 逗号每 3 位，HEX/BIN 空格每 4 位，OCT 空格每 3 位 */
+  private formattedMainDisplay(): string {
+    if (this.progRadix === 10) return groupDecimalDigits(this.progDisplay);
+    if (this.progRadix === 16) return groupRadixDigits(this.progDisplay, 4, ' ');
+    if (this.progRadix === 8) return groupRadixDigits(this.progDisplay, 3, ' ');
+    if (this.progRadix === 2) return groupRadixDigits(this.progDisplay, 4, ' ');
+    return this.progDisplay;
   }
 
   /** 值在 builder 内部读取（this.progXxxValue），避免 @Builder 按值传参导致不刷新 */
@@ -150,23 +161,40 @@ export struct ProgrammerView {
 
   @Builder
   shiftFlyoutContent() {
-    Column({ space: 6 }) {
-      Row({ space: 6 }) {
-        this.flyoutKey('Lsh', 'bitwise');
-        this.flyoutKey('Rsh', 'bitwise');
-        this.flyoutKey('Rol', 'bitwise');
-      }
-      .layoutWeight(1)
-      .width('100%');
-      Row({ space: 6 }) {
-        this.flyoutKey('Ror', 'bitwise');
-      }
-      .layoutWeight(1)
-      .width('100%');
+    Column({ space: 2 }) {
+      this.shiftModeItem('arithmetic', '算术移位');
+      this.shiftModeItem('logical', '逻辑移位');
+      this.shiftModeItem('rotate', '旋转循环移位');
+      this.shiftModeItem('rotateCarry', '带进位旋转循环移位');
     }
-    .padding(8)
-    .width(200)
-    .height(96);
+    .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+    .width(204)
+  }
+
+  /** 位位移模式项：Radio 圆点指示选中态，选择后关闭弹层并切换键盘移位键 */
+  @Builder
+  shiftModeItem(mode: string, label: string) {
+    Row({ space: 10 }) {
+      Radio({ value: mode, group: 'progShiftMode', indicatorType: RadioIndicatorType.DOT })
+        .checked(this.shiftMode === mode)
+        .onChange((isChecked: boolean) => {
+          if (isChecked) {
+            this.shiftMode = mode;
+            this.showShiftFlyout = false;
+          }
+        })
+      Text(label)
+        .fontSize(14)
+        .fontColor($r('app.color.primary_text'))
+        .maxLines(1);
+    }
+    .width('100%')
+    .height(36)
+    .onClick(() => {
+      this.shiftMode = mode;
+      this.showShiftFlyout = false;
+    })
+    .accessibilityText(label + (this.shiftMode === mode ? '，已选择' : ''));
   }
 
   @Builder
@@ -218,6 +246,33 @@ export struct ProgrammerView {
       .enabled(this.isKeyEnabled(display, send, kind))
       .onClick(() => this.onKey(send, kind))
       .accessibilityText(display);
+  }
+
+  /** 移位键按位位移模式切换发送的操作：算术/逻辑/循环/带进位循环 */
+  @Builder
+  shiftLeftKey() {
+    if (this.shiftMode === 'arithmetic') {
+      this.programmerKey('󰛂', 'Lsh', 'bitwise');
+    } else if (this.shiftMode === 'logical') {
+      this.programmerKey('󰛂', 'LshL', 'bitwise');
+    } else if (this.shiftMode === 'rotate') {
+      this.programmerKey('󰛂', 'Rol', 'bitwise');
+    } else {
+      this.programmerKey('󰛂', 'RolC', 'bitwise');
+    }
+  }
+
+  @Builder
+  shiftRightKey() {
+    if (this.shiftMode === 'arithmetic') {
+      this.programmerKey('󰭊', 'Rsh', 'bitwise');
+    } else if (this.shiftMode === 'logical') {
+      this.programmerKey('󰭊', 'RshL', 'bitwise');
+    } else if (this.shiftMode === 'rotate') {
+      this.programmerKey('󰭊', 'Ror', 'bitwise');
+    } else {
+      this.programmerKey('󰭊', 'RorC', 'bitwise');
+    }
   }
 
   /** 小数点键在程序员模式永远禁用（灰色） */
@@ -352,7 +407,7 @@ export struct ProgrammerView {
           .textAlign(TextAlign.End)
           .width('100%')
           .height(20);
-        Text(this.progRadix === 10 ? groupDecimalDigits(this.progDisplay) : this.progDisplay)
+        Text(this.formattedMainDisplay())
           .fontSize(34)
           .minFontSize(12)
           .maxFontSize(36)
@@ -420,7 +475,7 @@ export struct ProgrammerView {
       if (!this.showBitGrid) {
         Row({ space: 18 }) {
           this.flyoutHeader('按位', (): void => { this.bitwiseFlyoutContent(); });
-          this.flyoutHeader('移位', (): void => { this.shiftFlyoutContent(); });
+          this.flyoutHeader('位移位', (): void => { this.shiftFlyoutContent(); });
           Blank();
         }
         .height(28)
@@ -434,8 +489,8 @@ export struct ProgrammerView {
         Column({ space: 4 }) {
           Row({ space: 4 }) {
             this.programmerKey('A', 'A', 'number');
-            this.programmerKey('󰛂', 'Lsh', 'bitwise');
-            this.programmerKey('󰭊', 'Rsh', 'bitwise');
+            this.shiftLeftKey();
+            this.shiftRightKey();
             this.programmerKey('C', 'C', 'operator');
             this.programmerKey('⌫', '⌫', 'operator');
           }
