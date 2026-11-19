@@ -257,11 +257,16 @@ struct Index {
       Stack() {
       Row() {
       Column() {
-        Text($r('app.string.EntryAbility_label'))
-          .visibility(deviceInfo.deviceType == '2in1' ? Visibility.Visible : Visibility.None)
-          .width('100%')
-          .textAlign(TextAlign.Start)
-          .padding({left:8,top:8})
+        Row({space:8}){
+          Image($r('app.media.foreground'))
+            .height(24)
+            .width(24)
+          Text($r('app.string.EntryAbility_label'))
+            .width('100%')
+            .textAlign(TextAlign.Start)
+        }
+        .visibility(deviceInfo.deviceType == '2in1' ? Visibility.Visible : Visibility.None)
+        .padding({left:16,top:8})
         Row() {
           Text('󰄿')
             .fontSize(24)
