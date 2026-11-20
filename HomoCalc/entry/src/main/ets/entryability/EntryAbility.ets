@@ -40,7 +40,7 @@ export default class EntryAbility extends UIAbility {
       try {
         let windowClass = windowStage.getMainWindowSync();
         if (deviceInfo.deviceType == '2in1') {
-          windowClass.resizeAsync(600,930).catch((error: number) => {
+          windowClass.resizeAsync(900,1395).catch((error: number) => {
             hilog.error(error, 'testTag', 'Failed to resizeAsync. Cause: %{public}s'); // 窗口尺寸失败
           })
           windowClass.setWindowLimits({
