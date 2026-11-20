@@ -54,6 +54,10 @@ export class EquationItem {
   horizontalY: number;
   /** 在列表中的序号（1 起），显示在 f 图标右下角 */
   index: number;
+  /** 程序化编辑后待恢复的光标位置（-1 表示无）；恢复期间选中事件以此为准 */
+  pendingCaret: number = -1;
+  /** 该行输入框控制器：程序化修改 text 后恢复光标位置 */
+  controller: TextInputController = new TextInputController();
 
   constructor(id: number, text: string, colorIndex: number, index: number) {
     this.id = id;
@@ -95,7 +99,7 @@ struct EquationRow {
   build() {
     Stack() {
       // 表达式输入框
-      TextInput({ text: this.item.text, placeholder: $r('app.string.graph_expr_placeholder') })
+      TextInput({ text: this.item.text, controller: this.item.controller, placeholder: $r('app.string.graph_expr_placeholder') })
         .id('equationInput' + this.item.id.toString())
         .fontSize(16)
         .fontColor($r('app.color.primary_text'))
@@ -113,8 +117,10 @@ struct EquationRow {
         .layoutWeight(1)
         .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
         .onTextSelectionChange((_start: number, selectionEnd: number) => {
-          this.item.caret = selectionEnd;
-          this.onCaretChange(this.item.id, selectionEnd);
+          // 程序化修改 text 会把光标重置到末尾；恢复期间以 pendingCaret 为准，
+          // 避免选中事件把 caret 覆盖成末尾导致后续插入位置错误
+          this.item.caret = this.item.pendingCaret >= 0 ? this.item.pendingCaret : selectionEnd;
+          this.onCaretChange(this.item.id, this.item.caret);
         })
         .onChange((value: string) => {
           this.item.text = value;
@@ -222,10 +228,8 @@ export struct GraphingView {
   @State traceMode: boolean = false;
   /** 最近点标记：屏幕坐标 + 坐标文本，null 时不显示 */
   @State traceMarker: TraceMarker | null = null;
-  @State minXOnFocus: boolean = false;
-  @State minYOnFocus: boolean = false;
-  @State maxXOnFocus: boolean = false;
-  @State maxYOnFocus: boolean = false;
+  /** 当前聚焦的范围输入框（-1 表示无），驱动焦点高亮 */
+  @State focusedRangeField: number = -1;
   /** 指针数学坐标（追踪模式与 hover 共用） */
   private tracePointerX: number = 0;
   private tracePointerY: number = 0;
@@ -419,6 +423,23 @@ export struct GraphingView {
 
   // ============ 键盘处理（作用于当前活跃方程） ============
 
+  /** 程序化修改 item.text 后恢复输入框光标：框架会把光标重置到末尾，
+   *  且选中事件会将 item.caret 覆盖为末尾。重渲染与光标重置的时序不确定，
+   *  故分多帧重试 caretPosition，期间 pendingCaret 保持锁定，稳定后解除。 */
+  private restoreCaretAfterEdit(item: EquationItem): void {
+    const target = item.pendingCaret;
+    const tryRestore = (retries: number): void => {
+      if (item.pendingCaret < 0) return;
+      item.controller.caretPosition(target);
+      if (retries > 0) {
+        setTimeout(() => { tryRestore(retries - 1); }, 50);
+      } else {
+        item.pendingCaret = -1;
+      }
+    };
+    setTimeout(() => { tryRestore(4); }, 0);
+  }
+
   /** 在活跃方程的 caret 处插入 token */
   private appendToActive(token: string): void {
     if (token === '') return;
@@ -429,8 +450,10 @@ export struct GraphingView {
     const after = item.text.substring(pos);
     item.text = before + token + after;
     item.caret = pos + token.length;
+    item.pendingCaret = item.caret;
     this.reparseEquation(item);
     this.drawGraph();
+    this.restoreCaretAfterEdit(item);
   }
 
   private clearActive(): void {
@@ -438,9 +461,11 @@ export struct GraphingView {
     if (!item) return;
     item.text = '';
     item.caret = 0;
+    item.pendingCaret = 0;
     item.valid = false;
     item.tokens = [];
     this.drawGraph();
+    this.restoreCaretAfterEdit(item);
   }
 
   private backspaceActive(): void {
@@ -450,8 +475,10 @@ export struct GraphingView {
     if (pos === 0) return;
     item.text = item.text.substring(0, pos - 1) + item.text.substring(pos);
     item.caret = pos - 1;
+    item.pendingCaret = item.caret;
     this.reparseEquation(item);
     this.drawGraph();
+    this.restoreCaretAfterEdit(item);
   }
 
   private confirmExpression(): void {
@@ -811,6 +838,21 @@ export struct GraphingView {
     }
   }
 
+  /** 非编辑状态下把当前视口回填到四个范围输入框（并清除错误态） */
+  private syncRangeFieldsFromViewport(): void {
+    if (this.focusedRangeField !== -1) {
+      return;
+    }
+    this.setXMin = this.formatSettingNumber(this.viewport.xMin);
+    this.setXMax = this.formatSettingNumber(this.viewport.xMax);
+    this.setYMin = this.formatSettingNumber(this.viewport.yMin);
+    this.setYMax = this.formatSettingNumber(this.viewport.yMax);
+    this.setXMinError = false;
+    this.setXMaxError = false;
+    this.setYMinError = false;
+    this.setYMaxError = false;
+  }
+
   private rangeError(which: number): boolean {
     switch (which) {
       case 0: return this.setXMinError;
@@ -1152,14 +1194,14 @@ export struct GraphingView {
         .margin({ bottom: 6 });
 
         Row({ space: 10 }) {
-          this.rangeField(0, this.minXOnFocus);
-          this.rangeField(1, this.maxXOnFocus);
+          this.rangeField(0);
+          this.rangeField(1);
         }
         .width('100%');
 
         Row({ space: 10 }) {
-          this.rangeField(2, this.minYOnFocus);
-          this.rangeField(3, this.maxYOnFocus);
+          this.rangeField(2);
+          this.rangeField(3);
         }
         .width('100%')
         .margin({ top: 8 });
@@ -1239,29 +1281,75 @@ export struct GraphingView {
     .scrollBar(BarState.Off);
   }
 
-  /** 网格范围输入字段：在 builder 内部读取 @State，保证错误态刷新 */
+  /** 网格范围输入字段：$$ 双向绑定必须内联在 TextInput 上（经 @Builder 参数传递会断开绑定） */
   @Builder
-  rangeField(which: number, OnFocus: boolean) {
+  rangeField(which: number) {
     Column({ space: 2 }) {
       Text(this.rangeLabel(which))
         .fontSize(12)
         .fontColor($r('app.color.secondary_text'))
         .width('100%');
-      TextInput({ text: this.rangeValue(which) })
-        .id('graphSetting_' + which.toString())
-        .fontSize(15)
-        .fontColor($r('app.color.primary_text'))
-        .backgroundColor(this.rangeError(which) ? '#33EB5757' : OnFocus ? $r('app.color.key_background') : $r('app.color.function_background'))
-        .borderRadius(6)
-        .borderWidth(1)
-        .borderColor(this.rangeError(which) ? Color.Red : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })
-        .height(40)
-        .width('100%')
-        .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
-        .onChange((v: string) => { this.setRangeValue(which, v); })
-        .onFocus(() => { OnFocus = true; })
-        .onBlur(() => { OnFocus = false; })
-        .accessibilityText(this.rangeLabel(which));
+      if (which === 0) {
+        TextInput({ text: $$this.setXMin })
+          .fontSize(15)
+          .fontColor($r('app.color.primary_text'))
+          .backgroundColor(this.rangeError(which) ? '#33EB5757' : this.focusedRangeField === which ? $r('app.color.key_background') : $r('app.color.function_background'))
+          .borderRadius(6)
+          .borderWidth(1)
+          .borderColor(this.rangeError(which) ? Color.Red : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })
+          .height(40)
+          .width('100%')
+          .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
+          .onChange((v: string) => { this.setRangeValue(which, v); })
+          .onFocus(() => { this.focusedRangeField = which; })
+          .onBlur(() => { if (this.focusedRangeField === which) { this.focusedRangeField = -1; } })
+          .accessibilityText(this.rangeLabel(which));
+      } else if (which === 1) {
+        TextInput({ text: $$this.setXMax })
+          .fontSize(15)
+          .fontColor($r('app.color.primary_text'))
+          .backgroundColor(this.rangeError(which) ? '#33EB5757' : this.focusedRangeField === which ? $r('app.color.key_background') : $r('app.color.function_background'))
+          .borderRadius(6)
+          .borderWidth(1)
+          .borderColor(this.rangeError(which) ? Color.Red : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })
+          .height(40)
+          .width('100%')
+          .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
+          .onChange((v: string) => { this.setRangeValue(which, v); })
+          .onFocus(() => { this.focusedRangeField = which; })
+          .onBlur(() => { if (this.focusedRangeField === which) { this.focusedRangeField = -1; } })
+          .accessibilityText(this.rangeLabel(which));
+      } else if (which === 2) {
+        TextInput({ text: $$this.setYMin })
+          .fontSize(15)
+          .fontColor($r('app.color.primary_text'))
+          .backgroundColor(this.rangeError(which) ? '#33EB5757' : this.focusedRangeField === which ? $r('app.color.key_background') : $r('app.color.function_background'))
+          .borderRadius(6)
+          .borderWidth(1)
+          .borderColor(this.rangeError(which) ? Color.Red : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })
+          .height(40)
+          .width('100%')
+          .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
+          .onChange((v: string) => { this.setRangeValue(which, v); })
+          .onFocus(() => { this.focusedRangeField = which; })
+          .onBlur(() => { if (this.focusedRangeField === which) { this.focusedRangeField = -1; } })
+          .accessibilityText(this.rangeLabel(which));
+      } else {
+        TextInput({ text: $$this.setYMax })
+          .fontSize(15)
+          .fontColor($r('app.color.primary_text'))
+          .backgroundColor(this.rangeError(which) ? '#33EB5757' : this.focusedRangeField === which ? $r('app.color.key_background') : $r('app.color.function_background'))
+          .borderRadius(6)
+          .borderWidth(1)
+          .borderColor(this.rangeError(which) ? Color.Red : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })
+          .height(40)
+          .width('100%')
+          .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
+          .onChange((v: string) => { this.setRangeValue(which, v); })
+          .onFocus(() => { this.focusedRangeField = which; })
+          .onBlur(() => { if (this.focusedRangeField === which) { this.focusedRangeField = -1; } })
+          .accessibilityText(this.rangeLabel(which));
+      }
     }
     .layoutWeight(1);
   }
@@ -1848,8 +1936,9 @@ export struct GraphingView {
       }
     });
 
-    // 视口变化后按当前指针刷新最近点标记
+    // 视口变化后按当前指针刷新最近点标记；并把视口回填到范围输入框（非编辑时）
     this.updateTraceMarker();
+    this.syncRangeFieldsFromViewport();
   }
 
   /** 绘制 x = 常数 垂直线 */
