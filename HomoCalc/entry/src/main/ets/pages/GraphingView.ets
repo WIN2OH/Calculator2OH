@@ -203,6 +203,10 @@ export struct GraphingView {
   /** 1=弧度 2=角度 3=百分度 */
   @State trigUnit: number = 1;
   @State lineWidth: number = 2;
+  /** 线条粗细下拉菜单展开状态 */
+  @State showLineWidthMenu: boolean = false;
+  /** 下拉按钮实测宽度：菜单与其同宽 */
+  @State lineWidthButtonWidth: number = 0;
   /** true=跟随应用主题，false=始终浅色 */
   @State matchAppTheme: boolean = false;
   private nextId: number = 1;
@@ -218,6 +222,10 @@ export struct GraphingView {
   @State traceMode: boolean = false;
   /** 最近点标记：屏幕坐标 + 坐标文本，null 时不显示 */
   @State traceMarker: TraceMarker | null = null;
+  @State minXOnFocus: boolean = false;
+  @State minYOnFocus: boolean = false;
+  @State maxXOnFocus: boolean = false;
+  @State maxYOnFocus: boolean = false;
   /** 指针数学坐标（追踪模式与 hover 共用） */
   private tracePointerX: number = 0;
   private tracePointerY: number = 0;
@@ -879,6 +887,44 @@ export struct GraphingView {
     this.drawGraph();
   }
 
+  /** 线条粗细下拉菜单：整行线样 + 数值 + 当前项强调描边（对齐 Windows 原版菜单形式），宽度与下拉按钮一致 */
+  @Builder
+  lineWidthMenu() {
+    Column({ space: 2 }) {
+      ForEach([1, 2, 3, 4], (w: number) => {
+        Row({ space: 10 }) {
+          Divider()
+            .strokeWidth(w)
+            .color(this.lineWidth === w ? $r('app.color.accent_color') : $r('app.color.primary_text'))
+            .layoutWeight(1);
+          Text(w.toString())
+            .fontSize(12)
+            .fontWeight(this.lineWidth === w ? FontWeight.Medium : FontWeight.Regular)
+            .fontColor(this.lineWidth === w ? $r('app.color.accent_color') : $r('app.color.muted_text'));
+          if (this.lineWidth === w) {
+            SymbolGlyph($r('sys.symbol.checkmark'))
+              .fontSize(14)
+              .fontColor([$r('app.color.accent_color')]);
+          }
+        }
+        .width('100%')
+        .height(36)
+        .padding({ left: 12, right: 12 })
+        .borderRadius(6)
+        .backgroundColor(this.lineWidth === w ? $r('app.color.key_background') : Color.Transparent)
+        .borderWidth(this.lineWidth === w ? 1 : 0)
+        .borderColor($r('app.color.accent_color'))
+        .onClick(() => {
+          this.setLineWidthAndRedraw(w);
+          this.showLineWidthMenu = false;
+        })
+        .accessibilityText($r('app.string.graph_a11y_line_width', w));
+      }, (w: number) => 'lw' + w.toString());
+    }
+    .width(this.lineWidthButtonWidth > 0 ? this.lineWidthButtonWidth : 220)
+    .padding(6);
+  }
+
   private setMatchAppThemeAndRedraw(match: boolean): void {
     this.matchAppTheme = match;
     this.drawGraph();
@@ -959,13 +1005,13 @@ export struct GraphingView {
 
       // 右上角工具按钮
       Row({ space: 4 }) {
-        this.canvasToolButton('sys.symbol.chevron_forward', 'select');
+        this.canvasToolButton('sys.symbol.location_north_up_left', 'select');
         this.canvasToolButton('sys.symbol.share', 'share');
         this.graphSettingsButton();
       }
       .padding(6)
       .borderRadius(8)
-      .backgroundColor($r('app.color.function_background'))
+      .backgroundColor($r('app.color.divider_color'))
       .position({ x: '100%', y: 8 })
       .markAnchor({ x: '100%', y: 0 })
       .translate({ x: -8 });
@@ -1041,12 +1087,12 @@ export struct GraphingView {
     Row() {
       SymbolGlyph($r(symbol))
         .fontSize(18)
-        .fontColor([(toolKey === 'select' && this.traceMode) ? $r('app.color.accent_color') : $r('app.color.secondary_text')]);
+        .fontColor([(toolKey === 'select' && this.traceMode) ? Color.White : $r('app.color.secondary_text')]);
     }
     .width(34)
     .height(34)
     .borderRadius(6)
-    .backgroundColor((toolKey === 'select' && this.traceMode) ? $r('app.color.key_background') : Color.Transparent)
+    .backgroundColor((toolKey === 'select' && this.traceMode) ? $r('app.color.accent_color') : Color.Transparent)
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
       if (toolKey === 'select') { this.toggleTraceMode(); }
@@ -1106,14 +1152,14 @@ export struct GraphingView {
         .margin({ bottom: 6 });
 
         Row({ space: 10 }) {
-          this.rangeField(0);
-          this.rangeField(1);
+          this.rangeField(0, this.minXOnFocus);
+          this.rangeField(1, this.maxXOnFocus);
         }
         .width('100%');
 
         Row({ space: 10 }) {
-          this.rangeField(2);
-          this.rangeField(3);
+          this.rangeField(2, this.minYOnFocus);
+          this.rangeField(3, this.maxYOnFocus);
         }
         .width('100%')
         .margin({ top: 8 });
@@ -1139,29 +1185,36 @@ export struct GraphingView {
           .width('100%')
           .margin({ top: 16, bottom: 6 });
 
-        Row({ space: 8 }) {
-          ForEach([1, 2, 3, 4], (w: number) => {
-            Column({ space: 6 }) {
-              Divider()
-                .strokeWidth(w)
-                .color($r('app.color.primary_text'))
-                .width('70%');
-              Text(w.toString())
-                .fontSize(12)
-                .fontColor(this.lineWidth === w ? $r('app.color.primary_text') : $r('app.color.muted_text'));
-            }
-            .layoutWeight(1)
-            .height(44)
-            .justifyContent(FlexAlign.Center)
-            .borderRadius(6)
-            .borderWidth(this.lineWidth === w ? 1 : 0)
-            .borderColor($r('app.color.accent_color'))
-            .backgroundColor(this.lineWidth === w ? $r('app.color.key_background') : $r('app.color.function_background'))
-            .onClick(() => { this.setLineWidthAndRedraw(w); })
-            .accessibilityText($r('app.string.graph_a11y_line_width', w));
-          }, (w: number) => 'lw' + w.toString());
+        // 下拉按钮：显示当前粗细线样，点击弹出菜单（对齐 Windows 原版形式）
+        // bindPopup 渲染在独立浮层，锚定按钮下方，不受面板滚动裁剪与层叠顺序影响
+        Row() {
+          Divider()
+            .strokeWidth(this.lineWidth)
+            .color($r('app.color.primary_text'))
+            .layoutWeight(1);
+          SymbolGlyph($r('sys.symbol.chevron_down'))
+            .fontSize(14)
+            .fontColor([$r('app.color.secondary_text')])
+            .margin({ left: 12 });
         }
-        .width('100%');
+        .width('100%')
+        .height(36)
+        .padding({ left: 12, right: 10 })
+        .borderRadius(6)
+        .borderWidth(1)
+        .borderColor($r('app.color.button_outline'))
+        .backgroundColor($r('app.color.function_background'))
+        .onAreaChange((_old: Area, newArea: Area) => { this.lineWidthButtonWidth = newArea.width as number; })
+        .onClick(() => { this.showLineWidthMenu = !this.showLineWidthMenu; })
+        .bindPopup(this.showLineWidthMenu, {
+          builder: this.lineWidthMenu(),
+          placement: Placement.Bottom,
+          popupColor: $r('app.color.card_background'),
+          enableArrow: false,
+          autoCancel: true,
+          onStateChange: (e) => { this.showLineWidthMenu = e.isVisible; }
+        })
+        .accessibilityText($r('app.string.graph_a11y_line_width', this.lineWidth));
 
         // ---------- 图形主题 ----------
         Text($r('app.string.graph_theme'))
@@ -1188,7 +1241,7 @@ export struct GraphingView {
 
   /** 网格范围输入字段：在 builder 内部读取 @State，保证错误态刷新 */
   @Builder
-  rangeField(which: number) {
+  rangeField(which: number, OnFocus: boolean) {
     Column({ space: 2 }) {
       Text(this.rangeLabel(which))
         .fontSize(12)
@@ -1198,14 +1251,16 @@ export struct GraphingView {
         .id('graphSetting_' + which.toString())
         .fontSize(15)
         .fontColor($r('app.color.primary_text'))
-        .backgroundColor(this.rangeError(which) ? '#33EB5757' : $r('app.color.function_background'))
+        .backgroundColor(this.rangeError(which) ? '#33EB5757' : OnFocus ? $r('app.color.key_background') : $r('app.color.function_background'))
         .borderRadius(6)
-        .borderWidth(this.rangeError(which) ? 1 : 0)
-        .borderColor('#FFEB5757')
+        .borderWidth(1)
+        .borderColor(this.rangeError(which) ? Color.Red : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })
         .height(40)
         .width('100%')
         .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
         .onChange((v: string) => { this.setRangeValue(which, v); })
+        .onFocus(() => { OnFocus = true; })
+        .onBlur(() => { OnFocus = false; })
         .accessibilityText(this.rangeLabel(which));
     }
     .layoutWeight(1);
@@ -1217,15 +1272,15 @@ export struct GraphingView {
     Row() {
       Text(label)
         .fontSize(14)
-        .fontColor($r('app.color.primary_text'));
+        .fontColor(this.trigUnit === unit ? Color.White : $r('app.color.primary_text'));
     }
     .height(38)
     .layoutWeight(1)
     .justifyContent(FlexAlign.Center)
     .borderRadius(6)
-    .borderWidth(this.trigUnit === unit ? 1 : 0)
-    .borderColor($r('app.color.accent_color'))
-    .backgroundColor(this.trigUnit === unit ? $r('app.color.key_background') : $r('app.color.function_background'))
+    .borderWidth(this.trigUnit === unit ? 0 : 1)
+    .borderColor($r('app.color.button_outline'))
+    .backgroundColor(this.trigUnit === unit ? $r('app.color.accent_color') : $r('app.color.function_background'))
     .onClick(() => { this.setTrigUnitAndRedraw(unit); })
     .accessibilityText(label);
   }
