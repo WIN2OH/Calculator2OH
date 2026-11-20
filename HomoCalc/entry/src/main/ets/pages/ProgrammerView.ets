@@ -85,7 +85,6 @@ export struct ProgrammerView {
         .textOverflow({ overflow: TextOverflow.Ellipsis });
     }
     .width('100%')
-    .height(30)
     .padding({ left: 14, right: 14 })
     .onClick(() => this.onSetRadix(radix))
     .accessibilityText($r('app.string.prog_a11y_base', label, this.baseValue(label)));
@@ -439,7 +438,7 @@ export struct ProgrammerView {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
-          .height(48);
+          .height('13%');
       }
       .width('100%')
       .padding({ left: 20, right: 20, top: 2, bottom: 2 });
@@ -450,6 +449,8 @@ export struct ProgrammerView {
         this.baseRow('OCT', 8);
         this.baseRow('BIN', 2);
       }
+      .justifyContent(FlexAlign.SpaceEvenly)
+      .height('25%')
       .width('100%');
 
       Row({ space: 12 }) {
