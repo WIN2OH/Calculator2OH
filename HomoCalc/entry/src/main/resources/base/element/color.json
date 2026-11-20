@@ -67,6 +67,10 @@
     {
       "name": "disabled_key_background",
       "value": "#F0F0F0"
+    },
+    {
+      "name": "active_bar_item_background",
+      "value": "#0C000000"
     }
   ]
 }

@@ -119,7 +119,7 @@ struct EquationRow {
         )
         .borderRadius(6)
         .borderWidth(this.isActive ? 1 : 0)
-        .borderColor(!this.item.valid && this.item.text.length > 0 ? Color.Red : this.item.color())
+        .borderColor(!this.item.valid && this.item.text.length > 0 ? Color.Red : this.isReservedRow() ? $r('app.color.divider_color') :this.item.color())
         .height(36)
         .layoutWeight(1)
         .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
@@ -135,7 +135,9 @@ struct EquationRow {
           this.onEdited(this.item.id);
         })
         .onFocus(() => { this.onRowFocus(this.item.id); })
-        .onBlur(() => { this.onRowBlur(this.item.id); })
+        .onBlur(() => {
+          this.onRowBlur(this.item.id);
+        })
         .accessibilityText($r('app.string.graph_a11y_expr_input'));
       // 颜色开关按钮：点击切换该曲线显示/隐藏；右下角显示序号。
       // 仅列表末行的空行（预留新方程行）图标置灰且不显示编号，对齐原版
@@ -254,8 +256,7 @@ export struct GraphingView {
   private panLastOffsetY: number = 0;
 
   aboutToAppear(): void {
-    // 初始两行：第一行空白供输入，第二行作为「下一项」预留
-    this.addEquation('');
+    // 初始一行：供输入
     this.addEquation('');
     this.activeEquationId = this.equations[0].id;
   }
@@ -949,28 +950,26 @@ export struct GraphingView {
   lineWidthMenu() {
     Column({ space: 2 }) {
       ForEach([1, 2, 3, 4], (w: number) => {
-        Row({ space: 10 }) {
+        Stack({alignContent:Alignment.Start}) {
           Divider()
             .strokeWidth(w)
             .color(this.lineWidth === w ? $r('app.color.accent_color') : $r('app.color.primary_text'))
             .layoutWeight(1);
-          Text(w.toString())
-            .fontSize(12)
-            .fontWeight(this.lineWidth === w ? FontWeight.Medium : FontWeight.Regular)
-            .fontColor(this.lineWidth === w ? $r('app.color.accent_color') : $r('app.color.muted_text'));
           if (this.lineWidth === w) {
-            SymbolGlyph($r('sys.symbol.checkmark'))
-              .fontSize(14)
-              .fontColor([$r('app.color.accent_color')]);
+            Rect()
+              .width(3)
+              .height(18)
+              .borderRadius(2)
+              .fill($r('app.color.accent_color'))
+              .margin({left:-11})
           }
         }
         .width('100%')
         .height(36)
         .padding({ left: 12, right: 12 })
         .borderRadius(6)
-        .backgroundColor(this.lineWidth === w ? $r('app.color.key_background') : Color.Transparent)
-        .borderWidth(this.lineWidth === w ? 1 : 0)
-        .borderColor($r('app.color.accent_color'))
+        .backgroundColor(this.lineWidth === w ? $r('app.color.active_bar_item_background') : Color.Transparent)
+        .borderWidth(0)
         .onClick(() => {
           this.setLineWidthAndRedraw(w);
           this.showLineWidthMenu = false;
@@ -1292,8 +1291,9 @@ export struct GraphingView {
     }
     .width('100%')
     // 宽屏弹窗限宽，紧凑半模态占满宽度
-    .constraintSize(this.isDocked ? { maxWidth: 460, maxHeight: 640 } : { maxHeight: 640 })
-    .scrollBar(BarState.Off);
+    .constraintSize(this.isDocked ? { maxWidth: 460, maxHeight: 640 } : { maxHeight: 700 })
+    .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring);
   }
 
   /** 网格范围输入字段：$$ 双向绑定必须内联在 TextInput 上（经 @Builder 参数传递会断开绑定） */
@@ -1311,7 +1311,7 @@ export struct GraphingView {
           .backgroundColor(this.rangeError(which) ? '#33EB5757' : this.focusedRangeField === which ? $r('app.color.key_background') : $r('app.color.function_background'))
           .borderRadius(6)
           .borderWidth(1)
-          .borderColor(this.rangeError(which) ? Color.Red : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })
+          .borderColor(this.rangeError(which) ? Color.Red : this.focusedRangeField === which ? {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.accent_color') } : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })
           .height(40)
           .width('100%')
           .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
@@ -1326,8 +1326,7 @@ export struct GraphingView {
           .backgroundColor(this.rangeError(which) ? '#33EB5757' : this.focusedRangeField === which ? $r('app.color.key_background') : $r('app.color.function_background'))
           .borderRadius(6)
           .borderWidth(1)
-          .borderColor(this.rangeError(which) ? Color.Red : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })
-          .height(40)
+          .borderColor(this.rangeError(which) ? Color.Red : this.focusedRangeField === which ? {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.accent_color') } : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })          .height(40)
           .width('100%')
           .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
           .onChange((v: string) => { this.setRangeValue(which, v); })
@@ -1341,8 +1340,7 @@ export struct GraphingView {
           .backgroundColor(this.rangeError(which) ? '#33EB5757' : this.focusedRangeField === which ? $r('app.color.key_background') : $r('app.color.function_background'))
           .borderRadius(6)
           .borderWidth(1)
-          .borderColor(this.rangeError(which) ? Color.Red : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })
-          .height(40)
+          .borderColor(this.rangeError(which) ? Color.Red : this.focusedRangeField === which ? {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.accent_color') } : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })          .height(40)
           .width('100%')
           .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
           .onChange((v: string) => { this.setRangeValue(which, v); })
@@ -1356,8 +1354,7 @@ export struct GraphingView {
           .backgroundColor(this.rangeError(which) ? '#33EB5757' : this.focusedRangeField === which ? $r('app.color.key_background') : $r('app.color.function_background'))
           .borderRadius(6)
           .borderWidth(1)
-          .borderColor(this.rangeError(which) ? Color.Red : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })
-          .height(40)
+          .borderColor(this.rangeError(which) ? Color.Red : this.focusedRangeField === which ? {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.accent_color') } : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })          .height(40)
           .width('100%')
           .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
           .onChange((v: string) => { this.setRangeValue(which, v); })
@@ -1853,7 +1850,7 @@ export struct GraphingView {
         Column()
           .width('100%')
           .height('100%')
-          .backgroundColor('#66000000')
+          .backgroundColor('#30000000')
           .onClick(() => { this.showGraphSettings = false; });
 
         if (this.isDocked) {

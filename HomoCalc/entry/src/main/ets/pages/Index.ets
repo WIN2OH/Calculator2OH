@@ -528,7 +528,7 @@ struct Index {
           Blank();
           // 绘图模式：窄屏下显示视图切换按钮（进入设置等非绘图页面时隐藏）
           if (this.currentMode === MODE_GRAPHING && !this.isDocked && !this.showSettings) {
-            Row({ space: 4 }) {
+            Row({ space: 0 }) {
               Row() {
                 SymbolGlyph($r('sys.symbol.twist_transformation'))
                   .fontSize(18)
@@ -538,7 +538,7 @@ struct Index {
               .height(30)
               .borderRadius(6)
               .justifyContent(FlexAlign.Center)
-              .backgroundColor(this.graphViewMode === 'graph' ? $r('app.color.accent_color') : Color.Transparent)
+              .backgroundColor(this.graphViewMode === 'graph' ? $r('app.color.accent_color') : $r('app.color.function_background'))
               .onClick(() => { this.graphViewMode = 'graph'; })
               .accessibilityText($r('app.string.index_graph_view'));
 
@@ -555,6 +555,9 @@ struct Index {
                 .onClick(() => { this.graphViewMode = 'expression'; })
                 .accessibilityText($r('app.string.index_expression_view'));
             }
+            .borderRadius(6)
+            .borderWidth(1)
+            .borderColor($r('app.color.accent_color'))
           }
           if (this.currentSupportsHistoryPane() && !this.isDocked && !this.keepOnTop) {
             Text('󰏕')
@@ -1081,7 +1084,7 @@ struct Index {
     .width('100%')
     .height(44)
     .padding({ right: 16 })
-    .backgroundColor(this.modeIsActive(mode.key) ? '#0C000000' : Color.Transparent)
+    .backgroundColor(this.modeIsActive(mode.key) ? $r('app.color.active_bar_item_background') : Color.Transparent)
     .borderRadius(6)
     .onClick(() => { this.enterMode(mode.key); })
     .accessibilityText(mode.a11yLabel);
