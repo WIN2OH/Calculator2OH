@@ -288,7 +288,6 @@ export struct DateCalcView {
             }
             .padding({ left: 12, right: 12, top: 10, bottom: 10 })
             .borderRadius(4)
-            .border({ width: 1, color: $r('app.color.divider_color') })
             .onClick(() => { this.openDatePicker(3); })
             .accessibilityText($r('app.string.date_a11y_offset_from', this.formatDate(this.dateOffsetFrom)));
           }
