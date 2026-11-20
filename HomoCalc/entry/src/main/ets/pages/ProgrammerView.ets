@@ -40,6 +40,7 @@ export struct ProgrammerView {
   @State showShiftFlyout: boolean = false;
   // 位位移模式（对齐 Windows 选择器）：arithmetic 算术移位 / logical 逻辑移位 / rotate 旋转循环移位 / rotateCarry 带进位旋转循环移位
   @State shiftMode: string = 'arithmetic';
+  @State WORDChangeOnHover: boolean = false;
 
   private bitWidthLabel(): string {
     if (this.progBitWidth === 64) return 'QWORD';
@@ -470,11 +471,14 @@ export struct ProgrammerView {
           .fontColor($r('app.color.primary_text'))
           .padding({ left: 10, right: 10, top: 4, bottom: 4 })
           .borderRadius(6)
-          .backgroundColor($r('app.color.function_background'))
+          .backgroundColor(this.WORDChangeOnHover ? $r('app.color.function_background') : Color.Transparent)
           .onClick(() => {
             const widths: number[] = [64, 32, 16, 8];
             const next: number = widths[(widths.indexOf(this.progBitWidth) + 1) % widths.length];
             this.onSetBitWidth(next);
+          })
+          .onHover((isHovered: boolean) => {
+            this.WORDChangeOnHover = isHovered;
           })
           .accessibilityText($r('app.string.prog_a11y_bitwidth', this.bitWidthLabel()));
         Blank();
