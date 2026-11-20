@@ -97,6 +97,8 @@ export struct CurrencyConverterView {
           .textAlign(TextAlign.Start)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .draggable(true)
+          .copyOption(CopyOptions.LocalDevice)
           .layoutWeight(1);
       }
       .width('100%');
@@ -121,7 +123,8 @@ export struct CurrencyConverterView {
         builder: () => { this.currencyPicker(isFrom); },
         placement: Placement.Bottom,
         autoCancel: true,
-        popupColor: '#FFFFFF',
+        popupColor: $r('app.color.card_background'),
+        backgroundBlurStyle:BlurStyle.BACKGROUND_THICK,
         onStateChange: (event) => {
           if (!event.isVisible) {
             if (isFrom) {

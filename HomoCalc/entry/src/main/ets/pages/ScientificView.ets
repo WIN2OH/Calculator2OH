@@ -379,6 +379,8 @@ export struct ScientificView {
           .textAlign(TextAlign.End)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .draggable(true)
+          .copyOption(CopyOptions.LocalDevice)
           .width('100%')
           .height(60);
       }

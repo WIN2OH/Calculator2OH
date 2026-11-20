@@ -36,6 +36,8 @@ export struct HistoryPanel {
               .fontSize(16)
               .fontColor($r('app.color.secondary_text'))
               .textAlign(TextAlign.End)
+              .draggable(true)
+              .copyOption(CopyOptions.LocalDevice)
               .width('100%')
               .padding({ left: 20, right: 20, top: 14, bottom: 14 })
               .onClick(() => this.onRestoreHistory(index))
@@ -58,6 +60,8 @@ export struct HistoryPanel {
               .fontSize(24)
               .fontColor($r('app.color.secondary_text'))
               .textAlign(TextAlign.End)
+              .draggable(true)
+              .copyOption(CopyOptions.LocalDevice)
               .width('100%')
               .padding({ left: 20, right: 20, top: 16 });
           }

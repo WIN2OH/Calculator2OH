@@ -84,6 +84,8 @@ export struct ConverterView {
           .textAlign(TextAlign.Start)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .draggable(true)
+          .copyOption(CopyOptions.LocalDevice)
           .width('100%');
         Row({ space: 8 }) {
           Text(this.unitDisplayName(this.unitFrom) + ' ▾')
@@ -117,6 +119,8 @@ export struct ConverterView {
           .textAlign(TextAlign.Start)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .draggable(true)
+          .copyOption(CopyOptions.LocalDevice)
           .width('100%');
         Row({ space: 8 }) {
           Text(this.unitDisplayName(this.unitTo) + ' ▾')
