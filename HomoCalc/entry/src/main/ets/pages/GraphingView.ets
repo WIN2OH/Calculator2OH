@@ -441,22 +441,14 @@ export struct GraphingView {
   }
 
   /** 在活跃方程的 caret 处插入 token；
-   *  左括号类 token（sqrt( 等）自动补全右括号并把光标留在括号内；
-   *  插入 ')' 时若光标后已是 ')' 则仅右移光标，避免重复闭合 */
+   *  左括号类 token（sqrt(、log( 等以及 ( 键）一律自动补全右括号并把光标留在括号内，
+   *  连续按 log 即得到 log(log(log()))；')' 始终直接插入 */
   private appendToActive(token: string): void {
     if (token === '') return;
     const item = this.getActiveEquation();
     if (!item) return;
     const pos = Math.max(0, Math.min(item.caret, item.text.length));
-    if (token === ')' && item.text.charAt(pos) === ')') {
-      item.caret = pos + 1;
-      item.pendingCaret = item.caret;
-      this.reparseEquation(item);
-      this.drawGraph();
-      this.restoreCaretAfterEdit(item);
-      return;
-    }
-    const closesBracket = token.endsWith('(') && item.text.charAt(pos) !== ')';
+    const closesBracket = token.endsWith('(');
     const before = item.text.substring(0, pos);
     const after = item.text.substring(pos);
     item.text = before + token + (closesBracket ? ')' : '') + after;
