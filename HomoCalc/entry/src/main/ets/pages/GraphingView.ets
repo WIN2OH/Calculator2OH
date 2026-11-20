@@ -1,5 +1,10 @@
 import { FunctionPlotterEngine, Token } from '../model/FunctionPlotterEngine';
 import { resStr } from '../utils/ResourceText';
+import { common } from '@kit.AbilityKit';
+import { image } from '@kit.ImageKit';
+import { fileIo, fileUri } from '@kit.CoreFileKit';
+import { uniformTypeDescriptor as utd } from '@kit.ArkData';
+import { systemShare } from '@kit.ShareKit';
 
 /**
  * 函数绘图页 - 按原版 Windows Calculator「绘图」模式重构
@@ -206,6 +211,8 @@ export struct GraphingView {
   private canvasHeight: number = 0;
   private panStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
   private pinchStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
+  /** 分享图像进行中标记，防止重复触发 */
+  private isSharingGraph: boolean = false;
 
   aboutToAppear(): void {
     // 初始两行：第一行空白供输入，第二行作为「下一项」预留
@@ -470,6 +477,55 @@ export struct GraphingView {
     this.drawGraph();
   }
 
+  /**
+   * 分享当前函数图像：画布截图 → PNG → 写入缓存目录 → 系统分享面板。
+   * 图像为当前画布所见内容（含网格、坐标轴与全部可见函数曲线）。
+   */
+  private async shareGraphImage(): Promise<void> {
+    if (this.isSharingGraph) return;
+    this.isSharingGraph = true;
+    try {
+      const ctx = getContext(this) as common.UIAbilityContext;
+      const resMgr = getContext(this).resourceManager;
+      const pixelMap: image.PixelMap =
+        this.canvasContext.getPixelMap(0, 0, this.canvasContext.width, this.canvasContext.height);
+      const packer: image.ImagePacker = image.createImagePacker();
+      const pngData: ArrayBuffer = await packer.packToData(pixelMap, { format: 'image/png', quality: 100 });
+      packer.release();
+      pixelMap.release();
+
+      // 覆盖写入缓存文件，分享面板将该文件交给接收方
+      const filePath: string = ctx.cacheDir + '/graph_share.png';
+      const file: fileIo.File =
+        fileIo.openSync(filePath, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
+      fileIo.writeSync(file.fd, pngData);
+      fileIo.closeSync(file);
+
+      // 用 fileUri 生成应用文件 URI（裸沙箱路径会被分享面板拦截），UTD 按扩展名精确推导
+      const utdTypeId: string =
+        utd.getUniformDataTypeByFilenameExtension('.png', utd.UniformDataType.IMAGE);
+      const record: systemShare.SharedRecord = {
+        utd: utdTypeId,
+        uri: fileUri.getUriFromPath(filePath),
+        title: resStr(resMgr, $r('app.string.graph_share_image_title'))
+      };
+      const controller: systemShare.ShareController = new systemShare.ShareController(
+        new systemShare.SharedData(record));
+      await controller.show(ctx, {});
+    } catch (err) {
+      console.error(`Failed to share graph image: ${JSON.stringify(err)}`);
+      try {
+        this.getUIContext().getPromptAction().showToast({
+          message: resStr(getContext(this).resourceManager, $r('app.string.graph_share_image_failed'))
+        });
+      } catch (_toastErr) {
+        // 提示不可用时静默
+      }
+    } finally {
+      this.isSharingGraph = false;
+    }
+  }
+
   private zoomIn(): void {
     const vp = this.viewport;
     const centerX = (vp.xMin + vp.xMax) / 2;
@@ -654,7 +710,7 @@ export struct GraphingView {
       // 右上角工具按钮
       Row({ space: 4 }) {
         this.canvasToolButton('sys.symbol.chevron_forward', 'select');
-        this.canvasToolButton('sys.symbol.arrow_counterclockwise', 'reset');
+        this.canvasToolButton('sys.symbol.share', 'share');
         this.graphSettingsButton();
       }
       .padding(6)
@@ -706,6 +762,7 @@ export struct GraphingView {
       const mgr = getContext(this).resourceManager;
       if (toolKey === 'select') return resStr(mgr, $r('app.string.graph_a11y_select'));
       if (toolKey === 'reset') return resStr(mgr, $r('app.string.graph_a11y_reset_view'));
+      if (toolKey === 'share') return resStr(mgr, $r('app.string.graph_a11y_share_image'));
     } catch (err) {
       // 资源管理器不可用时回退
     }
@@ -738,6 +795,7 @@ export struct GraphingView {
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
       if (toolKey === 'reset') { this.resetView(); }
+      else if (toolKey === 'share') { this.shareGraphImage(); }
     })
     .accessibilityText(this.canvasToolA11y(toolKey));
   }
