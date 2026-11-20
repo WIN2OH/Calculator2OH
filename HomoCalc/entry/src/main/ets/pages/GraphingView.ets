@@ -4,6 +4,7 @@ import { common } from '@kit.AbilityKit';
 import { image } from '@kit.ImageKit';
 import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { uniformTypeDescriptor as utd } from '@kit.ArkData';
+import { KeyCode } from '@kit.InputKit';
 import { systemShare } from '@kit.ShareKit';
 
 /**
@@ -213,6 +214,20 @@ export struct GraphingView {
   private pinchStartViewport: Viewport = new Viewport(-10, 10, -10, 10);
   /** 分享图像进行中标记，防止重复触发 */
   private isSharingGraph: boolean = false;
+  /** 追踪模式（分析工具）：开启后指针由鼠标/方向键/拖动控制，点击画布退出 */
+  @State traceMode: boolean = false;
+  /** 最近点标记：屏幕坐标 + 坐标文本，null 时不显示 */
+  @State traceMarker: TraceMarker | null = null;
+  /** 指针数学坐标（追踪模式与 hover 共用） */
+  private tracePointerX: number = 0;
+  private tracePointerY: number = 0;
+  private hasTracePointer: boolean = false;
+  /** y=f(x) 曲线采样缓存（数学坐标），随 drawGraph 重建 */
+  private curveSamples: number[][] = [];
+  /** 隐式曲线（marching squares）线段缓存（屏幕像素 x1,y1,x2,y2），随 drawGraph 重建 */
+  private traceSegments: number[][] = [];
+  private panLastOffsetX: number = 0;
+  private panLastOffsetY: number = 0;
 
   aboutToAppear(): void {
     // 初始两行：第一行空白供输入，第二行作为「下一项」预留
@@ -526,6 +541,190 @@ export struct GraphingView {
     }
   }
 
+  // ============ 最近点追踪（移植 Windows 计算器分析工具） ============
+
+  /** 切换追踪模式：开启时指针置于视口中心，焦点移到画布以接收方向键 */
+  private toggleTraceMode(): void {
+    this.traceMode = !this.traceMode;
+    if (this.traceMode) {
+      this.tracePointerX = (this.viewport.xMin + this.viewport.xMax) / 2;
+      this.tracePointerY = (this.viewport.yMin + this.viewport.yMax) / 2;
+      this.hasTracePointer = true;
+      this.updateTraceMarker();
+      this.getUIContext().getFocusController().requestFocus('graphCanvasArea');
+    } else {
+      this.traceMarker = null;
+    }
+  }
+
+  /** 退出追踪模式并清除标记 */
+  private exitTraceMode(): void {
+    if (!this.traceMode) return;
+    this.traceMode = false;
+    this.traceMarker = null;
+  }
+
+  /** 鼠标事件：hover/移动更新指针；追踪模式下点击画布退出 */
+  private handleGraphMouse(event: MouseEvent): void {
+    if (event.action === MouseAction.Move || event.action === MouseAction.Hover) {
+      this.tracePointerX = this.screenToWorldX(event.x);
+      this.tracePointerY = this.screenToWorldY(event.y);
+      this.hasTracePointer = true;
+      this.updateTraceMarker();
+    } else if (event.action === MouseAction.Press && this.traceMode) {
+      this.exitTraceMode();
+    } else if (event.action === MouseAction.LEAVE_WINDOW && !this.traceMode) {
+      this.hasTracePointer = false;
+      this.traceMarker = null;
+    }
+  }
+
+  /** 触摸事件：按下/移动显示最近点；追踪模式下移动指针而非视角 */
+  private handleGraphTouch(event: TouchEvent): void {
+    if (event.touches.length === 0) return;
+    const touch = event.touches[0];
+    if (event.type === TouchType.Down) {
+      this.tracePointerX = this.screenToWorldX(touch.x);
+      this.tracePointerY = this.screenToWorldY(touch.y);
+      this.hasTracePointer = true;
+      this.updateTraceMarker();
+    } else if (event.type === TouchType.Move) {
+      this.tracePointerX = this.screenToWorldX(touch.x);
+      this.tracePointerY = this.screenToWorldY(touch.y);
+      this.updateTraceMarker();
+    } else if ((event.type === TouchType.Up || event.type === TouchType.Cancel) && !this.traceMode) {
+      this.hasTracePointer = false;
+      this.traceMarker = null;
+    }
+  }
+
+  /** 方向键移动追踪指针，Esc 退出追踪模式 */
+  private handleGraphKeyEvent(event: KeyEvent): void {
+    if (event.type !== KeyType.Down || !this.traceMode) return;
+    const stepX = (this.viewport.xMax - this.viewport.xMin) / 40;
+    const stepY = (this.viewport.yMax - this.viewport.yMin) / 40;
+    switch (event.keyCode) {
+      case KeyCode.KEYCODE_DPAD_LEFT:
+        this.tracePointerX -= stepX;
+        break;
+      case KeyCode.KEYCODE_DPAD_RIGHT:
+        this.tracePointerX += stepX;
+        break;
+      case KeyCode.KEYCODE_DPAD_UP:
+        this.tracePointerY += stepY;
+        break;
+      case KeyCode.KEYCODE_DPAD_DOWN:
+        this.tracePointerY -= stepY;
+        break;
+      case KeyCode.KEYCODE_ESCAPE:
+        this.exitTraceMode();
+        return;
+      default:
+        return;
+    }
+    this.updateTraceMarker();
+  }
+
+  /** 由指针位置计算最近曲线点并更新标记（覆盖层） */
+  private updateTraceMarker(): void {
+    if (!this.hasTracePointer) return;
+    const point = this.findNearestCurvePoint(this.tracePointerX, this.tracePointerY);
+    if (point === null) {
+      this.traceMarker = null;
+      return;
+    }
+    const sx = this.worldToScreenX(point[0], this.canvasWidth);
+    const sy = this.worldToScreenY(point[1], this.canvasHeight);
+    this.traceMarker = new TraceMarker(sx, sy, this.formatTraceLabel(point[0], point[1]));
+  }
+
+  /**
+   * 查找所有可见曲线上距指针最近的点（屏幕像素距离）。
+   * 数据源为 drawGraph 时缓存的采样点/线段，直接扫描无需重新求值。
+   * 返回 [x, y] 数学坐标，无可见曲线时返回 null。
+   */
+  private findNearestCurvePoint(mx: number, my: number): number[] | null {
+    const w = this.canvasWidth;
+    const h = this.canvasHeight;
+    const px = this.worldToScreenX(mx, w);
+    const py = this.worldToScreenY(my, h);
+    let bestDist = Number.MAX_VALUE;
+    let bestX = NaN;
+    let bestY = NaN;
+
+    // y=f(x) 曲线采样点
+    for (const s of this.curveSamples) {
+      const dx = this.worldToScreenX(s[0], w) - px;
+      const dy = this.worldToScreenY(s[1], h) - py;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestX = s[0];
+        bestY = s[1];
+      }
+    }
+
+    // 隐式曲线线段：点到线段投影
+    for (const seg of this.traceSegments) {
+      const vx = seg[2] - seg[0];
+      const vy = seg[3] - seg[1];
+      const len2 = vx * vx + vy * vy;
+      let t = len2 > 0 ? ((px - seg[0]) * vx + (py - seg[1]) * vy) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const qx = seg[0] + t * vx;
+      const qy = seg[1] + t * vy;
+      const dx = qx - px;
+      const dy = qy - py;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestX = this.screenToWorldX(qx);
+        bestY = this.screenToWorldY(qy);
+      }
+    }
+
+    // x = 常数 / y = 常数 直线
+    this.equations.forEach((item: EquationItem) => {
+      if (!item.visible || !item.valid) return;
+      if (!isNaN(item.verticalX)) {
+        if (item.verticalX < this.viewport.xMin || item.verticalX > this.viewport.xMax) return;
+        const dist = Math.abs(this.worldToScreenX(item.verticalX, w) - px);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestX = item.verticalX;
+          bestY = my;
+        }
+      } else if (!isNaN(item.horizontalY)) {
+        if (item.horizontalY < this.viewport.yMin || item.horizontalY > this.viewport.yMax) return;
+        const dist = Math.abs(this.worldToScreenY(item.horizontalY, h) - py);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestX = mx;
+          bestY = item.horizontalY;
+        }
+      }
+    });
+
+    if (bestDist === Number.MAX_VALUE) return null;
+    return [bestX, bestY];
+  }
+
+  /** 坐标提示文本：x 保留 6 位有效数字，y 保留 15 位小数（对齐 Windows 版样式） */
+  private formatTraceLabel(x: number, y: number): string {
+    const fx = parseFloat(x.toPrecision(6)).toString();
+    return '(' + fx + ', ' + y.toFixed(15) + ')';
+  }
+
+  private screenToWorldX(screenX: number): number {
+    const vp = this.viewport;
+    return vp.xMin + (screenX / this.canvasWidth) * (vp.xMax - vp.xMin);
+  }
+
+  private screenToWorldY(screenY: number): number {
+    const vp = this.viewport;
+    return vp.yMax - (screenY / this.canvasHeight) * (vp.yMax - vp.yMin);
+  }
+
   private zoomIn(): void {
     const vp = this.viewport;
     const centerX = (vp.xMin + vp.xMax) / 2;
@@ -703,9 +902,49 @@ export struct GraphingView {
         )
         .parallelGesture(
           PanGesture()
-            .onActionStart((_event: PanGestureEvent) => { this.panStartViewport = new Viewport(this.viewport.xMin, this.viewport.xMax, this.viewport.yMin, this.viewport.yMax); })
+            .onActionStart((_event: PanGestureEvent) => {
+              this.panStartViewport = new Viewport(this.viewport.xMin, this.viewport.xMax, this.viewport.yMin, this.viewport.yMax);
+              this.panLastOffsetX = 0;
+              this.panLastOffsetY = 0;
+            })
             .onActionUpdate((event: PanGestureEvent) => { this.handlePan(event.offsetX, event.offsetY); })
-        );
+        )
+        // 追踪：鼠标 hover/移动控制指针；追踪模式下点击画布退出
+        .onMouse((event: MouseEvent) => this.handleGraphMouse(event))
+        // 追踪：触摸按下/移动显示最近点；追踪模式下移动指针
+        .onTouch((event: TouchEvent) => this.handleGraphTouch(event))
+        .onHover((isHover: boolean) => {
+          // 鼠标离开画布时清除非追踪模式的最近点显示
+          if (!isHover && !this.traceMode) {
+            this.hasTracePointer = false;
+            this.traceMarker = null;
+          }
+        });
+
+      // 最近点标记与坐标提示（覆盖层，不拦截画布手势）
+      if (this.traceMarker !== null) {
+        Text(this.traceMarker.label)
+          .fontSize(13)
+          .fontColor($r('app.color.primary_text'))
+          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+          .backgroundColor($r('app.color.card_background'))
+          .borderRadius(6)
+          .borderWidth(1)
+          .borderColor($r('app.color.button_outline'))
+          .shadow({ radius: 8, color: '#33000000', offsetX: 0, offsetY: 2 })
+          .position({ x: this.traceMarker.sx, y: this.traceMarker.sy })
+          .markAnchor({ x: '50%', y: '100%' })
+          .translate({ y: -20 })
+          .hitTestBehavior(HitTestMode.None);
+
+        Circle({ width: 12, height: 12 })
+          .fill($r('app.color.accent_color'))
+          .stroke(Color.White)
+          .strokeWidth(2)
+          .position({ x: this.traceMarker.sx, y: this.traceMarker.sy })
+          .markAnchor({ x: '50%', y: '50%' })
+          .hitTestBehavior(HitTestMode.None);
+      }
 
       // 右上角工具按钮
       Row({ space: 4 }) {
@@ -736,7 +975,11 @@ export struct GraphingView {
       .translate({ x: -8, y: -8 });
     }
     .layoutWeight(1)
-    .width('100%');
+    .width('100%')
+    // 追踪模式：画布区域持有焦点以接收方向键（进入追踪时 requestFocus）
+    .id('graphCanvasArea')
+    .focusable(true)
+    .onKeyEvent((event: KeyEvent) => this.handleGraphKeyEvent(event));
   }
 
   /** 设置按钮：点击打开绘图选项面板（紧凑=半模态，宽屏=锚定弹窗） */
@@ -787,14 +1030,16 @@ export struct GraphingView {
     Row() {
       SymbolGlyph($r(symbol))
         .fontSize(18)
-        .fontColor([$r('app.color.secondary_text')]);
+        .fontColor([(toolKey === 'select' && this.traceMode) ? $r('app.color.accent_color') : $r('app.color.secondary_text')]);
     }
     .width(34)
     .height(34)
     .borderRadius(6)
+    .backgroundColor((toolKey === 'select' && this.traceMode) ? $r('app.color.key_background') : Color.Transparent)
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
-      if (toolKey === 'reset') { this.resetView(); }
+      if (toolKey === 'select') { this.toggleTraceMode(); }
+      else if (toolKey === 'reset') { this.resetView(); }
       else if (toolKey === 'share') { this.shareGraphImage(); }
     })
     .accessibilityText(this.canvasToolA11y(toolKey));
@@ -1489,6 +1734,10 @@ export struct GraphingView {
     const h = this.canvasHeight;
     if (w === 0 || h === 0) return;
 
+    // 重建追踪缓存（采样点/线段与绘制同步生成，不额外求值）
+    this.curveSamples = [];
+    this.traceSegments = [];
+
     ctx.clearRect(0, 0, w, h);
     this.drawGrid(ctx, w, h);
 
@@ -1507,6 +1756,9 @@ export struct GraphingView {
         this.drawCurve(ctx, w, h, item);
       }
     });
+
+    // 视口变化后按当前指针刷新最近点标记
+    this.updateTraceMarker();
   }
 
   /** 绘制 x = 常数 垂直线 */
@@ -1605,6 +1857,7 @@ export struct GraphingView {
         if (points.length >= 2) {
           ctx.moveTo(points[0][0], points[0][1]);
           ctx.lineTo(points[1][0], points[1][1]);
+          this.traceSegments.push([points[0][0], points[0][1], points[1][0], points[1][1]]);
         }
       }
     }
@@ -1785,6 +2038,7 @@ export struct GraphingView {
 
       const sx = this.worldToScreenX(x, w);
       const sy = this.worldToScreenY(y, h);
+      this.curveSamples.push([x, y]);
 
       if (!penDown) {
         ctx.moveTo(sx, sy);
@@ -1839,6 +2093,18 @@ export struct GraphingView {
   }
 
   private handlePan(offsetX: number, offsetY: number): void {
+    // 追踪模式下拖动移动指针而非视角
+    const dx = offsetX - this.panLastOffsetX;
+    const dy = offsetY - this.panLastOffsetY;
+    this.panLastOffsetX = offsetX;
+    this.panLastOffsetY = offsetY;
+    if (this.traceMode && this.hasTracePointer) {
+      const vp = this.viewport;
+      this.tracePointerX += (dx / this.canvasWidth) * (vp.xMax - vp.xMin);
+      this.tracePointerY -= (dy / this.canvasHeight) * (vp.yMax - vp.yMin);
+      this.updateTraceMarker();
+      return;
+    }
     const vp = this.panStartViewport;
     const xShift = -(offsetX / this.canvasWidth) * (vp.xMax - vp.xMin);
     const yShift = (offsetY / this.canvasHeight) * (vp.yMax - vp.yMin);
@@ -1865,5 +2131,20 @@ export class Viewport {
     this.xMax = xMax;
     this.yMin = yMin;
     this.yMax = yMax;
+  }
+}
+
+/**
+ * 最近点追踪标记：画布覆盖层使用的屏幕坐标与坐标文本
+ */
+export class TraceMarker {
+  sx: number;
+  sy: number;
+  label: string;
+
+  constructor(sx: number, sy: number, label: string) {
+    this.sx = sx;
+    this.sy = sy;
+    this.label = label;
   }
 }
