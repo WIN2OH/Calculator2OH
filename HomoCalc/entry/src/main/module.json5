@@ -12,6 +12,12 @@
     "deliveryWithInstall": true,
     "installationFree": false,
     "pages": "$profile:main_pages",
+    "metadata": [
+      {
+        "name": "enable.remove.starting.window",
+        "value": "true"
+      }
+    ],
     "abilities": [
       {
         "name": "EntryAbility",
@@ -21,6 +27,7 @@
         "label": "$string:EntryAbility_label",
         "startWindowIcon": "$media:startIcon",
         "startWindowBackground": "$color:start_window_background",
+        "startWindow": "$profile:start_window",
         "exported": true,
         "skills": [
           {

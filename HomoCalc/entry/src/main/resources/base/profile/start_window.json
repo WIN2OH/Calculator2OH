@@ -1,0 +1,7 @@
+{
+  "startWindowType": "REQUIRED_HIDE",
+  "startWindowColorModeType": "FOLLOW_SYSTEM",
+  "startWindowAppIcon": "$media:startIcon",
+  "startWindowBackgroundColor": "$color:start_window_background",
+  "startWindowBackgroundImageFit": "Cover"
+}
