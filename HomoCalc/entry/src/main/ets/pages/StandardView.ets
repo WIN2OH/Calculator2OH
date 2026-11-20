@@ -31,11 +31,10 @@ export struct StandardView {
   calculatorKey(label: string, kind: string = 'number') {
     Button(label)
       .layoutWeight(1)
-      .fontSize(kind === 'equals' ? 24 : 20)
       .labelStyle({
         maxLines: 1,
-        minFontSize: 16,
-        maxFontSize: kind === 'equals' ? 24 : 20,
+        minFontSize: 12,
+        maxFontSize: kind === 'equals' ? 32 : 24,
         overflow: TextOverflow.Clip
       })
       .fontColor(kind === 'equals' ? '#FFFFFF' : $r('app.color.primary_text'))
