@@ -99,6 +99,7 @@ export struct CurrencyConverterView {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .draggable(true)
           .copyOption(CopyOptions.LocalDevice)
+          .hitTestBehavior(HitTestMode.Transparent)
           .layoutWeight(1);
       }
       .width('100%');

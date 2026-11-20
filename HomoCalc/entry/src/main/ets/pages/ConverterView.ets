@@ -77,16 +77,20 @@ export struct ConverterView {
   converterDisplay() {
     Column() {
       Column({ space: 4 }) {
-        Text(this.displayValue(this.unitInput))
-          .fontSize(40)
-          .fontWeight(this.activeSide === 'from' ? FontWeight.Bold : FontWeight.Regular)
-          .fontColor($r('app.color.primary_text'))
-          .textAlign(TextAlign.Start)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .draggable(true)
-          .copyOption(CopyOptions.LocalDevice)
-          .width('100%');
+        Flex(){
+          Text(this.displayValue(this.unitInput))
+            .fontSize(40)
+            .fontWeight(this.activeSide === 'from' ? FontWeight.Bold : FontWeight.Regular)
+            .fontColor($r('app.color.primary_text'))
+            .textAlign(TextAlign.Start)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .draggable(true)
+            .copyOption(CopyOptions.LocalDevice)
+            .hitTestBehavior(HitTestMode.Transparent)
+          Blank()
+        }
+          .onFocus(() => { this.onToggleActiveSide('to'); });
         Row({ space: 8 }) {
           Text(this.unitDisplayName(this.unitFrom) + ' ▾')
             .fontSize(18)
@@ -112,16 +116,20 @@ export struct ConverterView {
       .onClick(() => { this.onToggleActiveSide('from'); });
 
       Column({ space: 4 }) {
-        Text(this.displayValue(this.unitOutput))
-          .fontSize(40)
-          .fontWeight(this.activeSide === 'to' ? FontWeight.Bold : FontWeight.Regular)
-          .fontColor($r('app.color.primary_text'))
-          .textAlign(TextAlign.Start)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .draggable(true)
-          .copyOption(CopyOptions.LocalDevice)
-          .width('100%');
+        Flex(){
+          Text(this.displayValue(this.unitOutput))
+            .fontSize(40)
+            .fontWeight(this.activeSide === 'to' ? FontWeight.Bold : FontWeight.Regular)
+            .fontColor($r('app.color.primary_text'))
+            .textAlign(TextAlign.Start)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .draggable(true)
+            .copyOption(CopyOptions.LocalDevice)
+            .hitTestBehavior(HitTestMode.Transparent)
+          Blank()
+        }
+          .onFocus(() => { this.onToggleActiveSide('to'); });
         Row({ space: 8 }) {
           Text(this.unitDisplayName(this.unitTo) + ' ▾')
             .fontSize(18)
