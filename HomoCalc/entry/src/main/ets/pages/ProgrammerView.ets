@@ -257,9 +257,10 @@ export struct ProgrammerView {
       .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
       .backgroundColor(
         !this.isKeyEnabled(display, send, kind) ? $r('app.color.disabled_key_background') :
-        kind === 'equals' ? this.accentColor :
-        kind === 'operator' ? $r('app.color.function_background') :
-        $r('app.color.key_background')
+          kind === 'equals' ? this.accentColor :
+            kind === 'operator' ? $r('app.color.function_background') :
+              kind === 'bitwise' ? $r('app.color.function_background') :
+                $r('app.color.key_background')
       )
       .borderWidth(1)
       .borderColor(kind === 'equals' ? this.accentColor : $r('app.color.button_outline'))
