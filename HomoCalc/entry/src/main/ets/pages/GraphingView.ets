@@ -130,29 +130,34 @@ struct EquationRow {
         .onFocus(() => { this.onRowFocus(this.item.id); })
         .onBlur(() => { this.onRowBlur(this.item.id); })
         .accessibilityText($r('app.string.graph_a11y_expr_input'));
-      // 颜色开关按钮：点击切换该曲线显示/隐藏；右下角显示序号
+      // 颜色开关按钮：点击切换该曲线显示/隐藏；右下角显示序号。
+      // 内容为空时（如末尾预留行）图标置灰且不显示编号，对齐原版
       Stack() {
         Text('f')
           .fontSize(18)
           .fontStyle(FontStyle.Italic)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.item.visible ? Color.White : $r('app.color.muted_text'))
+          .fontColor(this.item.visible && this.item.text.length > 0 ? Color.White : $r('app.color.muted_text'))
           .margin({ bottom: 6 })
-        Text(this.item.index.toString())
-          .fontSize(9)
-          .fontWeight(FontWeight.Normal)
-          .fontColor(this.item.visible ? Color.White : $r('app.color.muted_text'))
-          .position({ x: '100%', y: '100%' })
-          .markAnchor({ x: '100%', y: '100%' })
-          .translate({ x: -4, y: -2 })
+        if (this.item.text.length > 0) {
+          Text(this.item.index.toString())
+            .fontSize(9)
+            .fontWeight(FontWeight.Normal)
+            .fontColor(this.item.visible ? Color.White : $r('app.color.muted_text'))
+            .position({ x: '100%', y: '100%' })
+            .markAnchor({ x: '100%', y: '100%' })
+            .translate({ x: -4, y: -2 })
+        }
       }
       .width(36)
       .height(36)
       .borderRadius(6)
-      .backgroundColor(this.item.visible ? this.item.color() : $r('app.color.divider_color'))
+      .backgroundColor(this.item.visible && this.item.text.length > 0 ? this.item.color() : $r('app.color.divider_color'))
       .alignContent(Alignment.Center)
-      .onClick(() => { this.onToggleVisible(this.item.id); })
-      .accessibilityText(this.item.visible ? $r('app.string.graph_a11y_hide_function') : $r('app.string.graph_a11y_show_function'));
+      .onClick(() => {
+        if (this.item.text.length > 0) { this.onToggleVisible(this.item.id); }
+      })
+      .accessibilityText(this.item.visible && this.item.text.length > 0 ? $r('app.string.graph_a11y_hide_function') : $r('app.string.graph_a11y_show_function'));
       Flex({direction: FlexDirection.Row}){
         // 错误/删除
         Blank()
