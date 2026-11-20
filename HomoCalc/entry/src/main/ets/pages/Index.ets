@@ -16,6 +16,7 @@ import { GraphingView } from './GraphingView';
 import { CurrencyConverterEngine } from '../model/CurrencyConverterEngine';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { resStr } from '../utils/ResourceText';
+import { resolveShortcut, isDigitAction } from '../utils/KeyboardShortcuts';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { deviceInfo } from '@kit.BasicServicesKit';
@@ -253,6 +254,182 @@ struct Index {
     this.appLanguage = language;
     LanguageManager.getInstance().saveLanguageSetting(language);
     LanguageManager.getInstance().applyLanguage(language);
+  }
+
+  /** 键盘快捷键入口：解析物理按键并按当前模式路由；已处理的按键阻断冒泡 */
+  private handleShortcutKeyEvent(event: KeyEvent): void {
+    const action = resolveShortcut(event);
+    if (action === null) {
+      return;
+    }
+    if (this.dispatchShortcut(action)) {
+      event.stopPropagation();
+    }
+  }
+
+  /** 按当前模式分发快捷键动作，返回是否已处理 */
+  private dispatchShortcut(action: string): boolean {
+    // 设置页与侧边栏打开时不响应计算器快捷键
+    if (this.showSettings || this.showSideBar) {
+      return false;
+    }
+    switch (this.currentMode) {
+      case MODE_STANDARD:
+      case MODE_SCIENTIFIC:
+        return this.dispatchCalcShortcut(action);
+      case MODE_PROGRAMMER:
+        return this.dispatchProgrammerShortcut(action);
+      case MODE_CONVERTER:
+      case MODE_CURRENCY:
+        return this.dispatchNumericInputShortcut(action);
+      default:
+        return false;
+    }
+  }
+
+  /** 标准/科学模式快捷键分发 */
+  private dispatchCalcShortcut(action: string): boolean {
+    switch (action) {
+      case 'MS':
+        this.memoryStore();
+        return true;
+      case 'MR':
+        this.recallMemory();
+        return true;
+      case 'M+':
+        this.memoryAdd();
+        return true;
+      case 'M-':
+        this.memorySubtract();
+        return true;
+      case 'MC':
+        this.clearMemory();
+        return true;
+      case 'history':
+        this.toggleHistoryPanel();
+        return true;
+      case '(':
+      case ')':
+        // 括号仅科学模式（表达式模式）支持
+        if (this.currentMode === MODE_SCIENTIFIC) {
+          this.handleScientificRowKey(action, 'scientific');
+          return true;
+        }
+        return false;
+      case '1/x':
+      case '√x':
+        if (this.currentMode === MODE_SCIENTIFIC) {
+          this.handleScientificRowKey(action, 'scientific');
+        } else {
+          this.handleKey(action);
+        }
+        return true;
+      default:
+        if (isDigitAction(action) ||
+          action === '.' || action === '+' || action === '−' || action === '×' ||
+          action === '÷' || action === '=' || action === '⌫' || action === 'C' ||
+          action === 'CE' || action === '%' || action === '±' || action === 'x²') {
+          this.handleKey(action);
+          return true;
+        }
+        // A-F 等十六进制字母在标准/科学模式无对应按键
+        return false;
+    }
+  }
+
+  /** 程序员模式快捷键分发（数字按当前进制过滤，A-F 仅 HEX 下有效） */
+  private dispatchProgrammerShortcut(action: string): boolean {
+    switch (action) {
+      case 'MS':
+        this.progMemoryStore();
+        return true;
+      case 'MR':
+        this.progMemoryRecall();
+        return true;
+      case 'M+':
+        this.progMemoryAdd();
+        return true;
+      case 'M-':
+        this.progMemorySubtract();
+        return true;
+      case 'MC':
+        this.progMemoryClear();
+        return true;
+      case 'history':
+        this.toggleHistoryPanel();
+        return true;
+      case '=':
+        this.handleProgrammerKey('=', 'equals');
+        return true;
+      case '⌫':
+        this.handleProgrammerKey('⌫', 'operator');
+        return true;
+      case 'C':
+        this.handleProgrammerKey('C', 'operator');
+        return true;
+      case 'CE':
+        this.handleProgrammerKey('CE', 'operator');
+        return true;
+      case '±':
+        this.handleProgrammerKey('±', 'operator');
+        return true;
+      case '%':
+        this.handleProgrammerKey('mod', 'operator');
+        return true;
+      case '+':
+      case '−':
+      case '×':
+      case '÷':
+        this.handleProgrammerKey(action, 'operator');
+        return true;
+      case '.':
+        return false;
+      default:
+        if (this.isProgrammerInputEnabled(action)) {
+          this.handleProgrammerKey(action, 'number');
+          return true;
+        }
+        return false;
+    }
+  }
+
+  /** 程序员模式键盘输入合法性：与按键面板 isKeyEnabled 一致（数值小于当前进制才可用） */
+  private isProgrammerInputEnabled(action: string): boolean {
+    if (!isDigitAction(action)) {
+      const isHexLetter = action.length === 1 && action >= 'A' && action <= 'F';
+      if (!isHexLetter || this.progRadix !== 16) {
+        return false;
+      }
+    }
+    const value: number = parseInt(action, 16);
+    return !isNaN(value) && value < this.progRadix;
+  }
+
+  /** 转换器/货币模式快捷键分发（数字输入面板） */
+  private dispatchNumericInputShortcut(action: string): boolean {
+    const isConverter = this.currentMode === MODE_CONVERTER;
+    switch (action) {
+      case '⌫':
+      case 'C':
+      case 'CE':
+      case '±':
+        if (isConverter) {
+          this.handleUnitKey(action, 'operator');
+        } else {
+          this.handleCurrencyKey(action, 'operator');
+        }
+        return true;
+      default:
+        if (isDigitAction(action) || action === '.') {
+          if (isConverter) {
+            this.handleUnitKey(action, 'number');
+          } else {
+            this.handleCurrencyKey(action, 'number');
+          }
+          return true;
+        }
+        return false;
+    }
   }
 
   build() {
@@ -657,6 +834,10 @@ struct Index {
     .height('100%')
     .backdropBlur(100)
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    // 键盘快捷键：根容器持焦并接收冒泡按键事件（2in1/键盘设备）
+    .focusable(true)
+    .defaultFocus(true)
+    .onKeyEvent((event: KeyEvent) => this.handleShortcutKeyEvent(event))
     .onAreaChange((_oldValue: Area, _newValue: Area) => {
       const widthBreakpoint = this.getUIContext().getWindowWidthBreakpoint();
       this.isDocked = widthBreakpoint === WidthBreakpoint.WIDTH_MD ||

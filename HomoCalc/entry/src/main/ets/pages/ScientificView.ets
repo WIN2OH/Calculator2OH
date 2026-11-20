@@ -344,7 +344,9 @@ export struct ScientificView {
       .borderRadius(5)
       .height('100%')
       .onClick(() => this.onScientificKey(label, kind))
-      .accessibilityText(keyAccessibilityLabel(label));
+      .accessibilityText(keyAccessibilityLabel(label))
+      // 键盘快捷键：点击不抢占焦点，避免 Enter 重复触发焦点键与快捷键
+      .focusOnTouch(false);
   }
 
   private scientificFunctionLabel(index: number): string {

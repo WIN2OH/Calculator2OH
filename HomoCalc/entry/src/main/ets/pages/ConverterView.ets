@@ -198,7 +198,9 @@ export struct ConverterView {
       .borderRadius(5)
       .height('100%')
       .onClick(() => this.onUnitKey(label, kind))
-      .accessibilityText(this.keyA11y(label));
+      .accessibilityText(this.keyA11y(label))
+      // 键盘快捷键：点击不抢占焦点，避免 Enter 重复触发焦点键与快捷键
+      .focusOnTouch(false);
   }
 
   @Builder

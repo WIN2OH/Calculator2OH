@@ -266,7 +266,9 @@ export struct ProgrammerView {
       .height('100%')
       .enabled(this.isKeyEnabled(display, send, kind))
       .onClick(() => this.onKey(send, kind))
-      .accessibilityText(display);
+      .accessibilityText(display)
+      // 键盘快捷键：点击不抢占焦点，避免 Enter 重复触发焦点键与快捷键
+      .focusOnTouch(false);
   }
 
   /** 移位键按位位移模式切换发送的操作：算术/逻辑/循环/带进位循环 */
