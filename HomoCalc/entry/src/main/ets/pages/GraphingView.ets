@@ -89,12 +89,19 @@ export class EquationItem {
 struct EquationRow {
   @ObjectLink item: EquationItem;
   @Prop isActive: boolean = false;
+  /** 是否为列表末行：原版仅末行的空行（预留新方程行）置灰去编号 */
+  @Prop isLast: boolean = false;
   onEdited: (id: number) => void = (_id: number) => {};
   onCaretChange: (id: number, caret: number) => void = (_id: number, _caret: number) => {};
   onToggleVisible: (id: number) => void = (_id: number) => {};
   onRowFocus: (id: number) => void = (_id: number) => {};
   onRowBlur: (id: number) => void = (_id: number) => {};
   onDelete: (id: number) => void = (_id: number) => {};
+
+  /** 预留新方程行：末行且内容为空，图标置灰去编号 */
+  private isReservedRow(): boolean {
+    return this.item.text.length === 0 && this.isLast;
+  }
 
   build() {
     Stack() {
@@ -131,15 +138,15 @@ struct EquationRow {
         .onBlur(() => { this.onRowBlur(this.item.id); })
         .accessibilityText($r('app.string.graph_a11y_expr_input'));
       // 颜色开关按钮：点击切换该曲线显示/隐藏；右下角显示序号。
-      // 内容为空时（如末尾预留行）图标置灰且不显示编号，对齐原版
+      // 仅列表末行的空行（预留新方程行）图标置灰且不显示编号，对齐原版
       Stack() {
         Text('f')
           .fontSize(18)
           .fontStyle(FontStyle.Italic)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.item.visible && this.item.text.length > 0 ? Color.White : $r('app.color.muted_text'))
+          .fontColor(this.isReservedRow() || !this.item.visible ? $r('app.color.muted_text') : Color.White)
           .margin({ bottom: 6 })
-        if (this.item.text.length > 0) {
+        if (!this.isReservedRow()) {
           Text(this.item.index.toString())
             .fontSize(9)
             .fontWeight(FontWeight.Normal)
@@ -152,12 +159,12 @@ struct EquationRow {
       .width(36)
       .height(36)
       .borderRadius(6)
-      .backgroundColor(this.item.visible && this.item.text.length > 0 ? this.item.color() : $r('app.color.divider_color'))
+      .backgroundColor(this.isReservedRow() || !this.item.visible ? $r('app.color.divider_color') : this.item.color())
       .alignContent(Alignment.Center)
       .onClick(() => {
-        if (this.item.text.length > 0) { this.onToggleVisible(this.item.id); }
+        if (!this.isReservedRow()) { this.onToggleVisible(this.item.id); }
       })
-      .accessibilityText(this.item.visible && this.item.text.length > 0 ? $r('app.string.graph_a11y_hide_function') : $r('app.string.graph_a11y_show_function'));
+      .accessibilityText(this.isReservedRow() || !this.item.visible ? $r('app.string.graph_a11y_show_function') : $r('app.string.graph_a11y_hide_function'));
       Flex({direction: FlexDirection.Row}){
         // 错误/删除
         Blank()
@@ -1417,6 +1424,7 @@ export struct GraphingView {
         EquationRow({
           item: item,
           isActive: item.id === this.activeEquationId,
+          isLast: this.equations.length > 0 && item.id === this.equations[this.equations.length - 1].id,
           onEdited: (id: number) => { this.onEquationEdited(id); },
           onCaretChange: (id: number, caret: number) => { this.onEquationCaret(id, caret); },
           onToggleVisible: (id: number) => { this.onEquationToggleVisible(id); },
