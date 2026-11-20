@@ -236,6 +236,14 @@ export struct GraphingView {
     this.activeEquationId = this.equations[0].id;
   }
 
+  aboutToDisappear(): void {
+    // 清理高精度重绘定时器，避免组件销毁后回调访问失效的画布
+    if (this.idleRedrawTimer >= 0) {
+      clearTimeout(this.idleRedrawTimer);
+      this.idleRedrawTimer = -1;
+    }
+  }
+
   // ============ 方程列表管理 ============
 
   private addEquation(text: string = ''): void {
@@ -1731,7 +1739,32 @@ export struct GraphingView {
 
   // ============ 绘图逻辑 ============
 
+  /** 视图停止变化后延迟触发高精度重绘的定时器 id（-1 表示未调度） */
+  private idleRedrawTimer: number = -1;
+  /** 高精度采样标记：交互绘制为 false（快速采样），视图静止后重绘为 true */
+  private fineSampling: boolean = false;
+
+  /** 交互触发的绘制入口：回到快速采样，绘制完成后调度高精度重绘 */
   private drawGraph(): void {
+    this.fineSampling = false;
+    this.drawGraphInternal();
+    this.scheduleFineRedraw();
+  }
+
+  /** 视图停止变化一段时间后以高精度采样重绘一次 */
+  private scheduleFineRedraw(): void {
+    if (this.fineSampling) return;
+    if (this.idleRedrawTimer >= 0) {
+      clearTimeout(this.idleRedrawTimer);
+    }
+    this.idleRedrawTimer = setTimeout(() => {
+      this.idleRedrawTimer = -1;
+      this.fineSampling = true;
+      this.drawGraphInternal();
+    }, 300);
+  }
+
+  private drawGraphInternal(): void {
     const ctx = this.canvasContext;
     const w = this.canvasWidth;
     const h = this.canvasHeight;
@@ -1797,7 +1830,8 @@ export struct GraphingView {
   private drawEqualityCurve(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
     const vp = this.viewport;
     const color = item.color();
-    const cellPx = 6; // 网格单元像素尺寸，越小越精细
+    // 高精度模式下网格单元减半，捕捉更窄的曲线特征
+    const cellPx = this.fineSampling ? 3 : 6; // 网格单元像素尺寸，越小越精细
     const cols = Math.ceil(w / cellPx);
     const rows = Math.ceil(h / cellPx);
     const dx = (vp.xMax - vp.xMin) / cols;
@@ -1873,7 +1907,7 @@ export struct GraphingView {
    */
   private drawInequalityRegion(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
     const vp = this.viewport;
-    const dotSpacing = 8; // 每 8 像素一个采样点
+    const dotSpacing = this.fineSampling ? 4 : 8; // 每 8 像素一个采样点（高精度减半）
     const dotSize = 2;
     const color = item.color();
 
@@ -1898,7 +1932,7 @@ export struct GraphingView {
     }
     ctx.strokeStyle = color;
     ctx.lineWidth = this.lineWidth;
-    this.strokeFunctionCurve(ctx, w, h, item.leftTokens, 2);
+    this.strokeFunctionCurve(ctx, w, h, item.leftTokens, this.fineSampling ? 0.5 : 2);
     ctx.setLineDash([]);
   }
 
@@ -2065,7 +2099,8 @@ export struct GraphingView {
   private drawCurve(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
     ctx.strokeStyle = item.color();
     ctx.lineWidth = this.lineWidth;
-    this.strokeFunctionCurve(ctx, w, h, item.tokens, 2);
+    // 高精度模式下按半像素采样，捕捉窄于采样步长的特征
+    this.strokeFunctionCurve(ctx, w, h, item.tokens, this.fineSampling ? 0.5 : 2);
   }
 
   private worldToScreenX(worldX: number, canvasWidth: number): number {
