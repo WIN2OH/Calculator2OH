@@ -1890,7 +1890,7 @@ export struct GraphingView {
       }
     }
 
-    // 绘制边界线（将不等式左侧当作 y=f(x) 绘制；与旧行为一致）
+    // 绘制边界线（将不等式左侧当作 y=f(x) 绘制；含间断断笔处理）
     if (item.inequalityOp === '<=' || item.inequalityOp === '>=') {
       ctx.setLineDash([]);
     } else {
@@ -1898,20 +1898,7 @@ export struct GraphingView {
     }
     ctx.strokeStyle = color;
     ctx.lineWidth = this.lineWidth;
-    ctx.beginPath();
-    for (let px = 0; px <= w; px += 2) {
-      const x = vp.xMin + (px / w) * (vp.xMax - vp.xMin);
-      const y = this.engine.evaluateTokensAt(item.leftTokens, x);
-      if (!isNaN(y) && isFinite(y)) {
-        const sy = this.worldToScreenY(y, h);
-        if (px === 0) {
-          ctx.moveTo(px, sy);
-        } else {
-          ctx.lineTo(px, sy);
-        }
-      }
-    }
-    ctx.stroke();
+    this.strokeFunctionCurve(ctx, w, h, item.leftTokens, 2);
     ctx.setLineDash([]);
   }
 
@@ -2019,20 +2006,27 @@ export struct GraphingView {
     return parseFloat(value.toFixed(4)).toString();
   }
 
-  private drawCurve(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
+  /**
+   * 逐采样绘制 y=f(x) 曲线（供普通曲线与不等式边界共用）。
+   * 断笔条件：采样未定义（NaN/∞）、超出视口 100 倍高度、或相邻采样跳变过大
+   * 且中点采样偏离线性插值（渐近线/间断点，如 tan(x)、1/(x-3)，避免错误插值连线）。
+   * 同时将有效采样写入 curveSamples 供最近点追踪使用。
+   */
+  private strokeFunctionCurve(ctx: CanvasRenderingContext2D, w: number, h: number, tokens: Token[], sampleStepPx: number): void {
     const vp = this.viewport;
-    const samples = Math.floor(w / 2);
+    const yRange = vp.yMax - vp.yMin;
+    const samples = Math.max(1, Math.floor(w / sampleStepPx));
     const xStep = (vp.xMax - vp.xMin) / samples;
 
-    ctx.strokeStyle = item.color();
-    ctx.lineWidth = this.lineWidth;
     ctx.beginPath();
 
     let penDown = false;
+    let prevX = NaN;
+    let prevY = NaN;
 
     for (let i = 0; i <= samples; i++) {
       const x = vp.xMin + i * xStep;
-      const y = this.engine.evaluateTokensAt(item.tokens, x);
+      const y = this.engine.evaluateTokensAt(tokens, x);
 
       if (isNaN(y) || !isFinite(y) || y < vp.yMin - 100 || y > vp.yMax + 100) {
         penDown = false;
@@ -2043,15 +2037,35 @@ export struct GraphingView {
       const sy = this.worldToScreenY(y, h);
       this.curveSamples.push([x, y]);
 
+      if (penDown) {
+        // 渐近线/间断检测：段内 y 跳变远超视口高度比例时，用中点采样验证连续性
+        const jump = Math.abs(y - prevY);
+        if (jump > yRange * 0.5) {
+          const midY = this.engine.evaluateTokensAt(tokens, (prevX + x) / 2);
+          const interp = (prevY + y) / 2;
+          if (isNaN(midY) || !isFinite(midY) || Math.abs(midY - interp) > jump) {
+            penDown = false;
+          }
+        }
+      }
+
       if (!penDown) {
         ctx.moveTo(sx, sy);
         penDown = true;
       } else {
         ctx.lineTo(sx, sy);
       }
+      prevX = x;
+      prevY = y;
     }
 
     ctx.stroke();
+  }
+
+  private drawCurve(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
+    ctx.strokeStyle = item.color();
+    ctx.lineWidth = this.lineWidth;
+    this.strokeFunctionCurve(ctx, w, h, item.tokens, 2);
   }
 
   private worldToScreenX(worldX: number, canvasWidth: number): number {
