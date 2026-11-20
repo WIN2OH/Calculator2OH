@@ -895,19 +895,22 @@ export struct GraphingView {
           this.canvasHeight = newArea.height as number;
           this.drawGraph();
         })
+        // 缩放与平移互斥竞争：双指捏合优先于单指/双指平移，避免捏合被平移判断干扰
         .gesture(
-          PinchGesture({ fingers: 2 })
-            .onActionStart((_event: PinchGestureEvent) => { this.pinchStartViewport = new Viewport(this.viewport.xMin, this.viewport.xMax, this.viewport.yMin, this.viewport.yMax); })
-            .onActionUpdate((event: PinchGestureEvent) => { this.handlePinch(event.scale); })
-        )
-        .parallelGesture(
-          PanGesture()
-            .onActionStart((_event: PanGestureEvent) => {
-              this.panStartViewport = new Viewport(this.viewport.xMin, this.viewport.xMax, this.viewport.yMin, this.viewport.yMax);
-              this.panLastOffsetX = 0;
-              this.panLastOffsetY = 0;
-            })
-            .onActionUpdate((event: PanGestureEvent) => { this.handlePan(event.offsetX, event.offsetY); })
+          GestureGroup(GestureMode.Exclusive,
+            PinchGesture({ fingers: 2 })
+              .onActionStart((_event: PinchGestureEvent) => {
+                this.pinchStartViewport = new Viewport(this.viewport.xMin, this.viewport.xMax, this.viewport.yMin, this.viewport.yMax);
+              })
+              .onActionUpdate((event: PinchGestureEvent) => { this.handlePinch(event.scale, event.pinchCenterX, event.pinchCenterY); }),
+            PanGesture()
+              .onActionStart((_event: PanGestureEvent) => {
+                this.panStartViewport = new Viewport(this.viewport.xMin, this.viewport.xMax, this.viewport.yMin, this.viewport.yMax);
+                this.panLastOffsetX = 0;
+                this.panLastOffsetY = 0;
+              })
+              .onActionUpdate((event: PanGestureEvent) => { this.handlePan(event.offsetX, event.offsetY); })
+          )
         )
         // 追踪：鼠标 hover/移动控制指针；追踪模式下点击画布退出
         .onMouse((event: MouseEvent) => this.handleGraphMouse(event))
@@ -2078,16 +2081,22 @@ export struct GraphingView {
     return step * magnitude;
   }
 
-  private handlePinch(scale: number): void {
-    const vp = this.pinchStartViewport;
-    const centerX = (vp.xMin + vp.xMax) / 2;
-    const centerY = (vp.yMin + vp.yMax) / 2;
-    const xRange = (vp.xMax - vp.xMin) / scale;
-    const yRange = (vp.yMax - vp.yMin) / scale;
-
+  /** 双指缩放：以捏合中心为锚点缩放，保持中心下的世界坐标不动，缩放手感更自然 */
+  private handlePinch(scale: number, centerX: number, centerY: number): void {
+    const start = this.pinchStartViewport;
+    const w = this.canvasWidth;
+    const h = this.canvasHeight;
+    if (w === 0 || h === 0 || scale <= 0 || isNaN(centerX) || isNaN(centerY)) return;
+    // 捏合起始时中心点的世界坐标
+    const anchorX = start.xMin + (centerX / w) * (start.xMax - start.xMin);
+    const anchorY = start.yMax - (centerY / h) * (start.yMax - start.yMin);
+    const xRange = (start.xMax - start.xMin) / scale;
+    const yRange = (start.yMax - start.yMin) / scale;
     this.viewport = new Viewport(
-      centerX - xRange / 2, centerX + xRange / 2,
-      centerY - yRange / 2, centerY + yRange / 2
+      anchorX - (centerX / w) * xRange,
+      anchorX - (centerX / w) * xRange + xRange,
+      anchorY - ((h - centerY) / h) * yRange,
+      anchorY - ((h - centerY) / h) * yRange + yRange
     );
     this.drawGraph();
   }
