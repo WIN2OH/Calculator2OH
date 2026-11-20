@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.win2homo.calc",
     "vendor": "free",
-    "versionCode": 261119001,
-    "versionName": "26.11.19.001",
+    "versionCode": 261120001,
+    "versionName": "26.11.20.001",
     "buildVersion": "1",
     "icon": "$media:layered_image",
     "label": "$string:app_name"
