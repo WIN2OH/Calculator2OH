@@ -4,8 +4,9 @@ import { Context } from '@kit.AbilityKit';
 
 /**
  * 语言设置。'auto' 跟随系统；其余为应用内可选语言。
- * 双语数据表（单位/货币/键位 a11y）仅有 zh/en 两套：getCurrentLanguage() 对
- * 其他语言回退 'en'，待数据表扩充后无需再改调用方。
+ * 多语言数据表：货币名（CurrencyData）覆盖全部七语；单位/键位 a11y 表仅
+ * zh/en 两套——getCurrentLanguage() 对其他语言回退 'en'，多语言表用
+ * getSpecificLanguage() 取具体语言。
  */
 export type SpecificLanguage = 'zh' | 'en' | 'ja' | 'ko' | 'fr' | 'de' | 'es';
 export type LanguageSetting = 'auto' | SpecificLanguage;
@@ -98,11 +99,11 @@ export class LanguageManager {
   }
 
   /**
-   * 解析当前生效语言（同步，供页面层与其他模块使用）：
-   * 双语数据表（单位/货币/键位 a11y）仅覆盖 zh/en——'zh' 返回 'zh'，
-   * 其余语言一律回退 'en'；'auto' 时读取系统应用偏好语言判定。
+   * 解析当前生效的具体语言（供多语言数据表使用）：
+   * 显式设置直接返回；'auto' 按应用偏好语言的基础子标签映射，
+   * 未覆盖语言（数据表无对应列时）回退 'en'。
    */
-  getCurrentLanguage(): 'zh' | 'en' {
+  getSpecificLanguage(): SpecificLanguage {
     let saved: LanguageSetting;
     try {
       // loadLanguageSetting 是异步的；此处用缓存标记保证未初始化时也能同步回退。
@@ -114,22 +115,31 @@ export class LanguageManager {
     } catch (err) {
       saved = 'auto';
     }
-    if (saved === 'zh') return 'zh';
-    if (saved !== 'auto' && saved !== 'en') {
-      // ja/ko/fr/de/es：数据表回退英文，但不得吞掉 zh
-      return 'en';
+    if (saved !== 'auto') {
+      return saved;
     }
-    if (saved === 'en') return 'en';
     try {
-      const lang = I18n.System.getAppPreferredLanguage();
-      if (typeof lang === 'string' && lang.startsWith('zh')) {
-        return 'zh';
+      const pref = I18n.System.getAppPreferredLanguage();
+      if (typeof pref === 'string' && pref.length > 0) {
+        const base = pref.toLowerCase().split(/[-_]/)[0];
+        const known: SpecificLanguage[] = ['zh', 'en', 'ja', 'ko', 'fr', 'de', 'es'];
+        const hit = known.find((l: SpecificLanguage): boolean => l === base);
+        if (hit !== undefined) {
+          return hit;
+        }
       }
-      return 'en';
     } catch (err) {
       console.error(`Failed to get app preferred language: ${err}`);
-      return 'zh';
     }
+    return 'en';
+  }
+
+  /**
+   * 解析当前生效语言（同步，供页面层与其他模块使用）：
+   * zh/en 双表使用——'zh' 返回 'zh'，其余一律回退 'en'。
+   */
+  getCurrentLanguage(): 'zh' | 'en' {
+    return this.getSpecificLanguage() === 'zh' ? 'zh' : 'en';
   }
 
   /**

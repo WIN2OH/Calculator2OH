@@ -29,7 +29,8 @@ export struct CurrencyConverterView {
   onCloseToPicker: () => void = () => {};
 
   private currentLang(): string {
-    return LanguageManager.getInstance().getCurrentLanguage();
+    // 货币名数据表覆盖全部七语，取具体语言而非 zh/en 双表 key
+    return LanguageManager.getInstance().getSpecificLanguage();
   }
 
   private fromCurrencyInfo(): CurrencyInfo {
