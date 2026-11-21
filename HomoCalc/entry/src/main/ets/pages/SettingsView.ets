@@ -1,4 +1,5 @@
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
+import { DEFAULT_RATE_SOURCE_URL } from '../utils/CurrencyRateService';
 import { common, Want } from '@kit.AbilityKit';
 
 /**
@@ -73,6 +74,10 @@ export struct SettingsView {
   @Prop appLanguage: LanguageSetting = 'auto';
   @State themeExpanded: boolean = false;
   @State languageExpanded: boolean = false;
+  /** 汇率更新源：外部传入的持久化值 + 本地编辑态 */
+  @Prop rateSource: string = '';
+  @State rateSourceDraft: string = '';
+  @State rateSourceExpanded: boolean = false;
   @State aboutExpanded: boolean = false;
   @Prop primaryText: string = '#1A1A1A';
   @Prop mutedText: string = '#999999';
@@ -81,6 +86,7 @@ export struct SettingsView {
   @Prop accentColor: Resource = $r('app.color.accent_color');
   onThemeChange: (theme: string) => void = (_theme: string) => {};
   onLanguageChange: (language: LanguageSetting) => void = (_language: LanguageSetting) => {};
+  onRateSourceChange: (url: string) => void = (_url: string) => {};
 
   private themeLabel(value: string): Resource {
     if (value === 'light') return $r('app.string.settings_theme_light');
@@ -276,6 +282,61 @@ export struct SettingsView {
             .fontColor($r('app.color.muted_text'))
             .width('100%')
             .padding({ left: 32, right: 16, top: 8, bottom: 8 });
+
+          // 汇率更新源 expander：自定义货币在线汇率数据地址
+          Column() {
+            ExpanderHeader({
+              title: $r('app.string.settings_rate_source'),
+              subtitle: $r('app.string.settings_rate_source_desc'),
+              expanded: this.rateSourceExpanded,
+              onToggle: () => { this.animateToggle(() => { this.rateSourceExpanded = !this.rateSourceExpanded; }); }
+            })
+            if (this.rateSourceExpanded) {
+              Divider();
+              Column({ space: 8 }) {
+                TextInput({
+                  text: this.rateSourceDraft.length > 0 ? this.rateSourceDraft : this.rateSource,
+                  placeholder: DEFAULT_RATE_SOURCE_URL
+                })
+                  .fontSize(14)
+                  .fontColor($r('app.color.primary_text'))
+                  .backgroundColor($r('app.color.function_background'))
+                  .borderRadius(6)
+                  .borderWidth(1)
+                  .borderColor($r('app.color.button_outline'))
+                  .height(40)
+                  .width('100%')
+                  .onChange((v: string) => { this.rateSourceDraft = v; });
+                Row({ space: 8 }) {
+                  Button($r('app.string.settings_rate_source_save'))
+                    .fontSize(14)
+                    .height(32)
+                    .backgroundColor($r('app.color.accent_color'))
+                    .fontColor(Color.White)
+                    .onClick(() => { this.onRateSourceChange(this.rateSourceDraft.length > 0 ? this.rateSourceDraft : this.rateSource); })
+                  Button($r('app.string.settings_rate_source_reset'))
+                    .fontSize(14)
+                    .height(32)
+                    .backgroundColor($r('app.color.function_background'))
+                    .fontColor($r('app.color.primary_text'))
+                    .onClick(() => {
+                      this.rateSourceDraft = '';
+                      this.onRateSourceChange('');
+                    })
+                }
+                .width('100%')
+                .justifyContent(FlexAlign.End)
+              }
+              .width('100%')
+              .padding({ left: 16, right: 16, top: 8, bottom: 12 })
+              .clip(true);
+            }
+          }
+          .backgroundColor($r('app.color.card_background'))
+          .borderRadius(8)
+          .borderWidth(1)
+          .borderColor($r('app.color.button_outline'))
+          .margin({ left: 16, right: 16 });
 
           Text($r('app.string.settings_about'))
             .fontSize(14)

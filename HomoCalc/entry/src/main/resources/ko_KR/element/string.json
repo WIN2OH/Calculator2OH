@@ -293,6 +293,14 @@
     {"name": "unit_name_dvd", "value": "DVD"},
     {"name": "unit_name_battery", "value": "배터리"},
     {"name": "unit_name_banana", "value": "바나나"},
-    {"name": "unit_name_cake", "value": "케이크"}
-]
+    {"name": "unit_name_cake", "value": "케이크"},
+    {"name": "permission_internet_reason", "value": "온라인 환율 업데이트에 네트워크 접근이 필요합니다"},
+    {"name": "currency_refresh", "value": "환율 새로고침"},
+    {"name": "currency_refresh_ok", "value": "환율이 업데이트되었습니다"},
+    {"name": "currency_refresh_fail", "value": "환율 업데이트 실패"},
+    {"name": "settings_rate_source", "value": "환율 업데이트 소스"},
+    {"name": "settings_rate_source_desc", "value": "온라인 환율 데이터 URL 사용자 지정"},
+    {"name": "settings_rate_source_save", "value": "저장"},
+    {"name": "settings_rate_source_reset", "value": "기본값으로 초기화"}
+  ]
 }

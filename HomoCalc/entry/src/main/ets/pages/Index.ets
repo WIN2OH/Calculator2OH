@@ -16,6 +16,7 @@ import { GraphingView } from './GraphingView';
 import { CurrencyConverterEngine } from '../model/CurrencyConverterEngine';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { resStr } from '../utils/ResourceText';
+import { DEFAULT_RATE_SOURCE_URL, fetchRatesFrom } from '../utils/CurrencyRateService';
 import { resolveShortcut, isDigitAction } from '../utils/KeyboardShortcuts';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
@@ -24,6 +25,10 @@ import { display, window } from '@kit.ArkUI';
 
 const THEME_PREFS_NAME = 'app_settings';
 const KEY_THEME = 'app_theme';
+// 货币汇率：自定义更新源 URL 与上次在线结果的缓存
+const KEY_RATE_SOURCE = 'currency_rate_source';
+const KEY_RATE_CACHE = 'currency_rates_cache';
+const KEY_RATE_UPDATED = 'currency_rates_updated';
 
 const MODE_STANDARD = 'standard';
 const MODE_SCIENTIFIC = 'scientific';
@@ -115,6 +120,9 @@ struct Index {
   @State unitInput: string = '0';
   @State unitOutput: string = '0';
   @State unitSuggested: UnitSuggestion[] = [];
+  /** 货币：自定义汇率更新源 URL（设置页可改）与刷新状态 */
+  @State currencyRateSource: string = DEFAULT_RATE_SOURCE_URL;
+  @State currencyRefreshing: boolean = false;
   @State showUnitFromPicker: boolean = false;
   @State showUnitToPicker: boolean = false;
   @State unitActiveSide: string = 'from';
@@ -198,6 +206,15 @@ struct Index {
       }
       this.appTheme = theme;
       this.applyColorMode(theme);
+
+      // 货币汇率：读取自定义更新源与上次在线缓存
+      this.currencyRateSource = await prefs.get(KEY_RATE_SOURCE, DEFAULT_RATE_SOURCE_URL) as string;
+      const cachedJson = await prefs.get(KEY_RATE_CACHE, '') as string;
+      const cachedUpdated = await prefs.get(KEY_RATE_UPDATED, '') as string;
+      if (cachedJson.length > 0 && cachedUpdated.length > 0) {
+        this.currencyEngine.applyRatesFromJson(cachedJson, cachedUpdated);
+        this.syncCurrencyState();
+      }
     } catch (err) {
       console.error(`Failed to load theme setting: ${err}`);
     }
@@ -602,6 +619,8 @@ struct Index {
           showFromPicker: this.showFromPicker,
           showToPicker: this.showToPicker,
           isDocked: this.isDocked,
+          isRefreshing: this.currencyRefreshing,
+          onRefreshRates: () => { this.refreshCurrencyRates(); },
           onCurrencyKey: (label: string, kind: string) => this.handleCurrencyKey(label, kind),
           onSetFromCurrency: (code: string) => this.setFromCurrency(code),
           onSetToCurrency: (code: string) => this.setToCurrency(code),
@@ -1367,6 +1386,55 @@ struct Index {
     this.currencyUpdatedAt = this.currencyEngine.getFormattedTimestamp();
     this.isCurrencyOffline = snapshot.isOffline;
     this.isRateOld = this.currencyEngine.isRateOlderThanWeek();
+  }
+
+  /** 设置页：更新自定义汇率源 URL 并持久化 */
+  private handleRateSourceChange(url: string): void {
+    const trimmed = url.trim();
+    if (this.currencyRateSource === trimmed) return;
+    this.currencyRateSource = trimmed;
+    try {
+      const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      preferences.getPreferences(ctx, THEME_PREFS_NAME).then((prefs) => {
+        prefs.put(KEY_RATE_SOURCE, trimmed);
+        prefs.flush();
+      });
+    } catch (err) {
+      console.error(`Failed to save rate source: ${err}`);
+    }
+  }
+
+  /** 货币：按当前更新源拉取在线汇率，成功后应用、缓存并重算 */
+  private async refreshCurrencyRates(): Promise<void> {
+    if (this.currencyRefreshing) return;
+    this.currencyRefreshing = true;
+    try {
+      const result = await fetchRatesFrom(this.currencyRateSource.trim().length > 0 ? this.currencyRateSource : DEFAULT_RATE_SOURCE_URL);
+      const mgr = getContext(this).resourceManager;
+      if (result.ok && result.rates !== null) {
+        this.currencyEngine.applyRates(result.rates, result.updatedAt);
+        this.syncCurrencyState();
+        try {
+          const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+          preferences.getPreferences(ctx, THEME_PREFS_NAME).then((prefs) => {
+            prefs.put(KEY_RATE_CACHE, this.currencyEngine.exportRatesJson());
+            prefs.put(KEY_RATE_UPDATED, result.updatedAt);
+            prefs.flush();
+          });
+        } catch (cacheErr) {
+          console.error(`Failed to cache rates: ${cacheErr}`);
+        }
+        this.getUIContext().getPromptAction().showToast({
+          message: resStr(mgr, $r('app.string.currency_refresh_ok'))
+        });
+      } else {
+        this.getUIContext().getPromptAction().showToast({
+          message: resStr(mgr, $r('app.string.currency_refresh_fail'))
+        });
+      }
+    } finally {
+      this.currencyRefreshing = false;
+    }
   }
 
   private setFromCurrency(code: string): void {

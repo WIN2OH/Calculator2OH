@@ -48,6 +48,14 @@
       {
         'name': "ohos.permission.WINDOW_TOPMOST"
       },
+      {
+        'name': "ohos.permission.INTERNET",
+        'reason': "$string:permission_internet_reason",
+        'usedScene': {
+          'abilities': [ "EntryAbility" ],
+          'when': 'inuse'
+        }
+      },
     ],
     "extensionAbilities": [
       {

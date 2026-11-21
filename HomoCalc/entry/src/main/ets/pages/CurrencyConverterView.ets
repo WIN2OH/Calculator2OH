@@ -17,7 +17,9 @@ export struct CurrencyConverterView {
   @Prop showFromPicker: boolean = false;
   @Prop showToPicker: boolean = false;
   @Prop isDocked: boolean = false;
+  @Prop isRefreshing: boolean = false;
   @Prop accentColor: Resource = $r('app.color.accent_color');
+  onRefreshRates: () => void = () => {};
   onCurrencyKey: (label: string, kind: string) => void = (_label: string, _kind: string) => {};
   onSetFromCurrency: (code: string) => void = (_code: string) => {};
   onSetToCurrency: (code: string) => void = (_code: string) => {};
@@ -186,6 +188,19 @@ export struct CurrencyConverterView {
           .fontSize(12)
           .fontColor(this.isRateOld ? '#FF3B30' : $r('app.color.muted_text'))
           .fontWeight(this.isRateOld ? FontWeight.Bold : FontWeight.Regular);
+        // 在线更新汇率：按设置页的更新源拉取
+        Row() {
+          SymbolGlyph($r('sys.symbol.arrow_counterclockwise'))
+            .fontSize(14)
+            .fontColor([this.isRefreshing ? $r('app.color.muted_text') : $r('app.color.secondary_text')]);
+        }
+        .width(28)
+        .height(28)
+        .borderRadius(6)
+        .justifyContent(FlexAlign.Center)
+        .enabled(!this.isRefreshing)
+        .onClick(() => { this.onRefreshRates(); })
+        .accessibilityText($r('app.string.currency_refresh'));
       }
       .width('100%');
 

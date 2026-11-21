@@ -14,6 +14,9 @@ export class CurrencyConverterEngine {
   private toCurrencyValue: CurrencyInfo;
   private inputValue: string = '0';
   private outputValue: string = '0';
+  // 汇率快照状态：初始为打包快照，在线更新后切换为 online
+  private snapshotUpdatedAtValue: string = CURRENCY_SNAPSHOT.updatedAt;
+  private snapshotSourceValue: 'bundled' | 'online' = 'bundled';
 
   constructor() {
     // 默认币种：CNY → USD（可按系统 locale 调整）
@@ -43,9 +46,54 @@ export class CurrencyConverterEngine {
       toCurrency: this.toCurrencyValue,
       input: this.inputValue,
       output: this.outputValue,
-      updatedAt: CURRENCY_SNAPSHOT.updatedAt,
-      isOffline: CURRENCY_SNAPSHOT.source === 'bundled'
+      updatedAt: this.snapshotUpdatedAtValue,
+      isOffline: this.snapshotSourceValue === 'bundled'
     };
+  }
+
+  /**
+   * 应用在线获取的汇率（code → 兑 USD 汇率）：
+   * 就地更新共享 CURRENCIES 数据（视图层本地引擎实例同步生效），
+   * 未覆盖到的币种保留旧值；随后刷新快照时间戳并重算。
+   */
+  applyRates(rates: Map<string, number>, updatedAt: string): void {
+    CURRENCIES.forEach((c: CurrencyInfo) => {
+      const rate = rates.get(c.code);
+      if (rate !== undefined && isFinite(rate) && rate > 0) {
+        c.rateToUsd = rate;
+      }
+    });
+    this.snapshotUpdatedAtValue = updatedAt;
+    this.snapshotSourceValue = 'online';
+    this.convert();
+  }
+
+  /** 从缓存 JSON（code→汇率映射）恢复上次在线结果 */
+  applyRatesFromJson(json: string, updatedAt: string): boolean {
+    try {
+      const obj = JSON.parse(json) as Record<string, number>;
+      const rates = new Map<string, number>();
+      CURRENCIES.forEach((c: CurrencyInfo) => {
+        const v = Number(obj[c.code]);
+        if (isFinite(v) && v > 0) {
+          rates.set(c.code, v);
+        }
+      });
+      if (rates.size === 0) return false;
+      this.applyRates(rates, updatedAt);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  /** 导出当前汇率缓存为 JSON（持久化用） */
+  exportRatesJson(): string {
+    const obj: Record<string, number> = {};
+    CURRENCIES.forEach((c: CurrencyInfo) => {
+      obj[c.code] = c.rateToUsd;
+    });
+    return JSON.stringify(obj);
   }
 
   selectFromCurrency(code: string): void {
@@ -157,7 +205,7 @@ export class CurrencyConverterEngine {
    * 检查汇率是否超过 7 天（用于时间戳标红）
    */
   isRateOlderThanWeek(): boolean {
-    const snapshotDate = new Date(CURRENCY_SNAPSHOT.updatedAt);
+    const snapshotDate = new Date(this.snapshotUpdatedAtValue);
     const now = new Date();
     const diffMs = now.getTime() - snapshotDate.getTime();
     const diffDays = diffMs / (1000 * 60 * 60 * 24);
@@ -168,7 +216,7 @@ export class CurrencyConverterEngine {
    * 获取格式化的更新时间戳
    */
   getFormattedTimestamp(): string {
-    const date = new Date(CURRENCY_SNAPSHOT.updatedAt);
+    const date = new Date(this.snapshotUpdatedAtValue);
     const y = date.getFullYear();
     const m = (date.getMonth() + 1).toString().padStart(2, '0');
     const d = date.getDate().toString().padStart(2, '0');

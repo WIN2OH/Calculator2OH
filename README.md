@@ -143,7 +143,7 @@ bump app.json5 → devecocli check lint + devecocli build → commit & push main
 
 ## 已知差异与限制
 
-- 货币模式使用 `CurrencyData.ets` 内置的静态汇率，未接入实时汇率接口，界面会标注数据时效。
+- 货币模式内置静态汇率快照，支持在线更新：汇率信息行有刷新按钮（`ohos.permission.INTERNET`），默认源 `https://open.er-api.com/v6/latest/USD`，可在设置的「汇率更新源」中自定义返回 USD 基准汇率 JSON 的地址；上次结果会缓存并在重启后恢复，未更新前界面标注数据时效。
 - 绘图模式覆盖常用函数与不等式，尚未达到 Windows 版 GraphControl 的全部交互（如逐点追踪、完整参数化方程）。
 - 历史记录的记录时机是有意偏离 Windows 的实现：二元运算只在 `=` 入历史，一元运算记录完整算式（`sin(30) = 0.5`），`C` 仅在一元运算后提交。表达式（括号）模式仍记录原始 token。
 - 应用为内存态状态，未做进程重启后的状态恢复；用户可见文案已全部迁移到本地化资源（base 中文默认 + en_US 英文），切换语言需重启应用完全生效。
