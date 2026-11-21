@@ -1722,6 +1722,15 @@ export struct GraphingView {
 
   // ============ 表达式列表区 ============
 
+  /** 本地化字符串：必须走数字 id 路径才会按应用语言解析（见 utils/ResourceText.ets） */
+  private res(res: Resource, a1?: string | number, a2?: string | number): string {
+    try {
+      return resStr(getContext(this).resourceManager, res, a1, a2);
+    } catch (err) {
+      return '';
+    }
+  }
+
   private onAnalyzeEquation(id: number): void {
     this.analysisEquationId = id;
     this.activeEquationId = id;
@@ -1731,8 +1740,14 @@ export struct GraphingView {
 
   private calculateAnalysis(expression: string): string[] {
     const analyzer = new FunctionPlotterEngine();
+    const unavailable = this.res($r('app.string.graph_analysis_unavailable'));
+    const notDetected = this.res($r('app.string.graph_analysis_not_detected'));
+    const undetermined = this.res($r('app.string.graph_analysis_undetermined'));
     if (!analyzer.parseExpression(expression)) {
-      return ['无法分析此表达式。', '无法分析此表达式。', '无', '无', '未检测到', '未检测到', '未检测到', '未确定', '未确定', '未确定', '无法分析', '无法分析'];
+      const none = this.res($r('app.string.graph_analysis_none'));
+      const cannotAnalyze = this.res($r('app.string.graph_analysis_cannot_analyze'));
+      return [unavailable, unavailable, none, none, notDetected, notDetected, notDetected,
+        undetermined, undetermined, undetermined, cannotAnalyze, cannotAnalyze];
     }
 
     const count = 2000;
@@ -1746,7 +1761,7 @@ export struct GraphingView {
     let xIntercepts: string[] = [];
     let minima: string[] = [];
     let maxima: string[] = [];
-    let inflections: string[] = [];
+    let inflections: number[] = [];
     let increasing = false;
     let decreasing = false;
     let even = true;
@@ -1792,7 +1807,7 @@ export struct GraphingView {
         if (isFinite(before)) {
           const prevSecond = mid - 2 * left + before;
           const nextSecond = right - 2 * mid + left;
-          if (prevSecond * nextSecond < 0) inflections.push('x ≈ ' + format(minX + i * step));
+          if (prevSecond * nextSecond < 0) inflections.push(minX + i * step);
         }
       }
       if (d1 > 0.0001 || d2 > 0.0001) increasing = true;
@@ -1814,18 +1829,46 @@ export struct GraphingView {
         if (!result.includes(items[i])) result.push(items[i]);
         if (result.length >= 8) break;
       }
-      return result.length > 0 ? result.join(', ') : '未检测到';
+      return result.length > 0 ? result.join(', ') : notDetected;
     };
-    const domainText = finiteCount === count + 1 ? '采样范围内 x ∈ ℝ' : '采样范围内存在无定义点';
-    const rangeText = isFinite(minY) && isFinite(maxY) ? '[' + format(minY) + ', ' + format(maxY) + ']（采样估计）' : '未检测到有效值';
+    const uniqueInflections = (): string => {
+      const result: string[] = [];
+      for (let i = 0; i < inflections.length; i++) {
+        const label = this.res($r('app.string.graph_analysis_inflection_point'), format(inflections[i]));
+        if (!result.includes(label)) result.push(label);
+        if (result.length >= 8) break;
+      }
+      return result.length > 0 ? result.join(', ') : notDetected;
+    };
+    const domainText = finiteCount === count + 1
+      ? this.res($r('app.string.graph_analysis_domain_all'))
+      : this.res($r('app.string.graph_analysis_domain_gaps'));
+    const rangeText = isFinite(minY) && isFinite(maxY)
+      ? this.res($r('app.string.graph_analysis_range_estimate'), format(minY), format(maxY))
+      : this.res($r('app.string.graph_analysis_no_valid_values'));
     const y0 = analyzer.evaluateAt(0);
-    const parity = even ? '偶函数' : odd ? '奇函数' : '非奇非偶函数';
-    const monotonic = increasing && decreasing ? '采样区间内有增有减' : increasing ? '采样区间内递增' : decreasing ? '采样区间内递减' : '未确定';
-    return [domainText, rangeText, unique(xIntercepts), isFinite(y0) ? '(0, ' + format(y0) + ')' : '未定义', unique(minima), unique(maxima), unique(inflections), '未确定（数值采样无法可靠判定）', '未确定（数值采样无法可靠判定）', '未确定（数值采样无法可靠判定）', parity, monotonic];
+    const parity = even ? this.res($r('app.string.graph_analysis_even'))
+      : odd ? this.res($r('app.string.graph_analysis_odd'))
+      : this.res($r('app.string.graph_analysis_neither'));
+    const monotonic = increasing && decreasing ? this.res($r('app.string.graph_analysis_both_trends'))
+      : increasing ? this.res($r('app.string.graph_analysis_increasing'))
+      : decreasing ? this.res($r('app.string.graph_analysis_decreasing'))
+      : undetermined;
+    const unreliable = this.res($r('app.string.graph_analysis_unreliable'));
+    const yIntercept = isFinite(y0) ? '(0, ' + format(y0) + ')' : this.res($r('app.string.graph_analysis_undefined'));
+    return [domainText, rangeText, unique(xIntercepts), yIntercept, unique(minima), unique(maxima),
+      uniqueInflections(), unreliable, unreliable, unreliable, parity, monotonic];
   }
 
   private closeAnalysis(): void {
     this.analysisEquationId = -1;
+  }
+
+  /** 分析结果取值：尚未计算或该行结果为空时回退到“未分析” */
+  private analysisValue(index: number): string {
+    const value = this.analysisValues[index];
+    return value !== undefined && value.length > 0
+      ? value : this.res($r('app.string.graph_analysis_not_analyzed'));
   }
 
   private analysisItem(): EquationItem | undefined {
@@ -1850,6 +1893,7 @@ export struct GraphingView {
         .backgroundColor($r('app.color.accent_color'))
         .justifyContent(FlexAlign.Center)
         .onClick(() => { this.closeAnalysis(); })
+        .accessibilityText(this.res($r('app.string.graph_a11y_close_analysis')))
         Text(this.analysisItem()?.text ?? '')
           .fontSize(16)
           .fontColor($r('app.color.primary_text'))
@@ -1863,18 +1907,18 @@ export struct GraphingView {
         .width('100%').padding({ left: 12, top: 12, bottom: 12 })
       Scroll() {
         Column({ space: 18 }) {
-          this.analysisLine($r('app.string.graph_analysis_domain'), this.analysisValues[0] ?? '未分析')
-          this.analysisLine($r('app.string.graph_analysis_range'), this.analysisValues[1] ?? '未分析')
-          this.analysisLine($r('app.string.graph_analysis_x_intercept'), this.analysisValues[2] ?? '未分析')
-          this.analysisLine($r('app.string.graph_analysis_y_intercept'), this.analysisValues[3] ?? '未分析')
-          this.analysisLine($r('app.string.graph_analysis_minimum'), this.analysisValues[4] ?? '未分析')
-          this.analysisLine($r('app.string.graph_analysis_maximum'), this.analysisValues[5] ?? '未分析')
-          this.analysisLine($r('app.string.graph_analysis_inflection'), this.analysisValues[6] ?? '未分析')
-          this.analysisLine($r('app.string.graph_analysis_vertical_asymptote'), this.analysisValues[7] ?? '未分析')
-          this.analysisLine($r('app.string.graph_analysis_horizontal_asymptote'), this.analysisValues[8] ?? '未分析')
-          this.analysisLine($r('app.string.graph_analysis_oblique_asymptote'), this.analysisValues[9] ?? '未分析')
-          this.analysisLine($r('app.string.graph_analysis_parity'), this.analysisValues[10] ?? '未分析')
-          this.analysisLine($r('app.string.graph_analysis_monotonicity'), this.analysisValues[11] ?? '未分析')
+          this.analysisLine($r('app.string.graph_analysis_domain'), this.analysisValue(0))
+          this.analysisLine($r('app.string.graph_analysis_range'), this.analysisValue(1))
+          this.analysisLine($r('app.string.graph_analysis_x_intercept'), this.analysisValue(2))
+          this.analysisLine($r('app.string.graph_analysis_y_intercept'), this.analysisValue(3))
+          this.analysisLine($r('app.string.graph_analysis_minimum'), this.analysisValue(4))
+          this.analysisLine($r('app.string.graph_analysis_maximum'), this.analysisValue(5))
+          this.analysisLine($r('app.string.graph_analysis_inflection'), this.analysisValue(6))
+          this.analysisLine($r('app.string.graph_analysis_vertical_asymptote'), this.analysisValue(7))
+          this.analysisLine($r('app.string.graph_analysis_horizontal_asymptote'), this.analysisValue(8))
+          this.analysisLine($r('app.string.graph_analysis_oblique_asymptote'), this.analysisValue(9))
+          this.analysisLine($r('app.string.graph_analysis_parity'), this.analysisValue(10))
+          this.analysisLine($r('app.string.graph_analysis_monotonicity'), this.analysisValue(11))
         }
         .width('100%').padding({ left: 12, right: 12, bottom: 24 })
       }
@@ -1889,7 +1933,9 @@ export struct GraphingView {
     Column({ space: 4 }) {
       Text(label).fontSize(14).fontColor($r('app.color.secondary_text')).width('100%')
       Text(value).fontSize(16).fontColor($r('app.color.primary_text')).width('100%')
-    }.width('100%')
+    }
+    .width('100%')
+    .accessibilityGroup(true)
   }
 
   @Builder
