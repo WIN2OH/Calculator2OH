@@ -168,6 +168,7 @@ struct Index {
   @State isRateOld: boolean = false;
   @State showFromPicker: boolean = false;
   @State showToPicker: boolean = false;
+  @State isBackOnHover: boolean = false;
 
   private standardEngine: CalculatorEngine = new CalculatorEngine();
   private scientificEngine: CalculatorEngine = new CalculatorEngine();
@@ -590,26 +591,37 @@ struct Index {
           if (this.showSettings) {
             // 设置页是独立页面：2in1 下返回按钮置于标题栏图标左侧、贴窗口左上角
             Row() {
-              SymbolGlyph($r('sys.symbol.chevron_left'))
+              SymbolGlyph($r('sys.symbol.arrow_left'))
                 .fontSize(18)
                 .fontColor([$r('app.color.secondary_text')]);
             }
+            .backgroundColor(this.isBackOnHover ? $r('app.color.function_background') : Color.Transparent)
             .justifyContent(FlexAlign.Center)
-            .width(32)
-            .height(28)
+            .width(48)
+            .height(36)
             .borderRadius(6)
             .onClick(() => { this.exitSettings(); })
+            .onHover((event) => {
+              this.isBackOnHover = event;
+            })
             .accessibilityText($r('app.string.a11y_back'));
           }
-          Image($r('app.media.foreground'))
-            .height(24)
-            .width(24);
-          Text($r('app.string.EntryAbility_label'))
-            .layoutWeight(1)
-            .textAlign(TextAlign.Start)
+          Row({ space: 8 }){
+            Image($r('app.media.foreground'))
+              .height(24)
+              .width(24);
+            Text($r('app.string.EntryAbility_label'))
+              .layoutWeight(1)
+              .textAlign(TextAlign.Start)
+          }
+          .align(Alignment.Center)
+          .justifyContent(FlexAlign.Center)
+          .padding({left: this.showSettings ? 0 : 20, top:6})
         }
+        .alignItems(VerticalAlign.Top)
+        .align(Alignment.Center)
+        .justifyContent(FlexAlign.Center)
         .visibility(deviceInfo.deviceType == '2in1' && !this.keepOnTop ? Visibility.Visible : Visibility.None)
-        .padding({ left: this.showSettings ? 6 : 20, top: 8 })
         Row() {
           if (this.showSettings && !this.keepOnTop && deviceInfo.deviceType != '2in1') {
             // 设置页（手机/平板）：左上角模式切换改为返回按钮，返回进入前的模式

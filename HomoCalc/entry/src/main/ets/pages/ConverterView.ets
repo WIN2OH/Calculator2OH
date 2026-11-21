@@ -73,7 +73,7 @@ export struct ConverterView {
         }
           .onFocus(() => { this.onToggleActiveSide('to'); });
         Row({ space: 8 }) {
-          Text(this.unitDisplayName(this.unitFrom) + ' ▾')
+          Text(this.unitDisplayName(this.unitFrom) + ' 󰃛')
             .fontSize(18)
             .fontColor($r('app.color.secondary_text'))
             .onClick(() => { this.onToggleFromPicker(); })
@@ -113,7 +113,7 @@ export struct ConverterView {
         }
           .onFocus(() => { this.onToggleActiveSide('to'); });
         Row({ space: 8 }) {
-          Text(this.unitDisplayName(this.unitTo) + ' ▾')
+          Text(this.unitDisplayName(this.unitTo) + ' 󰃛')
             .fontSize(18)
             .fontColor($r('app.color.secondary_text'))
             .onClick(() => { this.onToggleToPicker(); })
