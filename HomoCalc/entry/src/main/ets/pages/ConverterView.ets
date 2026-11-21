@@ -1,7 +1,6 @@
-import { groupDecimalDigits } from '../model/NumberDisplay';
 import { UNIT_CATEGORIES, UnitDefinition, UnitSuggestion } from '../model/UnitConverterEngine';
 import { UNIT_NAME_RES } from './UnitResources';
-import { resolveEngineDisplay } from './EngineText';
+import { ConverterKeypad, converterDisplayValue } from './ConverterShared';
 import { resStr } from '../utils/ResourceText';
 
 @Component
@@ -40,14 +39,6 @@ export struct ConverterView {
     return res ? resStr(getContext(this).resourceManager, res) : unitKey;
   }
 
-  /** 引擎输出本地化：错误令牌先解析，数字走千分位分组 */
-  private displayValue(value: string): ResourceStr {
-    if (value === 'ERR_INVALID_INPUT') {
-      return resolveEngineDisplay(value);
-    }
-    return groupDecimalDigits(value);
-  }
-
   /** 选择源/目标单位的 a11y 文案：数字 id 路径按当前语言解析并格式化 */
   private selectUnitA11y(isFrom: boolean): string {
     const current = isFrom ? this.unitFrom : this.unitTo;
@@ -63,26 +54,12 @@ export struct ConverterView {
     }
   }
 
-  /** CE/⌫/± 键的 a11y 文案：accessibilityText 重载不接受 ResourceStr 联合类型，
-   *  统一解析为 string；资源不可用时回退为键面字符。 */
-  private keyA11y(label: string): string {
-    try {
-      const mgr = getContext(this).resourceManager;
-      if (label === 'CE') return resStr(mgr, $r('app.string.conv_a11y_clear_entry'));
-      if (label === '⌫') return resStr(mgr, $r('app.string.conv_a11y_backspace'));
-      if (label === '±') return resStr(mgr, $r('app.string.conv_a11y_toggle_sign'));
-    } catch (err) {
-      // 资源管理器不可用时回退
-    }
-    return label;
-  }
-
   @Builder
   converterDisplay() {
     Column() {
       Column({ space: 4 }) {
         Flex(){
-          Text(this.displayValue(this.unitInput))
+          Text(converterDisplayValue(this.unitInput))
             .fontSize(40)
             .fontWeight(this.activeSide === 'from' ? FontWeight.Bold : FontWeight.Regular)
             .fontColor($r('app.color.primary_text'))
@@ -105,7 +82,8 @@ export struct ConverterView {
               builder: () => { this.converterUnitPicker(true); },
               placement: Placement.Bottom,
               autoCancel: true,
-              popupColor: '#FFFFFF',
+              popupColor: $r('app.color.card_background'),
+              backgroundBlurStyle: BlurStyle.BACKGROUND_THICK,
               onStateChange: (event) => {
                 if (!event.isVisible) { this.onCloseFromPicker(); }
               }
@@ -121,7 +99,7 @@ export struct ConverterView {
 
       Column({ space: 4 }) {
         Flex(){
-          Text(this.displayValue(this.unitOutput))
+          Text(converterDisplayValue(this.unitOutput))
             .fontSize(40)
             .fontWeight(this.activeSide === 'to' ? FontWeight.Bold : FontWeight.Regular)
             .fontColor($r('app.color.primary_text'))
@@ -144,7 +122,8 @@ export struct ConverterView {
               builder: () => { this.converterUnitPicker(false); },
               placement: Placement.Bottom,
               autoCancel: true,
-              popupColor: '#FFFFFF',
+              popupColor: $r('app.color.card_background'),
+              backgroundBlurStyle: BlurStyle.BACKGROUND_THICK,
               onStateChange: (event) => {
                 if (!event.isVisible) { this.onCloseToPicker(); }
               }
@@ -168,7 +147,7 @@ export struct ConverterView {
         Row({ space: 20 }) {
           ForEach(this.unitSuggested, (item: UnitSuggestion) => {
             Row({ space: 4 }) {
-              Text(groupDecimalDigits(item.value))
+              Text(converterDisplayValue(item.value))
                 .fontSize(15)
                 .fontWeight(FontWeight.Bold)
                 .fontColor($r('app.color.primary_text'))
@@ -223,82 +202,15 @@ export struct ConverterView {
     .scrollBar(BarState.Auto);
   }
 
-  @Builder
-  unitKey(label: string, kind: string) {
-    Button(label)
-      .layoutWeight(1)
-      .labelStyle({
-        maxLines: 1,
-        minFontSize: 16,
-        maxFontSize: kind === 'number' ? 36 : 24,
-        overflow: TextOverflow.Clip
-      })
-      .fontColor($r('app.color.primary_text'))
-      .fontWeight(kind === 'number' ? FontWeight.Medium : FontWeight.Regular)
-      .borderWidth(1)
-      .borderColor($r('app.color.button_outline'))
-      .backgroundColor(kind === 'number' ? $r('app.color.key_background') : $r('app.color.function_background'))
-      .borderRadius(5)
-      .height('100%')
-      .onClick(() => this.onUnitKey(label, kind))
-      .accessibilityText(this.keyA11y(label))
-      // 键盘快捷键：点击不抢占焦点，避免 Enter 重复触发焦点键与快捷键
-      .focusOnTouch(false);
-  }
-
-  @Builder
-  converterKeypad() {
-    Column({ space: 4 }) {
-      Row({ space: 4 }) {
-        Blank().layoutWeight(1);
-        this.unitKey('CE', 'operator');
-        this.unitKey('⌫', 'operator');
-      }
-      .layoutWeight(1)
-      .width('100%');
-      Row({ space: 4 }) {
-        this.unitKey('7', 'number');
-        this.unitKey('8', 'number');
-        this.unitKey('9', 'number');
-      }
-      .layoutWeight(1)
-      .width('100%');
-      Row({ space: 4 }) {
-        this.unitKey('4', 'number');
-        this.unitKey('5', 'number');
-        this.unitKey('6', 'number');
-      }
-      .layoutWeight(1)
-      .width('100%');
-      Row({ space: 4 }) {
-        this.unitKey('1', 'number');
-        this.unitKey('2', 'number');
-        this.unitKey('3', 'number');
-      }
-      .layoutWeight(1)
-      .width('100%');
-      Row({ space: 4 }) {
-        if (this.allowNegative) {
-          this.unitKey('±', 'number');
-        } else {
-          Blank().layoutWeight(1);
-        }
-        this.unitKey('0', 'number');
-        this.unitKey('.', 'number');
-      }
-      .layoutWeight(1)
-      .width('100%');
-    }
-    .layoutWeight(1)
-    .height(this.isDocked ? '100%' : undefined)
-    .width(this.isDocked ? undefined : '100%');
-  }
-
   build() {
     if (this.isDocked) {
       Row({ space: 8 }) {
         this.converterDisplay();
-        this.converterKeypad();
+        ConverterKeypad({
+          allowNegative: this.allowNegative,
+          isDocked: this.isDocked,
+          onKey: (label: string, kind: string) => this.onUnitKey(label, kind)
+        });
       }
       .width('100%')
       .layoutWeight(1)
@@ -307,7 +219,11 @@ export struct ConverterView {
     } else {
       Column({ space: 8 }) {
         this.converterDisplay();
-        this.converterKeypad();
+        ConverterKeypad({
+          allowNegative: this.allowNegative,
+          isDocked: this.isDocked,
+          onKey: (label: string, kind: string) => this.onUnitKey(label, kind)
+        });
       }
       .width('100%')
       .layoutWeight(1)

@@ -151,6 +151,8 @@ struct Index {
   @State toCurrencyCode: string = 'USD';
   @State currencyInput: string = '0';
   @State currencyOutput: string = '0';
+  /** 预格式化的「1 FROM = X TO」汇率行（引擎状态 → 字符串，供 CurrencyConverterView 渲染） */
+  @State exchangeRateText: string = '';
   @State currencyUpdatedAt: string = '';
   @State isCurrencyOffline: boolean = true;
   @State isRateOld: boolean = false;
@@ -613,6 +615,7 @@ struct Index {
           toCurrencyCode: this.toCurrencyCode,
           currencyInput: this.currencyInput,
           currencyOutput: this.currencyOutput,
+          exchangeRateText: this.exchangeRateText,
           currencyUpdatedAt: this.currencyUpdatedAt,
           isCurrencyOffline: this.isCurrencyOffline,
           isRateOld: this.isRateOld,
@@ -1383,6 +1386,8 @@ struct Index {
     this.toCurrencyCode = snapshot.toCurrency.code;
     this.currencyInput = snapshot.input;
     this.currencyOutput = snapshot.output;
+    this.exchangeRateText =
+      `1 ${snapshot.fromCurrency.code} = ${this.currencyEngine.formatExchangeRate(this.currencyEngine.getExchangeRate())} ${snapshot.toCurrency.code}`;
     this.currencyUpdatedAt = this.currencyEngine.getFormattedTimestamp();
     this.isCurrencyOffline = snapshot.isOffline;
     this.isRateOld = this.currencyEngine.isRateOlderThanWeek();

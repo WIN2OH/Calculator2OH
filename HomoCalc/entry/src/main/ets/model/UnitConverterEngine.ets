@@ -1,3 +1,5 @@
+import { InputBuffer, NegateGate } from './InputBuffer';
+
 export interface UnitCategory {
   key: string;
   icon: Resource;
@@ -197,13 +199,22 @@ export interface UnitSnapshot {
   suggested: UnitSuggestion[];
 }
 
-export class UnitConverterEngine {
+export class UnitConverterEngine implements NegateGate {
   private categoryValue: UnitCategory = UNIT_CATEGORIES[1];
   private fromUnitValue: UnitDefinition = lengthUnits[4];
   private toUnitValue: UnitDefinition = lengthUnits[6];
-  private inputValue: string = '0';
+  private inputBuffer: InputBuffer;
   private outputValue: string = '0';
   private activeSideValue: string = 'from';
+
+  constructor() {
+    this.inputBuffer = new InputBuffer(this);
+  }
+
+  canNegate(): boolean {
+    // from 侧 ± 仅在类别允许负数时可用（to 侧编辑不经过缓冲，无此门槛）
+    return this.categoryValue.allowNegative;
+  }
 
   setActiveSide(side: string): void {
     this.activeSideValue = side;
@@ -226,7 +237,7 @@ export class UnitConverterEngine {
   }
 
   get input(): string {
-    return this.inputValue;
+    return this.inputBuffer.value;
   }
 
   get output(): string {
@@ -238,7 +249,7 @@ export class UnitConverterEngine {
       categoryKey: this.categoryValue.key,
       fromKey: this.fromUnitValue.key,
       toKey: this.toUnitValue.key,
-      input: this.inputValue,
+      input: this.inputBuffer.value,
       output: this.outputValue,
       suggested: this.buildSuggested()
     };
@@ -251,7 +262,7 @@ export class UnitConverterEngine {
    * 趣味（whim）单位单独排序后取第一个追加在末尾。
    */
   private buildSuggested(): UnitSuggestion[] {
-    const value = Number(this.inputValue);
+    const value = Number(this.inputBuffer.value);
     const result: UnitSuggestion[] = [];
     if (isNaN(value) || !isFinite(value)) return result;
     const fromBase = value * this.fromUnitValue.factor + this.fromUnitValue.offset;
@@ -298,7 +309,7 @@ export class UnitConverterEngine {
     this.categoryValue = found;
     this.fromUnitValue = found.units[Math.floor(found.units.length / 2)];
     this.toUnitValue = found.units[Math.min(found.units.length - 1, Math.floor(found.units.length / 2) + 1)];
-    this.inputValue = '0';
+    this.inputBuffer.clear();
     this.convert();
   }
 
@@ -319,71 +330,64 @@ export class UnitConverterEngine {
   pressDigit(digit: string): void {
     if (this.activeSideValue === 'to') {
       // 编辑 to 值，反向换算 from
-      if (this.outputValue === '0') {
-        this.outputValue = digit === '.' ? '0.' : digit;
-      } else {
-        if (digit === '.' && this.outputValue.includes('.')) return;
-        this.outputValue += digit;
-      }
-      this.convertBack();
+      this.applyToSideEdit(digit);
     } else {
-      if (this.inputValue === '0') {
-        this.inputValue = digit === '.' ? '0.' : digit;
-      } else {
-        if (digit === '.' && this.inputValue.includes('.')) return;
-        this.inputValue += digit;
-      }
+      this.inputBuffer.pressDigit(digit);
       this.convert();
     }
   }
 
+  /** to 侧编辑：以 output 为被编辑串按同一套规则变更，再反向换算写回 from */
+  private applyToSideEdit(action: string): void {
+    let next = this.outputValue;
+    if (action === 'backspace') {
+      if (next.length <= 1) {
+        next = '0';
+      } else {
+        next = next.slice(0, -1);
+        if (next === '-') next = '0';
+      }
+    } else if (action === 'negate') {
+      if (next === '0') return;
+      next = next.startsWith('-') ? next.slice(1) : '-' + next;
+    } else {
+      // 数字输入
+      if (next === '0') {
+        next = action === '.' ? '0.' : action;
+      } else {
+        if (action === '.' && next.includes('.')) return;
+        next += action;
+      }
+    }
+    this.outputValue = next;
+    this.convertBack();
+  }
+
   backspace(): void {
     if (this.activeSideValue === 'to') {
-      if (this.outputValue.length <= 1) {
-        this.outputValue = '0';
-      } else {
-        this.outputValue = this.outputValue.slice(0, -1);
-        if (this.outputValue === '-') this.outputValue = '0';
-      }
-      this.convertBack();
+      this.applyToSideEdit('backspace');
     } else {
-      if (this.inputValue.length <= 1) {
-        this.inputValue = '0';
-      } else {
-        this.inputValue = this.inputValue.slice(0, -1);
-        if (this.inputValue === '-') this.inputValue = '0';
-      }
+      this.inputBuffer.backspace();
       this.convert();
     }
   }
 
   clearInput(): void {
-    this.inputValue = '0';
+    this.inputBuffer.clear();
     this.outputValue = '0';
   }
 
   negate(): void {
     if (this.activeSideValue === 'to') {
-      if (this.outputValue === '0') return;
-      if (this.outputValue.startsWith('-')) {
-        this.outputValue = this.outputValue.slice(1);
-      } else {
-        this.outputValue = '-' + this.outputValue;
-      }
-      this.convertBack();
+      this.applyToSideEdit('negate');
     } else {
-      if (this.inputValue === '0') return;
-      if (this.inputValue.startsWith('-')) {
-        this.inputValue = this.inputValue.slice(1);
-      } else {
-        this.inputValue = '-' + this.inputValue;
-      }
+      this.inputBuffer.negate();
       this.convert();
     }
   }
 
   private convert(): void {
-    const value = Number(this.inputValue);
+    const value = Number(this.inputBuffer.value);
     if (isNaN(value)) {
       this.outputValue = 'ERR_INVALID_INPUT';
       return;
@@ -400,16 +404,16 @@ export class UnitConverterEngine {
   private convertBack(): void {
     const value = Number(this.outputValue);
     if (isNaN(value)) {
-      this.inputValue = 'ERR_INVALID_INPUT';
+      this.inputBuffer.set('ERR_INVALID_INPUT');
       return;
     }
     const inBase = value * this.toUnitValue.factor + this.toUnitValue.offset;
     const result = (inBase - this.fromUnitValue.offset) / this.fromUnitValue.factor;
     if (!isFinite(result)) {
-      this.inputValue = 'ERR_INVALID_INPUT';
+      this.inputBuffer.set('ERR_INVALID_INPUT');
       return;
     }
-    this.inputValue = this.format(result);
+    this.inputBuffer.set(this.format(result));
   }
 
   private format(value: number): string {

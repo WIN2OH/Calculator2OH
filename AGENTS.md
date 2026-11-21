@@ -54,7 +54,13 @@ Implemented:
   `y`-bearing equations, graph/expression view toggle, grid range and zoom controls.
 - Unit converter: 12 categories (volume, length, weight, temperature, energy, area, speed,
   time, power, data, pressure, angle) with bidirectional pickers and supplementary results.
-- Date calculator (difference and add/subtract) and currency converter (static rates only).
+- Date calculator (difference and add/subtract) and currency converter (bundled rate snapshot
+  plus online refresh with cache via `utils/CurrencyRateService.ets`).
+- Shared converter plumbing — `pages/ConverterShared.ets` (ConverterKeypad component used by
+  both unit and currency modes, `converterDisplayValue` localization) and `model/InputBuffer.ets`
+  (shared digit/backspace/negate string editing; engines call convert()/convertBack() themselves
+  so reverse write-back must not re-trigger forward conversion). Currency view takes the
+  preformatted exchange-rate line from `Index.ets` as an `@Prop` — the view holds no engine.
 - History/memory panel — docked side pane on wide windows, half-modal sheet on narrow.
 - Responsive layout from `getWindowWidthBreakpoint()`: `isDocked` at WIDTH_MD/LG/XL,
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
@@ -62,8 +68,8 @@ Implemented:
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
 - hypium unit tests in `entry/src/test/` — 6 suites, 152 `it()` cases wired by `List.test.ets`.
 
-Known gaps: live currency rates, full GraphControl parity (point tracing, parametric equations),
-state restore across process restart.
+Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
+full GraphControl parity (point tracing, parametric equations), state restore across process restart.
 
 User-visible UI strings live in `resources/base/element/string.json` (Chinese
 default) and `resources/en_US/element/string.json`; views reference them via
@@ -247,7 +253,8 @@ The original Windows Calculator directory previously contained its own nested `.
 
 1. Extract `drawGraph` out of `GraphingView.ets` (~1780 lines) into its own rendering module.
 2. Keep display tokens inside expression/parenthesis mode so unary text survives in history.
-3. Live currency rates (network + cache + staleness) to replace the static `CurrencyData` table.
+3. Currency rates polish: auto-refresh on entry, background refresh scheduling, richer staleness
+   handling on top of the existing `utils/CurrencyRateService.ets` fetch/cache flow.
 4. Extend `A11yLabels` coverage to graphing/programmer controls (base
    localization migration of all views is done; keep new user-visible strings
    in `resources/base` + `resources/en_US`, never hard-code display text).

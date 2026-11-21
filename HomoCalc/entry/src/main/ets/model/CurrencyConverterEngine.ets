@@ -1,4 +1,5 @@
 import { CurrencyInfo, CURRENCIES, CURRENCY_SNAPSHOT, findCurrencyByCode, CurrencySnapshot } from './CurrencyData';
+import { InputBuffer, NegateGate } from './InputBuffer';
 
 export interface CurrencySnapshotState {
   fromCurrency: CurrencyInfo;
@@ -9,10 +10,10 @@ export interface CurrencySnapshotState {
   isOffline: boolean;
 }
 
-export class CurrencyConverterEngine {
+export class CurrencyConverterEngine implements NegateGate {
   private fromCurrencyValue: CurrencyInfo;
   private toCurrencyValue: CurrencyInfo;
-  private inputValue: string = '0';
+  private inputBuffer: InputBuffer;
   private outputValue: string = '0';
   // 汇率快照状态：初始为打包快照，在线更新后切换为 online
   private snapshotUpdatedAtValue: string = CURRENCY_SNAPSHOT.updatedAt;
@@ -22,6 +23,12 @@ export class CurrencyConverterEngine {
     // 默认币种：CNY → USD（可按系统 locale 调整）
     this.fromCurrencyValue = findCurrencyByCode('CNY') || CURRENCIES[1];
     this.toCurrencyValue = findCurrencyByCode('USD') || CURRENCIES[0];
+    this.inputBuffer = new InputBuffer(this);
+  }
+
+  canNegate(): boolean {
+    // 货币金额恒可取反（与旧实现一致：negate 仅检查 '0'）
+    return true;
   }
 
   get fromCurrency(): CurrencyInfo {
@@ -33,7 +40,7 @@ export class CurrencyConverterEngine {
   }
 
   get input(): string {
-    return this.inputValue;
+    return this.inputBuffer.value;
   }
 
   get output(): string {
@@ -44,7 +51,7 @@ export class CurrencyConverterEngine {
     return {
       fromCurrency: this.fromCurrencyValue,
       toCurrency: this.toCurrencyValue,
-      input: this.inputValue,
+      input: this.inputBuffer.value,
       output: this.outputValue,
       updatedAt: this.snapshotUpdatedAtValue,
       isOffline: this.snapshotSourceValue === 'bundled'
@@ -118,37 +125,22 @@ export class CurrencyConverterEngine {
   }
 
   pressDigit(digit: string): void {
-    if (this.inputValue === '0') {
-      this.inputValue = digit === '.' ? '0.' : digit;
-    } else {
-      if (digit === '.' && this.inputValue.includes('.')) return;
-      this.inputValue += digit;
-    }
+    this.inputBuffer.pressDigit(digit);
     this.convert();
   }
 
   backspace(): void {
-    if (this.inputValue.length <= 1) {
-      this.inputValue = '0';
-    } else {
-      this.inputValue = this.inputValue.slice(0, -1);
-      if (this.inputValue === '-') this.inputValue = '0';
-    }
+    this.inputBuffer.backspace();
     this.convert();
   }
 
   clearInput(): void {
-    this.inputValue = '0';
+    this.inputBuffer.clear();
     this.convert();
   }
 
   negate(): void {
-    if (this.inputValue === '0') return;
-    if (this.inputValue.startsWith('-')) {
-      this.inputValue = this.inputValue.slice(1);
-    } else {
-      this.inputValue = '-' + this.inputValue;
-    }
+    this.inputBuffer.negate();
     this.convert();
   }
 
@@ -175,7 +167,7 @@ export class CurrencyConverterEngine {
   }
 
   private convert(): void {
-    const value = Number(this.inputValue);
+    const value = Number(this.inputBuffer.value);
     if (isNaN(value)) {
       this.outputValue = 'ERR_INVALID_INPUT';
       return;
