@@ -268,6 +268,31 @@
     {"name": "unit_name_torr", "value": "토르"},
     {"name": "unit_name_deg", "value": "도"},
     {"name": "unit_name_rad", "value": "라디안"},
-    {"name": "unit_name_grad", "value": "그라디안"}
-  ]
+    {"name": "unit_name_grad", "value": "그라디안"},
+    {"name": "conv_approx_equal", "value": "대략 다음과 같음"},
+    {"name": "unit_name_paperclip", "value": "클립"},
+    {"name": "unit_name_hand", "value": "손"},
+    {"name": "unit_name_jumbojet", "value": "점보제트"},
+    {"name": "unit_name_sheet", "value": "종이"},
+    {"name": "unit_name_soccerfield", "value": "축구장"},
+    {"name": "unit_name_castle", "value": "성"},
+    {"name": "unit_name_coffeecup", "value": "커피잔"},
+    {"name": "unit_name_bathtub", "value": "욕조"},
+    {"name": "unit_name_pool", "value": "수영장"},
+    {"name": "unit_name_snowflake", "value": "눈송이"},
+    {"name": "unit_name_soccerball", "value": "축구공"},
+    {"name": "unit_name_elephant", "value": "코끼리"},
+    {"name": "unit_name_whale", "value": "고래"},
+    {"name": "unit_name_turtle", "value": "바다거북"},
+    {"name": "unit_name_horse", "value": "말"},
+    {"name": "unit_name_jet", "value": "제트기"},
+    {"name": "unit_name_lightbulb", "value": "전구"},
+    {"name": "unit_name_trainengine", "value": "기관차"},
+    {"name": "unit_name_floppy", "value": "플로피 디스크"},
+    {"name": "unit_name_cd", "value": "CD"},
+    {"name": "unit_name_dvd", "value": "DVD"},
+    {"name": "unit_name_battery", "value": "배터리"},
+    {"name": "unit_name_banana", "value": "바나나"},
+    {"name": "unit_name_cake", "value": "케이크"}
+]
 }

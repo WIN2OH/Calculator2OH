@@ -268,6 +268,31 @@
     {"name": "unit_name_torr", "value": "托"},
     {"name": "unit_name_deg", "value": "度"},
     {"name": "unit_name_rad", "value": "弧度"},
-    {"name": "unit_name_grad", "value": "梯度"}
-  ]
+    {"name": "unit_name_grad", "value": "梯度"},
+    {"name": "conv_approx_equal", "value": "约等于"},
+    {"name": "unit_name_paperclip", "value": "曲别针"},
+    {"name": "unit_name_hand", "value": "手"},
+    {"name": "unit_name_jumbojet", "value": "大型喷气式客机"},
+    {"name": "unit_name_sheet", "value": "纸张"},
+    {"name": "unit_name_soccerfield", "value": "足球场"},
+    {"name": "unit_name_castle", "value": "城堡"},
+    {"name": "unit_name_coffeecup", "value": "咖啡杯"},
+    {"name": "unit_name_bathtub", "value": "浴缸"},
+    {"name": "unit_name_pool", "value": "游泳池"},
+    {"name": "unit_name_snowflake", "value": "雪花"},
+    {"name": "unit_name_soccerball", "value": "足球"},
+    {"name": "unit_name_elephant", "value": "大象"},
+    {"name": "unit_name_whale", "value": "鲸鱼"},
+    {"name": "unit_name_turtle", "value": "海龟"},
+    {"name": "unit_name_horse", "value": "马"},
+    {"name": "unit_name_jet", "value": "喷气式飞机"},
+    {"name": "unit_name_lightbulb", "value": "灯泡"},
+    {"name": "unit_name_trainengine", "value": "火车头"},
+    {"name": "unit_name_floppy", "value": "软盘"},
+    {"name": "unit_name_cd", "value": "光盘"},
+    {"name": "unit_name_dvd", "value": "数字通用光盘"},
+    {"name": "unit_name_battery", "value": "电池"},
+    {"name": "unit_name_banana", "value": "香蕉"},
+    {"name": "unit_name_cake", "value": "蛋糕"}
+]
 }

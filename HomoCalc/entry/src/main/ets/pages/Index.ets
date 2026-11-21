@@ -1,6 +1,6 @@
 import { CalculatorEngine } from '../model/CalculatorEngine';
 import { ProgrammerEngine } from '../model/ProgrammerEngine';
-import { UnitConverterEngine, UNIT_CATEGORIES, UnitCategory } from '../model/UnitConverterEngine';
+import { UnitConverterEngine, UNIT_CATEGORIES, UnitCategory, UnitSuggestion } from '../model/UnitConverterEngine';
 import { UNIT_CATEGORY_RES, UNIT_NAME_RES } from './UnitResources';
 import { DateCalcEngine } from '../model/DateCalcEngine';
 import { groupDecimalDigits } from '../model/NumberDisplay';
@@ -114,6 +114,7 @@ struct Index {
   @State unitTo: string = 'ft';
   @State unitInput: string = '0';
   @State unitOutput: string = '0';
+  @State unitSuggested: UnitSuggestion[] = [];
   @State showUnitFromPicker: boolean = false;
   @State showUnitToPicker: boolean = false;
   @State unitActiveSide: string = 'from';
@@ -655,6 +656,7 @@ struct Index {
           unitTo: this.unitTo,
           unitInput: this.unitInput,
           unitOutput: this.unitOutput,
+          unitSuggested: this.unitSuggested,
           showUnitFromPicker: this.showUnitFromPicker,
           showUnitToPicker: this.showUnitToPicker,
           activeSide: this.unitActiveSide,
@@ -1306,6 +1308,7 @@ struct Index {
     this.unitTo = snapshot.toKey;
     this.unitInput = snapshot.input;
     this.unitOutput = snapshot.output;
+    this.unitSuggested = snapshot.suggested;
   }
 
   private syncDateState(): void {

@@ -268,6 +268,31 @@
     {"name": "unit_name_torr", "value": "Torr"},
     {"name": "unit_name_deg", "value": "Grad"},
     {"name": "unit_name_rad", "value": "Bogenmaß"},
-    {"name": "unit_name_grad", "value": "Gon"}
-  ]
+    {"name": "unit_name_grad", "value": "Gon"},
+    {"name": "conv_approx_equal", "value": "Ungefähr gleich"},
+    {"name": "unit_name_paperclip", "value": "Büroklammern"},
+    {"name": "unit_name_hand", "value": "Hände"},
+    {"name": "unit_name_jumbojet", "value": "Jumbojets"},
+    {"name": "unit_name_sheet", "value": "Papierbögen"},
+    {"name": "unit_name_soccerfield", "value": "Fußballfelder"},
+    {"name": "unit_name_castle", "value": "Burgen"},
+    {"name": "unit_name_coffeecup", "value": "Kaffeetassen"},
+    {"name": "unit_name_bathtub", "value": "Badewannen"},
+    {"name": "unit_name_pool", "value": "Schwimmbecken"},
+    {"name": "unit_name_snowflake", "value": "Schneeflocken"},
+    {"name": "unit_name_soccerball", "value": "Fußbälle"},
+    {"name": "unit_name_elephant", "value": "Elefanten"},
+    {"name": "unit_name_whale", "value": "Wale"},
+    {"name": "unit_name_turtle", "value": "Schildkröten"},
+    {"name": "unit_name_horse", "value": "Pferde"},
+    {"name": "unit_name_jet", "value": "Düsenflugzeuge"},
+    {"name": "unit_name_lightbulb", "value": "Glühbirnen"},
+    {"name": "unit_name_trainengine", "value": "Lokomotiven"},
+    {"name": "unit_name_floppy", "value": "Disketten"},
+    {"name": "unit_name_cd", "value": "CDs"},
+    {"name": "unit_name_dvd", "value": "DVDs"},
+    {"name": "unit_name_battery", "value": "Batterien"},
+    {"name": "unit_name_banana", "value": "Bananen"},
+    {"name": "unit_name_cake", "value": "Stücke Kuchen"}
+]
 }

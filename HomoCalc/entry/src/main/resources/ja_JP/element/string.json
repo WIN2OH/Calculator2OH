@@ -268,6 +268,31 @@
     {"name": "unit_name_torr", "value": "トル"},
     {"name": "unit_name_deg", "value": "度"},
     {"name": "unit_name_rad", "value": "ラジアン"},
-    {"name": "unit_name_grad", "value": "グラジアン"}
-  ]
+    {"name": "unit_name_grad", "value": "グラジアン"},
+    {"name": "conv_approx_equal", "value": "約"},
+    {"name": "unit_name_paperclip", "value": "クリップ"},
+    {"name": "unit_name_hand", "value": "手"},
+    {"name": "unit_name_jumbojet", "value": "ジャンボジェット"},
+    {"name": "unit_name_sheet", "value": "紙"},
+    {"name": "unit_name_soccerfield", "value": "サッカー場"},
+    {"name": "unit_name_castle", "value": "城"},
+    {"name": "unit_name_coffeecup", "value": "コーヒーカップ"},
+    {"name": "unit_name_bathtub", "value": "浴槽"},
+    {"name": "unit_name_pool", "value": "プール"},
+    {"name": "unit_name_snowflake", "value": "雪の結晶"},
+    {"name": "unit_name_soccerball", "value": "サッカーボール"},
+    {"name": "unit_name_elephant", "value": "象"},
+    {"name": "unit_name_whale", "value": "鯨"},
+    {"name": "unit_name_turtle", "value": "カメ"},
+    {"name": "unit_name_horse", "value": "ウマ"},
+    {"name": "unit_name_jet", "value": "ジェット機"},
+    {"name": "unit_name_lightbulb", "value": "電球"},
+    {"name": "unit_name_trainengine", "value": "機関車"},
+    {"name": "unit_name_floppy", "value": "フロッピー ディスク"},
+    {"name": "unit_name_cd", "value": "CD"},
+    {"name": "unit_name_dvd", "value": "DVD"},
+    {"name": "unit_name_battery", "value": "電池"},
+    {"name": "unit_name_banana", "value": "バナナ"},
+    {"name": "unit_name_cake", "value": "ケーキ"}
+]
 }

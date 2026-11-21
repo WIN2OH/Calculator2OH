@@ -11,10 +11,12 @@ export interface UnitDefinition {
   factor: number;
   // affine offset applied after scaling: value_in_base = value_in_unit * factor + offset
   offset: number;
+  // 趣味单位（whimsical）：仅用于「约等于」补充结果行展示，不出现在单位选择器
+  whim?: boolean;
 }
 
-function unit(key: string, factor: number, offset: number = 0): UnitDefinition {
-  return { key, factor, offset };
+function unit(key: string, factor: number, offset: number = 0, whim: boolean = false): UnitDefinition {
+  return { key, factor, offset, whim };
 }
 
 const lengthUnits: UnitDefinition[] = [
@@ -29,6 +31,9 @@ const lengthUnits: UnitDefinition[] = [
   unit('yd', 0.9144),
   unit('mi', 1609.344),
   unit('nmi', 1852),
+  unit('paperclip', 0.035052, 0, true),
+  unit('hand', 0.18669, 0, true),
+  unit('jumbojet', 76, 0, true)
 ];
 
 const areaUnits: UnitDefinition[] = [
@@ -42,6 +47,10 @@ const areaUnits: UnitDefinition[] = [
   unit('yd2', 0.83612736),
   unit('acre', 4046.8564224),
   unit('mi2', 2589988.110336),
+  unit('hand2', 0.012516104, 0, true),
+  unit('sheet', 0.06032246, 0, true),
+  unit('soccerfield', 10869.66, 0, true),
+  unit('castle', 100000, 0, true)
 ];
 
 const volumeUnits: UnitDefinition[] = [
@@ -57,6 +66,9 @@ const volumeUnits: UnitDefinition[] = [
   unit('gal', 0.003785411784),
   unit('in3', 1.6387064e-5),
   unit('ft3', 0.028316846592),
+  unit('coffeecup', 2.365882e-4, 0, true),
+  unit('bathtub', 0.3785412, 0, true),
+  unit('pool', 3750, 0, true)
 ];
 
 const weightUnits: UnitDefinition[] = [
@@ -68,6 +80,10 @@ const weightUnits: UnitDefinition[] = [
   unit('lb', 0.45359237),
   unit('st', 6.35029318),
   unit('ton', 907.18474),
+  unit('snowflake', 2e-6, 0, true),
+  unit('soccerball', 0.4325, 0, true),
+  unit('elephant', 4000, 0, true),
+  unit('whale', 90000, 0, true)
 ];
 
 const temperatureUnits: UnitDefinition[] = [
@@ -84,6 +100,9 @@ const energyUnits: UnitDefinition[] = [
   unit('wh', 3600),
   unit('kwh', 3.6e6),
   unit('btu', 1055.05585262),
+  unit('battery', 9000, 0, true),
+  unit('banana', 439614, 0, true),
+  unit('cake', 1046700, 0, true)
 ];
 
 const speedUnits: UnitDefinition[] = [
@@ -92,6 +111,9 @@ const speedUnits: UnitDefinition[] = [
   unit('mph', 0.44704),
   unit('knot', 0.5144444444444445),
   unit('fts', 0.3048),
+  unit('turtle', 0.0894, 0, true),
+  unit('horse', 20.115, 0, true),
+  unit('jet', 245.85, 0, true)
 ];
 
 const powerUnits: UnitDefinition[] = [
@@ -99,6 +121,9 @@ const powerUnits: UnitDefinition[] = [
   unit('kw', 1000),
   unit('mw', 1e6),
   unit('hp', 745.6998715822702),
+  unit('lightbulb', 60, 0, true),
+  unit('horsepower2', 745.7, 0, true),
+  unit('trainengine', 2982799.486329081, 0, true)
 ];
 
 const timeUnits: UnitDefinition[] = [
@@ -121,6 +146,9 @@ const dataUnits: UnitDefinition[] = [
   unit('mib', 1048576 * 8),
   unit('gb', 1e9),
   unit('gib', 1073741824 * 8),
+  unit('floppy', 1.47456e6 * 8, 0, true),
+  unit('cd', 700e6 * 8, 0, true),
+  unit('dvd', 4700e6 * 8, 0, true)
 ];
 
 const pressureUnits: UnitDefinition[] = [
@@ -153,12 +181,20 @@ export const UNIT_CATEGORIES: UnitCategory[] = [
   { key: 'angle', icon: $r('sys.symbol.triangleshape'), allowNegative: true, units: angleUnits },
 ];
 
+export interface UnitSuggestion {
+  key: string;
+  value: string;
+  /** 排序用：未取整换算值的 log10 量级（不进入显示） */
+  magnitude: number;
+}
+
 export interface UnitSnapshot {
   categoryKey: string;
   fromKey: string;
   toKey: string;
   input: string;
   output: string;
+  suggested: UnitSuggestion[];
 }
 
 export class UnitConverterEngine {
@@ -204,7 +240,56 @@ export class UnitConverterEngine {
       toKey: this.toUnitValue.key,
       input: this.inputValue,
       output: this.outputValue,
+      suggested: this.buildSuggested()
     };
+  }
+
+  /**
+   * 「约等于」补充结果（移植 UnitConverter::CalculateSuggested）：
+   * 除源/目标单位外逐个换算，按 |log10| 距离排序（贴近当前值数量级的在前），
+   * 数值按视口量级取 2/1/0 位小数并去尾零，四舍五入为 0 且类别不支持负数时跳过；
+   * 趣味（whim）单位单独排序后取第一个追加在末尾。
+   */
+  private buildSuggested(): UnitSuggestion[] {
+    const value = Number(this.inputValue);
+    const result: UnitSuggestion[] = [];
+    if (isNaN(value) || !isFinite(value)) return result;
+    const fromBase = value * this.fromUnitValue.factor + this.fromUnitValue.offset;
+    const normal: UnitSuggestion[] = [];
+    const whimsical: UnitSuggestion[] = [];
+    this.categoryValue.units.forEach((u: UnitDefinition) => {
+      if (u === this.fromUnitValue || u === this.toUnitValue) return;
+      const converted = (fromBase - u.offset) / u.factor;
+      if (!isFinite(converted) || converted === 0) return;
+      const abs = Math.abs(converted);
+      let decimals = 0;
+      if (abs < 100) decimals = 2;
+      else if (abs < 1000) decimals = 1;
+      let text = converted.toFixed(decimals);
+      if (text.includes('.')) {
+        text = text.replace(/0+$/, '').replace(/\.$/, '');
+      }
+      if (parseFloat(text) === 0 && !this.categoryValue.allowNegative) return;
+      const entry: UnitSuggestion = { key: u.key, value: text, magnitude: Math.log10(abs) };
+      if (u.whim === true) {
+        whimsical.push(entry);
+      } else {
+        normal.push(entry);
+      }
+    });
+    const byCloseness = (a: UnitSuggestion, b: UnitSuggestion): number => {
+      if (Math.abs(a.magnitude - b.magnitude) < 1e-12) {
+        return b.magnitude - a.magnitude;
+      }
+      return Math.abs(a.magnitude) - Math.abs(b.magnitude);
+    };
+    normal.sort(byCloseness);
+    whimsical.sort(byCloseness);
+    normal.forEach((e: UnitSuggestion) => result.push(e));
+    if (whimsical.length > 0) {
+      result.push(whimsical[0]);
+    }
+    return result;
   }
 
   selectCategory(key: string): void {
