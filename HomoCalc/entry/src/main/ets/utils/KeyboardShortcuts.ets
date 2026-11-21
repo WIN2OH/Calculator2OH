@@ -13,7 +13,8 @@ import { KeyCode } from '@kit.InputKit';
  *   Esc 清空（C）；Delete 清除当前项（CE）；F9 正负号（±）；
  * - r → 1/x，@ → √x，% → %，( ) 括号；
  * - Ctrl+M/MR/M+/M−/MC：Ctrl+M 存储、Ctrl+R 召回、Ctrl+P 加、Ctrl+Q 减、Ctrl+L 清除；
- * - Ctrl+H 切换历史面板。
+ * - Ctrl+H 切换历史面板；
+ * - Ctrl+加号/减号：等比例缩放窗口大小（2in1，对齐原版缩放快捷键的窗口化适配）。
  *
  * 返回 null 表示该键不属于计算器快捷键（含 Alt 组合键、编辑组合键等）。
  */
@@ -28,7 +29,7 @@ export function resolveShortcut(event: KeyEvent): string | null {
   const ctrl: boolean = event.getModifierKeyState ? event.getModifierKeyState(['ctrl']) : false;
   const code: number = event.keyCode;
 
-  // Ctrl 组合键：内存与历史面板
+  // Ctrl 组合键：内存与历史面板 + 窗口缩放
   if (ctrl) {
     switch (code) {
       case KeyCode.KEYCODE_M:
@@ -43,6 +44,12 @@ export function resolveShortcut(event: KeyEvent): string | null {
         return 'MC';
       case KeyCode.KEYCODE_H:
         return 'history';
+      case KeyCode.KEYCODE_NUMPAD_ADD:
+      case KeyCode.KEYCODE_PLUS:
+        return 'window-zoom-in';
+      case KeyCode.KEYCODE_NUMPAD_SUBTRACT:
+      case KeyCode.KEYCODE_MINUS:
+        return 'window-zoom-out';
       default:
         return null;
     }

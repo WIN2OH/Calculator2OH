@@ -1,3 +1,4 @@
+import { TIPS_NO_ARROW } from '../utils/Tips';
 import { groupDecimalDigits, groupRadixDigits } from '../model/NumberDisplay';
 import { resStr } from '../utils/ResourceText';
 import { HistorySheetContent } from './HistoryPanel';
@@ -104,7 +105,7 @@ export struct ProgrammerView {
     }
     .width(40)
     .onClick(() => onSelect())
-    .bindTips(tooltip)
+    .bindTips(tooltip, TIPS_NO_ARROW)
     .accessibilityText(label);
   }
 
@@ -489,7 +490,7 @@ export struct ProgrammerView {
           .fontColor($r('app.color.primary_text'))
           .padding({ left: 12, right: 12, top: 6, bottom: 6 })
           .onClick(() => this.onMemoryStore())
-          .bindTips($r('app.string.tooltip_mem_store'))
+          .bindTips($r('app.string.tooltip_mem_store'), TIPS_NO_ARROW)
           .accessibilityText(MEMORY_ACCESSIBILITY.store);
         if (!this.isDocked) {
           Text('M󰃛')
@@ -497,7 +498,7 @@ export struct ProgrammerView {
             .fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text'))
             .padding({ left: 12, right: 12, top: 6, bottom: 6 })
             .onClick(() => { if (this.hasMemory) this.onOpenMemoryPanel(); })
-            .bindTips($r('app.string.tooltip_mem_open'))
+            .bindTips($r('app.string.tooltip_mem_open'), TIPS_NO_ARROW)
             .accessibilityText(this.hasMemory ? MEMORY_ACCESSIBILITY.openPanel : MEMORY_ACCESSIBILITY.empty);
         }
       }

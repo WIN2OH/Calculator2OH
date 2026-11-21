@@ -1,3 +1,4 @@
+import { TIPS_NO_ARROW } from '../utils/Tips';
 @Component
 export struct HistoryPanel {
   @Prop sidePaneTab: string = 'history';
@@ -133,7 +134,7 @@ export struct HistoryPanel {
                 .fontColor([this.accentColor])
                 .padding({ right: 20, bottom: 16 })
                 .onClick(() => this.onClearHistory())
-                .bindTips($r('app.string.tooltip_clear_history'))
+                .bindTips($r('app.string.tooltip_clear_history'), TIPS_NO_ARROW)
                 .accessibilityText($r('app.string.a11y_history_clear_all'));
             }
             .width('100%');
@@ -154,7 +155,7 @@ export struct HistoryPanel {
                 .fontColor([this.accentColor])
                 .padding({ right: 20, bottom: 16 })
                 .onClick(() => this.onClearMemory())
-                .bindTips($r('app.string.tooltip_mem_clear'))
+                .bindTips($r('app.string.tooltip_mem_clear'), TIPS_NO_ARROW)
                 .accessibilityText($r('app.string.a11y_memory_clear_all'));
             }
             .width('100%');
@@ -283,7 +284,7 @@ export struct HistorySheetContent {
           .fontColor([(this.sidePaneTab === 'history' ? this.history.length > 0 : this.memoryStack.length > 0) ? this.accentColor : $r('app.color.muted_text')])
           .padding({ right: 20, bottom: 16 })
           .onClick(() => this.sidePaneTab === 'history' ? this.onClearHistory() : this.onClearMemory())
-          .bindTips(this.sidePaneTab === 'history' ? $r('app.string.tooltip_clear_history') : $r('app.string.tooltip_mem_clear'))
+          .bindTips(this.sidePaneTab === 'history' ? $r('app.string.tooltip_clear_history') : $r('app.string.tooltip_mem_clear'), TIPS_NO_ARROW)
           .accessibilityText(this.sidePaneTab === 'history' ? $r('app.string.a11y_history_clear_all') : $r('app.string.a11y_memory_clear_all'));
       }
       .width('100%');

@@ -1,3 +1,4 @@
+import { TIPS_NO_ARROW } from '../utils/Tips';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { DEFAULT_RATE_SOURCE_URL } from '../utils/CurrencyRateService';
 import { common, Want } from '@kit.AbilityKit';
@@ -186,7 +187,7 @@ export struct SettingsView {
       .width('100%')
       .padding({left:80})
       // 对齐原版：许可条款链接悬浮显示目标地址（ms-settings 页显示协议路径）
-      .bindTips(url === '' ? 'ms-settings:about' : url)
+      .bindTips(url === '' ? 'ms-settings:about' : url, TIPS_NO_ARROW)
       .onClick(() => {
         const context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
         if (url == '') {
@@ -395,7 +396,7 @@ export struct SettingsView {
               const context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
               startBrowsableAbility(context,'https://gitee.com/system_administrator/homocalc/issues/new');
             })
-            .bindTips('https://gitee.com/system_administrator/homocalc/issues/new');
+            .bindTips('https://gitee.com/system_administrator/homocalc/issues/new', TIPS_NO_ARROW);
 
           Text($r('app.string.settings_contribute'))
             .fontSize(14)

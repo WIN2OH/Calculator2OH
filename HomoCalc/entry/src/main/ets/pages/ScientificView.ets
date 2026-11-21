@@ -1,3 +1,4 @@
+import { TIPS_NO_ARROW } from '../utils/Tips';
 import { groupDecimalDigits } from '../model/NumberDisplay';
 import { HistorySheetContent } from './HistoryPanel';
 import { keyAccessibilityLabel, MEMORY_ACCESSIBILITY } from './A11yLabels';
@@ -427,11 +428,11 @@ export struct ScientificView {
       .padding({ left: 14, right: 14 });
 
       Row({ space: 4 }) {
-        Text('MC').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryClear()).bindTips($r('app.string.tooltip_mem_clear')).accessibilityText(MEMORY_ACCESSIBILITY.clear);
-        Text('MR').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryRecall()).bindTips($r('app.string.tooltip_mem_recall')).accessibilityText(MEMORY_ACCESSIBILITY.recall);
-        Text('M+').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor($r('app.color.primary_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryAdd()).bindTips($r('app.string.tooltip_mem_add')).accessibilityText(MEMORY_ACCESSIBILITY.add);
-        Text('M−').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor($r('app.color.primary_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemorySubtract()).bindTips($r('app.string.tooltip_mem_subtract')).accessibilityText(MEMORY_ACCESSIBILITY.subtract);
-        Text('MS').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor($r('app.color.primary_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryStore()).bindTips($r('app.string.tooltip_mem_store')).accessibilityText(MEMORY_ACCESSIBILITY.store);
+        Text('MC').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryClear()).bindTips($r('app.string.tooltip_mem_clear'), TIPS_NO_ARROW).accessibilityText(MEMORY_ACCESSIBILITY.clear);
+        Text('MR').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryRecall()).bindTips($r('app.string.tooltip_mem_recall'), TIPS_NO_ARROW).accessibilityText(MEMORY_ACCESSIBILITY.recall);
+        Text('M+').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor($r('app.color.primary_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryAdd()).bindTips($r('app.string.tooltip_mem_add'), TIPS_NO_ARROW).accessibilityText(MEMORY_ACCESSIBILITY.add);
+        Text('M−').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor($r('app.color.primary_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemorySubtract()).bindTips($r('app.string.tooltip_mem_subtract'), TIPS_NO_ARROW).accessibilityText(MEMORY_ACCESSIBILITY.subtract);
+        Text('MS').fontSize(14).width(this.isUltraWide ? 100 : undefined).fontColor($r('app.color.primary_text')).layoutWeight(this.isUltraWide ? 0 :1).textAlign(TextAlign.Center).onClick(() => this.onMemoryStore()).bindTips($r('app.string.tooltip_mem_store'), TIPS_NO_ARROW).accessibilityText(MEMORY_ACCESSIBILITY.store);
         Blank()
           .layoutWeight(1)
           .visibility(this.isUltraWide ? Visibility.Visible : Visibility.None)
@@ -442,7 +443,7 @@ export struct ScientificView {
             .layoutWeight(1)
             .textAlign(TextAlign.Center)
             .onClick(() => { if (this.hasMemory) this.onOpenMemoryPanel(); })
-            .bindTips($r('app.string.tooltip_mem_open'))
+            .bindTips($r('app.string.tooltip_mem_open'), TIPS_NO_ARROW)
             .accessibilityText(this.hasMemory ? MEMORY_ACCESSIBILITY.openPanel : MEMORY_ACCESSIBILITY.empty);
         }
       }

@@ -1,3 +1,4 @@
+import { TIPS_NO_ARROW } from '../utils/Tips';
 import { CalculatorEngine } from '../model/CalculatorEngine';
 import { ProgrammerEngine } from '../model/ProgrammerEngine';
 import { UnitConverterEngine, UNIT_CATEGORIES, UnitCategory, UnitSuggestion } from '../model/UnitConverterEngine';
@@ -364,6 +365,15 @@ struct Index {
 
   /** 按当前模式分发快捷键动作，返回是否已处理 */
   private dispatchShortcut(action: string): boolean {
+    // 窗口级快捷键：Ctrl+加号/减号 等比例缩放窗口（2in1），任何模式（含设置页）下均可用
+    if (action === 'window-zoom-in') {
+      this.windowZoom(1.1);
+      return true;
+    }
+    if (action === 'window-zoom-out') {
+      this.windowZoom(1 / 1.1);
+      return true;
+    }
     // 设置页与侧边栏打开时不响应计算器快捷键
     if (this.showSettings || this.showSideBar) {
       return false;
@@ -646,7 +656,7 @@ struct Index {
             .borderRadius(6)
             .backgroundColor(Color.Transparent)
             .onClick(() => this.toggleKeepOnTop())
-            .bindTips(this.keepOnTop ? $r('app.string.tooltip_exit_keep_on_top') : $r('app.string.tooltip_keep_on_top'))
+            .bindTips(this.keepOnTop ? $r('app.string.tooltip_exit_keep_on_top') : $r('app.string.tooltip_keep_on_top'), TIPS_NO_ARROW)
             .accessibilityText(this.keepOnTop ? $r('app.string.index_exit_keep_on_top') : $r('app.string.index_keep_on_top'));
           }
           Blank();
@@ -664,7 +674,7 @@ struct Index {
               .justifyContent(FlexAlign.Center)
               .backgroundColor(this.graphViewMode === 'graph' ? $r('app.color.accent_color') : $r('app.color.function_background'))
               .onClick(() => { this.graphViewMode = 'graph'; })
-              .bindTips($r('app.string.tooltip_switch_to_graph'))
+              .bindTips($r('app.string.tooltip_switch_to_graph'), TIPS_NO_ARROW)
               .accessibilityText($r('app.string.index_graph_view'));
 
               Text('fx')
@@ -678,7 +688,7 @@ struct Index {
                 .borderRadius(6)
                 .backgroundColor(this.graphViewMode === 'expression' ? $r('app.color.accent_color') : $r('app.color.function_background'))
                 .onClick(() => { this.graphViewMode = 'expression'; })
-                .bindTips($r('app.string.tooltip_switch_to_equation'))
+                .bindTips($r('app.string.tooltip_switch_to_equation'), TIPS_NO_ARROW)
                 .accessibilityText($r('app.string.index_expression_view'));
             }
             .borderRadius(6)
@@ -692,7 +702,7 @@ struct Index {
               .width(40)
               .textAlign(TextAlign.Center)
               .onClick(() => this.toggleHistoryPanel())
-              .bindTips($r('app.string.tooltip_history'));
+              .bindTips($r('app.string.tooltip_history'), TIPS_NO_ARROW);
           }
         }
         .height(54)
@@ -1093,6 +1103,40 @@ struct Index {
       this.isHistorySheetOpen = false;
     }
     this.applyKeepOnTopWindow();
+  }
+
+  /** Ctrl+加号/减号：2in1 下等比例缩放窗口大小（保持宽高比；受最小窗口 400×680 与屏幕尺寸钳制） */
+  private windowZoom(scaleStep: number): void {
+    if (deviceInfo.deviceType !== '2in1') {
+      return;
+    }
+    window.getLastWindow(this.getUIContext().getHostContext()).then((win: window.Window) => {
+      const rect = win.getWindowProperties().windowRect;
+      const disp = display.getDefaultDisplaySync();
+      // 最小尺寸与 EntryAbility.setWindowLimits 保持一致
+      const minScale = Math.max(400 / rect.width, 680 / rect.height);
+      const maxScale = Math.min(disp.width / rect.width, disp.height / rect.height);
+      let eff = scaleStep;
+      if (eff > 1) {
+        eff = Math.min(eff, maxScale);
+      } else {
+        eff = Math.max(eff, minScale);
+        if (eff > 1) {
+          // 已低于最小窗口限制：缩小请求不再反向放大窗口
+          return;
+        }
+      }
+      const newW = Math.round(rect.width * eff);
+      const newH = Math.round(rect.height * eff);
+      if (newW === rect.width && newH === rect.height) {
+        return;
+      }
+      win.resize(newW, newH).catch((_err: Error) => {
+        // 缩放失败（如系统限制）时忽略
+      });
+    }).catch((_err: Error) => {
+      // 窗口不可用时忽略
+    });
   }
 
   // 置顶简洁模式：窗口缩为屏幕最长边 1/5 的正方形并移至右上角，且窗口置顶；退出时恢复原尺寸、位置和层级

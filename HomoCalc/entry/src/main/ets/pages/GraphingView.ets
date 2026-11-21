@@ -1,3 +1,4 @@
+import { TIPS_NO_ARROW } from '../utils/Tips';
 import { FunctionPlotterEngine, Token } from '../model/FunctionPlotterEngine';
 import { resStr } from '../utils/ResourceText';
 import { common } from '@kit.AbilityKit';
@@ -166,7 +167,7 @@ struct EquationRow {
       .onClick(() => {
         if (!this.isReservedRow()) { this.onToggleVisible(this.item.id); }
       })
-      .bindTips(this.item.visible ? $r('app.string.tooltip_hide_equation') : $r('app.string.tooltip_show_equation'))
+      .bindTips(this.item.visible ? $r('app.string.tooltip_hide_equation') : $r('app.string.tooltip_show_equation'), TIPS_NO_ARROW)
       .accessibilityText(this.isReservedRow() || !this.item.visible ? $r('app.string.graph_a11y_show_function') : $r('app.string.graph_a11y_hide_function'));
       Flex({direction: FlexDirection.Row}){
         // 错误/删除
@@ -184,7 +185,7 @@ struct EquationRow {
           .fontSize(18)
           .fontColor([$r('app.color.muted_text')])
           .onClick(() => { this.onDelete(this.item.id); })
-          .bindTips($r('app.string.tooltip_remove_equation'))
+          .bindTips($r('app.string.tooltip_remove_equation'), TIPS_NO_ARROW)
           .accessibilityText($r('app.string.graph_a11y_delete_function'));
         Blank()
           .width(4);
@@ -1111,7 +1112,7 @@ export struct GraphingView {
     .backgroundColor(this.showGraphSettings ? $r('app.color.key_background') : Color.Transparent)
     .justifyContent(FlexAlign.Center)
     .onClick(() => { this.openGraphSettings(); })
-    .bindTips($r('app.string.tooltip_graph_settings'))
+    .bindTips($r('app.string.tooltip_graph_settings'), TIPS_NO_ARROW)
     .accessibilityText($r('app.string.graph_a11y_settings'));
   }
 
@@ -1159,7 +1160,7 @@ export struct GraphingView {
       else if (toolKey === 'share') { this.shareGraphImage(); }
     })
     .bindTips(toolKey === 'share' ? $r('app.string.tooltip_share')
-      : (this.traceMode ? $r('app.string.tooltip_stop_tracing') : $r('app.string.tooltip_start_tracing')))
+      : (this.traceMode ? $r('app.string.tooltip_stop_tracing') : $r('app.string.tooltip_start_tracing')), TIPS_NO_ARROW)
     .accessibilityText(this.canvasToolA11y(toolKey));
   }
 
@@ -1180,7 +1181,7 @@ export struct GraphingView {
     })
     // 重置按钮为移植新增控件（原版无对应按钮），提示沿用重置视图文案
     .bindTips(toolKey === 'reset' ? $r('app.string.graph_a11y_reset_view')
-      : (toolKey === 'zoom-in' ? $r('app.string.tooltip_zoom_in') : $r('app.string.tooltip_zoom_out')))
+      : (toolKey === 'zoom-in' ? $r('app.string.tooltip_zoom_in') : $r('app.string.tooltip_zoom_out')), TIPS_NO_ARROW)
     .accessibilityText(this.zoomA11y(toolKey));
   }
 
