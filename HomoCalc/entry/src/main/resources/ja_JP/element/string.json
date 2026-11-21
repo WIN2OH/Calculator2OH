@@ -20,6 +20,7 @@
     {"name": "memory_clear_all", "value": "すべてのメモリをクリア"},
     {"name": "a11y_open_sidebar", "value": "ナビゲーション メニューを開く"},
     {"name": "a11y_close_sidebar", "value": "ナビゲーション メニューを閉じる"},
+    {"name": "a11y_back", "value": "戻る"},
     {"name": "a11y_history_button", "value": "履歴"},
     {"name": "a11y_memory_panel", "value": "メモリのポップアップを開く"},
     {"name": "a11y_memory_empty", "value": "メモリは空です"},

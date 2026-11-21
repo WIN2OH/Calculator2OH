@@ -20,6 +20,7 @@
     {"name": "memory_clear_all", "value": "Clear all memory"},
     {"name": "a11y_open_sidebar", "value": "Open navigation menu"},
     {"name": "a11y_close_sidebar", "value": "Close navigation menu"},
+    {"name": "a11y_back", "value": "Back"},
     {"name": "a11y_history_button", "value": "History"},
     {"name": "a11y_memory_panel", "value": "Open memory panel"},
     {"name": "a11y_memory_empty", "value": "Memory is empty"},

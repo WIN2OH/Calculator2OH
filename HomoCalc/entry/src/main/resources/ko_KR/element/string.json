@@ -20,6 +20,7 @@
     {"name": "memory_clear_all", "value": "모든 메모리 지우기"},
     {"name": "a11y_open_sidebar", "value": "탐색 메뉴 열기"},
     {"name": "a11y_close_sidebar", "value": "탐색 메뉴 닫기"},
+    {"name": "a11y_back", "value": "뒤로"},
     {"name": "a11y_history_button", "value": "기록"},
     {"name": "a11y_memory_panel", "value": "메모리 패널 열기"},
     {"name": "a11y_memory_empty", "value": "메모리가 비어 있습니다"},

@@ -580,25 +580,53 @@ struct Index {
       Stack() {
       Row() {
       Column() {
-        Row({space:8}){
+        Row({ space: 8 }) {
+          if (this.showSettings) {
+            // 设置页是独立页面：2in1 下返回按钮置于标题栏图标左侧、贴窗口左上角
+            Row() {
+              SymbolGlyph($r('sys.symbol.chevron_left'))
+                .fontSize(18)
+                .fontColor([$r('app.color.secondary_text')]);
+            }
+            .justifyContent(FlexAlign.Center)
+            .width(32)
+            .height(28)
+            .borderRadius(6)
+            .onClick(() => { this.exitSettings(); })
+            .accessibilityText($r('app.string.a11y_back'));
+          }
           Image($r('app.media.foreground'))
             .height(24)
-            .width(24)
+            .width(24);
           Text($r('app.string.EntryAbility_label'))
-            .width('100%')
+            .layoutWeight(1)
             .textAlign(TextAlign.Start)
         }
         .visibility(deviceInfo.deviceType == '2in1' && !this.keepOnTop ? Visibility.Visible : Visibility.None)
-        .padding({left:20,top:8})
+        .padding({ left: this.showSettings ? 6 : 20, top: 8 })
         Row() {
-          Text('󰄿')
-            .fontSize(24)
-            .fontColor($r('app.color.secondary_text'))
+          if (this.showSettings && !this.keepOnTop && deviceInfo.deviceType != '2in1') {
+            // 设置页（手机/平板）：左上角模式切换改为返回按钮，返回进入前的模式
+            Row() {
+              SymbolGlyph($r('sys.symbol.chevron_left'))
+                .fontSize(22)
+                .fontColor([$r('app.color.secondary_text')]);
+            }
+            .justifyContent(FlexAlign.Center)
             .width(36)
-            .textAlign(TextAlign.Center)
-            .onClick(() => { this.showSideBar = !this.showSideBar; })
-            .accessibilityText(this.showSideBar ? $r('app.string.a11y_close_sidebar') : $r('app.string.a11y_open_sidebar'))
-            .visibility(this.keepOnTop ? Visibility.None : Visibility.Visible);
+            .height(30)
+            .borderRadius(6)
+            .onClick(() => { this.exitSettings(); })
+            .accessibilityText($r('app.string.a11y_back'));
+          } else if (!this.showSettings && !this.keepOnTop) {
+            Text('󰄿')
+              .fontSize(24)
+              .fontColor($r('app.color.secondary_text'))
+              .width(36)
+              .textAlign(TextAlign.Center)
+              .onClick(() => { this.showSideBar = !this.showSideBar; })
+              .accessibilityText(this.showSideBar ? $r('app.string.a11y_close_sidebar') : $r('app.string.a11y_open_sidebar'));
+          }
           Text(this.showSettings ? $r('app.string.settings_title') : (this.currentMode === MODE_CURRENCY ? $r('app.string.mode_currency') : (this.currentMode === MODE_CONVERTER ? this.currentUnitCategoryLabel() : this.currentModeLabel())))
             .fontSize(20)
             .fontWeight(FontWeight.Medium)
@@ -1309,6 +1337,12 @@ struct Index {
     this.showModeMenu = false;
     this.showHistoryPanel = false;
     this.persistUiState();
+  }
+
+  /** 关闭设置页：设置页为独立覆盖页，返回即回到进入前的模式（模式状态未变） */
+  private exitSettings(): void {
+    this.showSettings = false;
+    this.showSideBar = false;
   }
 
   private handleProgrammerKey(label: string, kind: string): void {

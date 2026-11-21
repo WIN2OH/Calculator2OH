@@ -20,6 +20,7 @@
     {"name": "memory_clear_all", "value": "Gesamten Speicher löschen"},
     {"name": "a11y_open_sidebar", "value": "Navigationsmenü öffnen"},
     {"name": "a11y_close_sidebar", "value": "Navigationsmenü schließen"},
+    {"name": "a11y_back", "value": "Zurück"},
     {"name": "a11y_history_button", "value": "Verlauf"},
     {"name": "a11y_memory_panel", "value": "Speicher-Flyout öffnen"},
     {"name": "a11y_memory_empty", "value": "Speicher ist leer"},

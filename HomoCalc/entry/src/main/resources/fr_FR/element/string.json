@@ -20,6 +20,7 @@
     {"name": "memory_clear_all", "value": "Effacer toute la mémoire"},
     {"name": "a11y_open_sidebar", "value": "Ouvrir le menu de navigation"},
     {"name": "a11y_close_sidebar", "value": "Fermer le menu de navigation"},
+    {"name": "a11y_back", "value": "Retour"},
     {"name": "a11y_history_button", "value": "Historique"},
     {"name": "a11y_memory_panel", "value": "Ouvrir le volet de mémoire"},
     {"name": "a11y_memory_empty", "value": "La mémoire est vide"},
