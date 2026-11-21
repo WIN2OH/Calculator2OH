@@ -283,6 +283,13 @@ export struct SettingsView {
             .width('100%')
             .padding({ left: 32, right: 16, top: 8, bottom: 8 });
 
+          Text($r('app.string.mode_currency'))
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.muted_text'))
+            .width('100%')
+            .padding({ left: 20, top: 24, bottom: 8 });
+
           // 汇率更新源 expander：自定义货币在线汇率数据地址
           Column() {
             ExpanderHeader({
