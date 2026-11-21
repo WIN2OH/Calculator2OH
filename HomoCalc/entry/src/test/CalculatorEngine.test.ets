@@ -7,7 +7,8 @@ export default function calculatorEngineTest() {
       const engine = new CalculatorEngine();
       engine.press('1');
       engine.pressScientific('sinh');
-      expect(engine.getSnapshot().display).assertEqual('0.0174541786');
+      // 双曲函数不做角度换算，sinh(1) 直接按弧度计算
+      expect(engine.getSnapshot().display).assertEqual('1.1752011936438');
       engine.press('3');
       engine.pressScientific('floor');
       expect(engine.getSnapshot().display).assertEqual('3');
@@ -48,7 +49,7 @@ export default function calculatorEngineTest() {
       engine.setAngleMode('RAD');
       engine.press('1');
       engine.pressScientific('sin⁻¹');
-      expect(engine.getSnapshot().display).assertEqual('1.5707963268');
+      expect(engine.getSnapshot().display).assertEqual('1.5707963267949');
     });
 
     it('supports gradian mode', 0, () => {
@@ -121,7 +122,7 @@ export default function calculatorEngineTest() {
     it('supports mathematical constants', 0, () => {
       const engine = new CalculatorEngine();
       engine.pressScientific('π');
-      expect(engine.getSnapshot().display).assertEqual('3.1415926536');
+      expect(engine.getSnapshot().display).assertEqual('3.14159265358979');
     });
 
     it('adds operands and records history', 0, () => {
@@ -434,7 +435,7 @@ export default function calculatorEngineTest() {
       reciprocal.press('2');
       reciprocal.pressScientific('1/x');
       reciprocal.press('=');
-      expect(reciprocal.getSnapshot().display).assertEqual('0.0833333333');
+      expect(reciprocal.getSnapshot().display).assertEqual('0.0833333333333333');
     });
 
     it('reports an error for unbalanced leftover tokens', 0, () => {
@@ -505,7 +506,7 @@ export default function calculatorEngineTest() {
       engine.press('×');
       engine.press('2');
       engine.press('=');
-      expect(engine.getSnapshot().display).assertEqual('6.2831853072');
+      expect(engine.getSnapshot().display).assertEqual('6.28318530717959');
     });
 
     it('records a unary calculation when equals is pressed', 0, () => {
@@ -580,7 +581,7 @@ export default function calculatorEngineTest() {
       engine.pressScientific('sin');
       const snapshot = engine.getSnapshot();
       expect(snapshot.expression).assertEqual('sin(6)');
-      expect(snapshot.display).assertEqual('0.1045284633');
+      expect(snapshot.display).assertEqual('0.104528463267653');
       engine.pressScientific('x²');
       expect(engine.getSnapshot().expression).assertEqual('x²(sin(6))');
     });
@@ -597,6 +598,63 @@ export default function calculatorEngineTest() {
       const snapshot = engine.getSnapshot();
       expect(snapshot.expression).assertEqual('');
       expect(snapshot.history[0]).assertEqual('5 + sin(30) = 5.5');
+    });
+
+    it('uses scientific notation instead of collapsing tiny results to zero', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('1');
+      engine.press('÷');
+      engine.press('1');
+      for (let i = 0; i < 11; i++) engine.press('0');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('1e-11');
+    });
+
+    it('switches values below 1e-6 to scientific notation', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('1');
+      engine.press('÷');
+      engine.press('1');
+      for (let i = 0; i < 7; i++) engine.press('0');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('1e-7');
+    });
+
+    it('switches huge results to scientific notation', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('1');
+      for (let i = 0; i < 14; i++) engine.press('0');
+      engine.press('×');
+      engine.press('1');
+      engine.press('0');
+      engine.press('0');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('1e+16');
+    });
+
+    it('keeps 15 significant digits for repeating decimals', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.press('2');
+      engine.press('÷');
+      engine.press('7');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('3.14285714285714');
+    });
+
+    it('preserves exact integers up to 2^53-1', 0, () => {
+      const engine = new CalculatorEngine();
+      for (const digit of ['9', '0', '0', '7', '1', '9', '9', '2', '5', '4', '7', '4', '0', '9', '9', '1']) {
+        engine.press(digit);
+      }
+      expect(engine.getSnapshot().display).assertEqual('9007199254740991');
+    });
+
+    it('shows full precision when F-E notation is enabled', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressScientific('π');
+      engine.toggleScientificNotation();
+      expect(engine.getSnapshot().display).assertEqual('3.14159265358979e+0');
     });
   });
 }

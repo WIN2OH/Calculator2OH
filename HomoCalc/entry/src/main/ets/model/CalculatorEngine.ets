@@ -14,6 +14,29 @@ export interface CalculatorSnapshot {
 type UnaryOp = (value: number) => number;
 type BinaryOp = (left: number, right: number) => number;
 
+// 显示层精度：double 保证约 15~17 位十进制有效数字，取 15 位以消除 IEEE754 尾数
+const DISPLAY_SIG_DIGITS: number = 15;
+// 超出该量级改用科学计数法，避免小数位被抹成 0（如 1e-11 → 0）或整数位溢出
+const PLAIN_MIN_MAGNITUDE: number = 1e-6;
+const PLAIN_MAX_MAGNITUDE: number = 1e15;
+// 整数在 2^53-1 以内可精确表示，优先按整数原样显示
+const MAX_SAFE_INTEGER_DISPLAY: number = 9007199254740991;
+
+// 去掉小数末尾多余的 0 与孤立的小数点
+function trimPlainDecimal(text: string): string {
+  if (text.indexOf('.') < 0) return text;
+  const trimmed: string = text.replace(/0+$/, '');
+  return trimmed.endsWith('.') ? trimmed.substring(0, trimmed.length - 1) : trimmed;
+}
+
+// 只裁剪科学计数法的尾数部分，指数原样保留
+function trimExponentialText(text: string): string {
+  const exponentIndex: number = text.indexOf('e');
+  if (exponentIndex < 0) return trimPlainDecimal(text);
+  const mantissa: string = trimPlainDecimal(text.substring(0, exponentIndex));
+  return mantissa + text.substring(exponentIndex);
+}
+
 // 表达式模式二元运算符优先级，由低到高，对齐 Windows Calculator 的 NPrecedenceOfOp
 const EXPR_PRECEDENCE_LEVELS: string[][] = [
   ['+', '−'],
@@ -819,13 +842,19 @@ export class CalculatorEngine {
 
   private format(value: number): string {
     if (!isFinite(value)) return 'ERR_INVALID_INPUT';
-    if (this.scientificNotationValue && value !== 0) return value.toExponential(6);
-    if (Number.isInteger(value)) return value.toString();
-    // 15位有效数字消除 IEEE754 浮点尾数（0.1+0.2=0.30000000000000004 → 0.3）
-    const p = parseFloat(value.toPrecision(15));
-    if (Number.isInteger(p)) return p.toString();
-    const s = p.toFixed(10);
-    return s.replace(/0+$/, '').replace(/\.$/, '');
+    if (value === 0) return '0';
+    if (this.scientificNotationValue) {
+      return trimExponentialText(value.toExponential(DISPLAY_SIG_DIGITS - 1));
+    }
+    const magnitude: number = Math.abs(value);
+    // 安全范围内的整数原样输出，避免 1e+15 这类无谓改写
+    if (Number.isInteger(value) && magnitude <= MAX_SAFE_INTEGER_DISPLAY) return value.toString();
+    // 过小或过大改用科学计数法，修复小数位被截成 0 与大数精度丢失
+    if (magnitude < PLAIN_MIN_MAGNITUDE || magnitude >= PLAIN_MAX_MAGNITUDE) {
+      return trimExponentialText(value.toExponential(DISPLAY_SIG_DIGITS - 1));
+    }
+    // 15 位有效数字消除 IEEE754 尾数（0.1+0.2=0.30000000000000004 → 0.3）
+    return trimPlainDecimal(value.toPrecision(DISPLAY_SIG_DIGITS));
   }
 
 }
