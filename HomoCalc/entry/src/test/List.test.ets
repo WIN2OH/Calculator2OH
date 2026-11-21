@@ -1,4 +1,5 @@
 import calculatorEngineTest from './CalculatorEngine.test';
+import decimalTest from './Decimal.test';
 import unitConverterEngineTest from './UnitConverterEngine.test';
 import dateCalcEngineTest from './DateCalcEngine.test';
 import programmerEngineTest from './ProgrammerEngine.test';
@@ -7,6 +8,7 @@ import functionPlotterEngineTest from './FunctionPlotterEngine.test';
 
 export default function testsuite() {
   calculatorEngineTest();
+  decimalTest();
   unitConverterEngineTest();
   dateCalcEngineTest();
   programmerEngineTest();

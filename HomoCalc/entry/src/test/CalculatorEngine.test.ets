@@ -656,5 +656,51 @@ export default function calculatorEngineTest() {
       engine.toggleScientificNotation();
       expect(engine.getSnapshot().display).assertEqual('3.14159265358979e+0');
     });
+
+    it('keeps chained division exact (1/3*3 returns 1)', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('1');
+      engine.press('÷');
+      engine.press('3');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('0.333333333333333');
+      engine.press('×');
+      engine.press('3');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('1');
+    });
+
+    it('keeps inline chaining exact (1/3*3 without equals)', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('1');
+      engine.press('÷');
+      engine.press('3');
+      engine.press('×');
+      engine.press('3');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('1');
+    });
+
+    it('multiplies decimal operands exactly', 0, () => {
+      const engine = new CalculatorEngine();
+      for (const key of ['1', '.', '0', '0', '5', '×', '1', '0', '0', '=']) engine.press(key);
+      expect(engine.getSnapshot().display).assertEqual('100.5');
+    });
+
+    it('adds decimal operands exactly', 0, () => {
+      const engine = new CalculatorEngine();
+      for (const key of ['2', '.', '6', '7', '5', '+', '0', '.', '0', '0', '5', '=']) engine.press(key);
+      expect(engine.getSnapshot().display).assertEqual('2.68');
+    });
+
+    it('evaluates parenthesised decimals exactly', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressParenthesis(true);
+      for (const key of ['0', '.', '1', '+', '0', '.', '2']) engine.press(key);
+      engine.pressParenthesis(false);
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('0.3');
+      expect(engine.getSnapshot().history[0]).assertEqual('( 0.1 + 0.2 ) = 0.3');
+    });
   });
 }
