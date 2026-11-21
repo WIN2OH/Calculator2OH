@@ -295,12 +295,13 @@
     {"name": "unit_name_banana", "value": "bananas"},
     {"name": "unit_name_cake", "value": "slices of cake"},
     {"name": "permission_internet_reason", "value": "Network access is required to update exchange rates online"},
-    {"name": "currency_refresh", "value": "Refresh rates"},
+        {"name": "currency_refresh", "value": "Update rates"},
     {"name": "currency_refresh_ok", "value": "Rates updated"},
     {"name": "currency_refresh_fail", "value": "Failed to update rates"},
     {"name": "settings_rate_source", "value": "Exchange rate source"},
     {"name": "settings_rate_source_desc", "value": "Customize the online currency rate data URL returning USD-based rates"},
     {"name": "settings_rate_source_save", "value": "Save"},
-    {"name": "settings_rate_source_reset", "value": "Reset to default"}
+    {"name": "settings_rate_source_reset", "value": "Reset to default"},
+    {"name": "currency_data_charges", "value": "Data charges may apply."}
   ]
 }

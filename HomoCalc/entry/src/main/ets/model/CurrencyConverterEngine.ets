@@ -216,12 +216,13 @@ export class CurrencyConverterEngine {
    * 获取格式化的更新时间戳
    */
   getFormattedTimestamp(): string {
+    // 原版格式：2023/8/29 9:21（月/日/时不补零）
     const date = new Date(this.snapshotUpdatedAtValue);
     const y = date.getFullYear();
-    const m = (date.getMonth() + 1).toString().padStart(2, '0');
-    const d = date.getDate().toString().padStart(2, '0');
-    const h = date.getHours().toString().padStart(2, '0');
+    const m = (date.getMonth() + 1).toString();
+    const d = date.getDate().toString();
+    const h = date.getHours().toString();
     const min = date.getMinutes().toString().padStart(2, '0');
-    return `${y}-${m}-${d} ${h}:${min}`;
+    return `${y}/${m}/${d} ${h}:${min}`;
   }
 }

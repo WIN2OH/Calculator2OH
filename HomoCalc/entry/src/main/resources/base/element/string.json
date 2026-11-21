@@ -295,12 +295,13 @@
     {"name": "unit_name_banana", "value": "香蕉"},
     {"name": "unit_name_cake", "value": "蛋糕"},
     {"name": "permission_internet_reason", "value": "货币汇率在线更新需要访问网络"},
-    {"name": "currency_refresh", "value": "刷新汇率"},
+        {"name": "currency_refresh", "value": "更新汇率"},
     {"name": "currency_refresh_ok", "value": "汇率已更新"},
     {"name": "currency_refresh_fail", "value": "汇率更新失败"},
     {"name": "settings_rate_source", "value": "汇率更新源"},
     {"name": "settings_rate_source_desc", "value": "自定义货币汇率在线数据地址，返回以 USD 为基准的汇率 JSON"},
     {"name": "settings_rate_source_save", "value": "保存"},
-    {"name": "settings_rate_source_reset", "value": "恢复默认"}
+    {"name": "settings_rate_source_reset", "value": "恢复默认"},
+    {"name": "currency_data_charges", "value": "可能会收取数据费用。"}
   ]
 }

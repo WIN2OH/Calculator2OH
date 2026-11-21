@@ -295,12 +295,13 @@
     {"name": "unit_name_banana", "value": "バナナ"},
     {"name": "unit_name_cake", "value": "ケーキ"},
     {"name": "permission_internet_reason", "value": "オンライン為替レートの更新にはネットワークアクセスが必要です"},
-    {"name": "currency_refresh", "value": "為替レートを更新"},
+        {"name": "currency_refresh", "value": "為替レートを更新"},
     {"name": "currency_refresh_ok", "value": "レートを更新しました"},
     {"name": "currency_refresh_fail", "value": "レートの更新に失敗しました"},
     {"name": "settings_rate_source", "value": "為替レート取得元"},
     {"name": "settings_rate_source_desc", "value": "オンライン為替データの URL をカスタマイズ"},
     {"name": "settings_rate_source_save", "value": "保存"},
-    {"name": "settings_rate_source_reset", "value": "デフォルトに戻す"}
+    {"name": "settings_rate_source_reset", "value": "デフォルトに戻す"},
+    {"name": "currency_data_charges", "value": "データ通信料がかかる場合があります。"}
   ]
 }

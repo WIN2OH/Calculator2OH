@@ -295,12 +295,13 @@
     {"name": "unit_name_banana", "value": "bananes"},
     {"name": "unit_name_cake", "value": "parts de gâteau"},
     {"name": "permission_internet_reason", "value": "L'accès au réseau est requis pour la mise à jour des taux de change"},
-    {"name": "currency_refresh", "value": "Actualiser les taux"},
+        {"name": "currency_refresh", "value": "Mettre à jour les taux"},
     {"name": "currency_refresh_ok", "value": "Taux mis à jour"},
     {"name": "currency_refresh_fail", "value": "Échec de la mise à jour des taux"},
     {"name": "settings_rate_source", "value": "Source des taux de change"},
     {"name": "settings_rate_source_desc", "value": "Personnalisez l'URL des données de taux en ligne"},
     {"name": "settings_rate_source_save", "value": "Enregistrer"},
-    {"name": "settings_rate_source_reset", "value": "Réinitialiser"}
+    {"name": "settings_rate_source_reset", "value": "Réinitialiser"},
+    {"name": "currency_data_charges", "value": "Des frais de données peuvent s'appliquer."}
   ]
 }

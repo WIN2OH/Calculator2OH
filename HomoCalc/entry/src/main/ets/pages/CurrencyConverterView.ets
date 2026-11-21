@@ -179,28 +179,27 @@ export struct CurrencyConverterView {
     Column({ space: 4 }) {
       Divider().color($r('app.color.divider_color')).strokeWidth(1).width('100%');
 
-      Row({ space: 8 }) {
-        Text(`1 ${this.fromCurrencyInfo().code} = ${this.engine.formatExchangeRate(this.engine.getExchangeRate())} ${this.toCurrencyInfo().code}`)
-          .fontSize(14)
-          .fontColor($r('app.color.secondary_text'));
-        Blank();
-        Text($r('app.string.currency_updated_at', this.currencyUpdatedAt))
+      Text(`1 ${this.fromCurrencyInfo().code} = ${this.engine.formatExchangeRate(this.engine.getExchangeRate())} ${this.toCurrencyInfo().code}`)
+        .fontSize(14)
+        .fontColor($r('app.color.secondary_text'))
+        .width('100%');
+
+      Text($r('app.string.currency_updated_at', this.currencyUpdatedAt))
+        .fontSize(12)
+        .fontColor(this.isRateOld ? '#FF3B30' : $r('app.color.muted_text'))
+        .fontWeight(this.isRateOld ? FontWeight.Bold : FontWeight.Regular)
+        .width('100%');
+
+      // 更新汇率（蓝色链接） + 可能会收取数据费用，对齐原版布局
+      Row({ space: 4 }) {
+        Text($r('app.string.currency_refresh'))
           .fontSize(12)
-          .fontColor(this.isRateOld ? '#FF3B30' : $r('app.color.muted_text'))
-          .fontWeight(this.isRateOld ? FontWeight.Bold : FontWeight.Regular);
-        // 在线更新汇率：按设置页的更新源拉取
-        Row() {
-          SymbolGlyph($r('sys.symbol.arrow_counterclockwise'))
-            .fontSize(14)
-            .fontColor([this.isRefreshing ? $r('app.color.muted_text') : $r('app.color.secondary_text')]);
-        }
-        .width(28)
-        .height(28)
-        .borderRadius(6)
-        .justifyContent(FlexAlign.Center)
-        .enabled(!this.isRefreshing)
-        .onClick(() => { this.onRefreshRates(); })
-        .accessibilityText($r('app.string.currency_refresh'));
+          .fontColor(this.isRefreshing ? $r('app.color.muted_text') : $r('app.color.accent_color'))
+          .onClick(() => { if (!this.isRefreshing) { this.onRefreshRates(); } })
+          .accessibilityText($r('app.string.currency_refresh'));
+        Text($r('app.string.currency_data_charges'))
+          .fontSize(12)
+          .fontColor($r('app.color.muted_text'));
       }
       .width('100%');
 
