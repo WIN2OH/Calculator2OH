@@ -1762,7 +1762,7 @@ export struct GraphingView {
       Text(kind === 'scientific' ? this.keyboardDisplayLabel(label) : label)
         .fontSize(kind === 'enter' ? 20 : 16)
         .padding(kind === 'enter' ? 0 : { left: 8, right: 8, top: 10, bottom: 10 })
-        .minFontSize(16)
+        .minFontSize(10)
         .maxFontSize(24)
         .fontWeight(kind === 'number' ? FontWeight.Normal : FontWeight.Medium)
         .fontColor(kind === 'enter' ? Color.White : (kind === 'second' && this.secondActive ? Color.White : $r('app.color.primary_text')));
@@ -1796,7 +1796,7 @@ export struct GraphingView {
             Column() {
               this.graphCanvas();
             }
-            .width('65%')
+            .width('68%')
             .height('100%');
 
             Column() {
@@ -1810,7 +1810,7 @@ export struct GraphingView {
               this.categoryRow();
               this.scientificKeyboard();
             }
-            .width('35%')
+            .width('32%')
             .height('100%')
             .backgroundColor(Color.Transparent)
           }
