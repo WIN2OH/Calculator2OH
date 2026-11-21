@@ -14,7 +14,7 @@ import { KeyCode } from '@kit.InputKit';
  * - r → 1/x，@ → √x，% → %，( ) 括号；
  * - Ctrl+M/MR/M+/M−/MC：Ctrl+M 存储、Ctrl+R 召回、Ctrl+P 加、Ctrl+Q 减、Ctrl+L 清除；
  * - Ctrl+H 切换历史面板；
- * - Ctrl+加号/减号：等比例缩放窗口大小（2in1，对齐原版缩放快捷键的窗口化适配）。
+ * - Ctrl+加号/减号：绘图模式画布视口缩放（对齐原版 GraphingCalculator 缩放按钮快捷键）。
  *
  * 返回 null 表示该键不属于计算器快捷键（含 Alt 组合键、编辑组合键等）。
  */
@@ -29,7 +29,7 @@ export function resolveShortcut(event: KeyEvent): string | null {
   const ctrl: boolean = event.getModifierKeyState ? event.getModifierKeyState(['ctrl']) : false;
   const code: number = event.keyCode;
 
-  // Ctrl 组合键：内存与历史面板 + 窗口缩放
+  // Ctrl 组合键：内存与历史面板 + 绘图画布缩放
   if (ctrl) {
     switch (code) {
       case KeyCode.KEYCODE_M:
@@ -46,10 +46,10 @@ export function resolveShortcut(event: KeyEvent): string | null {
         return 'history';
       case KeyCode.KEYCODE_NUMPAD_ADD:
       case KeyCode.KEYCODE_PLUS:
-        return 'window-zoom-in';
+        return 'graph-zoom-in';
       case KeyCode.KEYCODE_NUMPAD_SUBTRACT:
       case KeyCode.KEYCODE_MINUS:
-        return 'window-zoom-out';
+        return 'graph-zoom-out';
       default:
         return null;
     }

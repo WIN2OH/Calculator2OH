@@ -203,6 +203,8 @@ export struct GraphingView {
   @Prop isDocked: boolean = false;
   @Prop viewMode: string = 'graph'; // 'graph' | 'expression'
   onToggleViewMode: (mode: string) => void = (_mode: string) => {};
+  /** 缩放命令通道：Index 生成唯一请求串（'in-序号'/'out-序号'），@Watch 触发画布缩放 */
+  @Prop @Watch('onZoomRequest') zoomRequest: string = '';
   @State equations: EquationItem[] = [];
   @State activeEquationId: number = 0;
   @State secondActive: boolean = false; // 2nd 功能键（预留）
@@ -813,6 +815,49 @@ export struct GraphingView {
     this.drawGraph();
   }
 
+  /** Ctrl+加/减号命令到达：按请求串中的方向执行画布缩放（@Watch 回调） */
+  private onZoomRequest(): void {
+    if (this.zoomRequest.startsWith('out')) {
+      this.zoomOut();
+    } else if (this.zoomRequest.startsWith('in')) {
+      this.zoomIn();
+    }
+  }
+
+  /**
+   * 以世界坐标锚点缩放视口，锚点位置缩放前后保持不动（对应原版 Grapher::ScaleRange）。
+   * scale > 1 视野范围缩小（放大画面），scale < 1 视野范围扩大（缩小画面）。
+   */
+  private scaleRange(anchorX: number, anchorY: number, scale: number): void {
+    const vp = this.viewport;
+    if (this.canvasWidth === 0 || this.canvasHeight === 0 || scale <= 0 || !isFinite(scale)) return;
+    // 锚点在当前视口中的相对位置（横向从左起，纵向从下起）
+    const fx = (anchorX - vp.xMin) / (vp.xMax - vp.xMin);
+    const fy = (vp.yMax - anchorY) / (vp.yMax - vp.yMin);
+    const xRange = (vp.xMax - vp.xMin) / scale;
+    const yRange = (vp.yMax - vp.yMin) / scale;
+    this.viewport = new Viewport(
+      anchorX - fx * xRange, anchorX - fx * xRange + xRange,
+      anchorY - fy * yRange, anchorY - fy * yRange + yRange
+    );
+    this.drawGraph();
+  }
+
+  /** 鼠标滚轮缩放：以指针位置为锚点，带阻尼（对齐原版 Grapher::OnPointerWheelChanged） */
+  private handleGraphAxis(event: AxisEvent): void {
+    const raw = event.getVerticalAxisValue();
+    if (raw === 0) return;
+    // 原版阻尼系数：scale = 1 + |delta|/120 × 0.15（delta 以 120 为一格）
+    let scale = 1 + (Math.abs(raw) / 120) * 0.15;
+    if (raw < 0) {
+      // 滚轮向前（远离用户）→ 放大；ArkUI 纵向轴值向下滚动为正
+      scale = 1 / scale;
+    }
+    const anchorX = this.screenToWorldX(event.x);
+    const anchorY = this.screenToWorldY(event.y);
+    this.scaleRange(anchorX, anchorY, scale);
+  }
+
   // ============ 绘图选项设置逻辑 ============
 
   /** 是否使用深色图形配色（跟随应用主题且应用处于深色） */
@@ -1027,6 +1072,7 @@ export struct GraphingView {
         )
         // 追踪：鼠标 hover/移动控制指针；追踪模式下点击画布退出
         .onMouse((event: MouseEvent) => this.handleGraphMouse(event))
+        .onAxisEvent((event: AxisEvent) => this.handleGraphAxis(event))
         // 追踪：触摸按下/移动显示最近点；追踪模式下移动指针
         .onTouch((event: TouchEvent) => this.handleGraphTouch(event))
         .onHover((isHover: boolean) => {

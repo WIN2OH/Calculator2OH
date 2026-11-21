@@ -108,6 +108,9 @@ struct Index {
   @State showFuncFlyout: boolean = false;
   @State showModeMenu: boolean = false;
   @State graphViewMode: string = 'graph';
+  /** 绘图缩放命令通道：Ctrl+加/减号 → 生成唯一请求字符串（含方向）触发 GraphingView @Watch */
+  @State graphZoomRequest: string = '';
+  private graphZoomSeq: number = 0;
   @State progDisplay: string = '0';
   @State progExpression: string = '';
   @State progHistory: string[] = [];
@@ -365,15 +368,6 @@ struct Index {
 
   /** 按当前模式分发快捷键动作，返回是否已处理 */
   private dispatchShortcut(action: string): boolean {
-    // 窗口级快捷键：Ctrl+加号/减号 等比例缩放窗口（2in1），任何模式（含设置页）下均可用
-    if (action === 'window-zoom-in') {
-      this.windowZoom(1.1);
-      return true;
-    }
-    if (action === 'window-zoom-out') {
-      this.windowZoom(1 / 1.1);
-      return true;
-    }
     // 设置页与侧边栏打开时不响应计算器快捷键
     if (this.showSettings || this.showSideBar) {
       return false;
@@ -382,6 +376,8 @@ struct Index {
       case MODE_STANDARD:
       case MODE_SCIENTIFIC:
         return this.dispatchCalcShortcut(action);
+      case MODE_GRAPHING:
+        return this.dispatchGraphShortcut(action);
       case MODE_PROGRAMMER:
         return this.dispatchProgrammerShortcut(action);
       case MODE_CONVERTER:
@@ -724,7 +720,7 @@ struct Index {
           })
           .layoutWeight(1)
         } else if (this.currentMode === MODE_GRAPHING) {
-        GraphingView({ isDocked: this.isDocked, viewMode: this.graphViewMode, appTheme: this.appTheme, onToggleViewMode: (mode: string) => { this.graphViewMode = mode; } })
+        GraphingView({ isDocked: this.isDocked, viewMode: this.graphViewMode, appTheme: this.appTheme, onToggleViewMode: (mode: string) => { this.graphViewMode = mode; }, zoomRequest: this.graphZoomRequest })
           .layoutWeight(1)
       } else if (this.currentMode === MODE_CURRENCY) {
         CurrencyConverterView({
@@ -1105,38 +1101,23 @@ struct Index {
     this.applyKeepOnTopWindow();
   }
 
-  /** Ctrl+加号/减号：2in1 下等比例缩放窗口大小（保持宽高比；受最小窗口 400×680 与屏幕尺寸钳制） */
-  private windowZoom(scaleStep: number): void {
-    if (deviceInfo.deviceType !== '2in1') {
-      return;
+  /** 绘图模式快捷键分发：Ctrl+加/减号画布视口缩放（对齐原版） */
+  private dispatchGraphShortcut(action: string): boolean {
+    if (action === 'graph-zoom-in') {
+      this.requestGraphZoom('in');
+      return true;
     }
-    window.getLastWindow(this.getUIContext().getHostContext()).then((win: window.Window) => {
-      const rect = win.getWindowProperties().windowRect;
-      const disp = display.getDefaultDisplaySync();
-      // 最小尺寸与 EntryAbility.setWindowLimits 保持一致
-      const minScale = Math.max(400 / rect.width, 680 / rect.height);
-      const maxScale = Math.min(disp.width / rect.width, disp.height / rect.height);
-      let eff = scaleStep;
-      if (eff > 1) {
-        eff = Math.min(eff, maxScale);
-      } else {
-        eff = Math.max(eff, minScale);
-        if (eff > 1) {
-          // 已低于最小窗口限制：缩小请求不再反向放大窗口
-          return;
-        }
-      }
-      const newW = Math.round(rect.width * eff);
-      const newH = Math.round(rect.height * eff);
-      if (newW === rect.width && newH === rect.height) {
-        return;
-      }
-      win.resize(newW, newH).catch((_err: Error) => {
-        // 缩放失败（如系统限制）时忽略
-      });
-    }).catch((_err: Error) => {
-      // 窗口不可用时忽略
-    });
+    if (action === 'graph-zoom-out') {
+      this.requestGraphZoom('out');
+      return true;
+    }
+    return false;
+  }
+
+  /** 请求绘图缩放：每次生成唯一请求串（方向+序号），避免多 prop 同步时序导致方向滞后 */
+  private requestGraphZoom(direction: string): void {
+    this.graphZoomSeq++;
+    this.graphZoomRequest = direction + '-' + this.graphZoomSeq.toString();
   }
 
   // 置顶简洁模式：窗口缩为屏幕最长边 1/5 的正方形并移至右上角，且窗口置顶；退出时恢复原尺寸、位置和层级
