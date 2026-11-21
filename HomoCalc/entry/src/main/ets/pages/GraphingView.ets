@@ -6,6 +6,7 @@ import { image } from '@kit.ImageKit';
 import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { KeyCode } from '@kit.InputKit';
+import { deviceInfo } from '@kit.BasicServicesKit';
 import { systemShare } from '@kit.ShareKit';
 
 /**
@@ -24,11 +25,25 @@ const EQUATION_COLORS: string[] = [
   '#00B7C3', // 青
   '#6600CC', // 紫
   '#107C10', // 绿
+  '#00CC6A', // 浅绿
+  '#008055', // 深青绿
+  '#58595B', // 灰
   '#E81123', // 红
   '#E3008C', // 品红
+  '#B31564', // 深粉
   '#FFB900', // 琥珀
-  '#F7630C'  // 橙
+  '#F7630C', // 橙
+  '#8E562E', // 棕
+  '#000000'  // 黑
 ];
+
+const EQUATION_LINE_STYLES: string[] = ['solid', 'dash', 'dot'];
+
+function equationLineDash(style: string, width: number): number[] {
+  if (style === 'dash') return [width * 2, width];
+  if (style === 'dot') return [width, width];
+  return [];
+}
 
 const MAX_EQUATIONS = 20;
 
@@ -39,6 +54,7 @@ export class EquationItem {
   text: string;
   caret: number;
   colorIndex: number;
+  lineStyle: string = 'solid';
   visible: boolean;
   valid: boolean;
   tokens: Token[];
@@ -92,9 +108,17 @@ struct EquationRow {
   @Prop isActive: boolean = false;
   /** 是否为列表末行：原版仅末行的空行（预留新方程行）置灰去编号 */
   @Prop isLast: boolean = false;
+  @State iconHovered: boolean = false;
+  @State rowHovered: boolean = false;
+  @State isEditing: boolean = false;
+  @State showStylePopup: boolean = false;
+  @State showStyleChoices: boolean = false;
+  @State styleButtonWidth: number = 0;
+  onStyleChanged: () => void = () => {};
   onEdited: (id: number) => void = (_id: number) => {};
   onCaretChange: (id: number, caret: number) => void = (_id: number, _caret: number) => {};
   onToggleVisible: (id: number) => void = (_id: number) => {};
+  onAnalyze: (id: number) => void = (_id: number) => {};
   onRowFocus: (id: number) => void = (_id: number) => {};
   onRowBlur: (id: number) => void = (_id: number) => {};
   onDelete: (id: number) => void = (_id: number) => {};
@@ -102,6 +126,158 @@ struct EquationRow {
   /** 预留新方程行：末行且内容为空，图标置灰去编号 */
   private isReservedRow(): boolean {
     return this.item.text.length === 0 && this.isLast;
+  }
+
+  private showRowActions(): boolean {
+    if (this.isReservedRow()) return false;
+    if (deviceInfo.deviceType === '2in1') return this.rowHovered || this.showStylePopup;
+    return !this.isEditing;
+  }
+
+  private enterEditing(): void {
+    if (this.isEditing) return;
+    this.isEditing = true;
+    this.showStylePopup = false;
+    this.onRowFocus(this.item.id);
+  }
+
+  private clearExpression(): void {
+    this.item.text = '';
+    this.item.caret = 0;
+    this.item.pendingCaret = -1;
+    this.onEdited(this.item.id);
+    this.item.controller.caretPosition(0);
+  }
+
+  private lineStyleLabel(style: string): Resource {
+    if (style === 'dash') return $r('app.string.graph_style_dash');
+    if (style === 'dot') return $r('app.string.graph_style_dot');
+    return $r('app.string.graph_style_solid');
+  }
+
+  @Builder
+  linePreview(style: string) {
+    Line()
+      .width('100%')
+      .height(8)
+      .startPoint([0, 4])
+      .endPoint([180, 4])
+      .stroke($r('app.color.primary_text'))
+      .strokeWidth(2)
+      .strokeDashArray(equationLineDash(style, 2))
+  }
+
+  @Builder
+  lineStyleMenu() {
+    Column({ space: 2 }) {
+      ForEach(EQUATION_LINE_STYLES, (style: string) => {
+        Stack({ alignContent: Alignment.Start }) {
+          this.linePreview(style);
+          if (this.item.lineStyle === style) {
+            Rect()
+              .width(3)
+              .height(18)
+              .borderRadius(2)
+              .fill($r('app.color.accent_color'))
+              .margin({ left: -11 })
+          }
+        }
+        .id('equationLineStyle_' + style)
+        .width('100%')
+        .height(36)
+        .padding({ left: 12, right: 12 })
+        .borderRadius(6)
+        .backgroundColor(this.item.lineStyle === style ? $r('app.color.active_bar_item_background') : Color.Transparent)
+        .onClick(() => {
+          this.item.lineStyle = style;
+          this.showStyleChoices = false;
+          this.onStyleChanged();
+        })
+        .accessibilityText(this.lineStyleLabel(style))
+        .accessibilitySelected(this.item.lineStyle === style)
+      }, (style: string) => style)
+    }
+    .width(this.styleButtonWidth > 0 ? this.styleButtonWidth : 256)
+    .padding(6)
+  }
+
+  @Builder
+  stylePanel() {
+    Column({ space: 12 }) {
+      Text($r('app.string.graph_line_options'))
+        .fontSize(20)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.primary_text'))
+        .width('100%')
+      Text($r('app.string.graph_line_color'))
+        .fontSize(14)
+        .fontColor($r('app.color.secondary_text'))
+        .width('100%')
+      Grid() {
+        ForEach(EQUATION_COLORS, (color: string, index: number) => {
+          GridItem() {
+            Stack() {
+              Circle()
+                .width(26)
+                .height(26)
+                .fill(color)
+            }
+            .width(32)
+            .height(32)
+            .borderRadius(16)
+            .borderWidth(this.item.colorIndex === index ? 2 : 0)
+            .borderColor($r('app.color.primary_text'))
+            .id('equationColor' + index.toString())
+            .onClick(() => {
+              this.item.colorIndex = index;
+              this.onStyleChanged();
+            })
+            .accessibilityText($r('app.string.graph_color_number', index + 1))
+            .accessibilitySelected(this.item.colorIndex === index)
+          }
+        }, (color: string) => color)
+      }
+      .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
+      .rowsTemplate('1fr 1fr')
+      .columnsGap(4)
+      .rowsGap(8)
+      .height(72)
+      .width('100%')
+      Text($r('app.string.graph_line_style'))
+        .fontSize(14)
+        .fontColor($r('app.color.secondary_text'))
+        .width('100%')
+      Row({ space: 12 }) {
+        Row() { this.linePreview(this.item.lineStyle); }
+          .layoutWeight(1)
+        SymbolGlyph($r('sys.symbol.chevron_down'))
+          .fontSize(12)
+          .fontColor([$r('app.color.secondary_text')])
+      }
+      .id('equationLineStyle')
+      .width('100%')
+      .height(32)
+      .padding({ left: 10, right: 10 })
+      .borderRadius(4)
+      .borderWidth(1)
+      .borderColor($r('app.color.button_outline'))
+      .enabled(!this.item.isInequality)
+      .opacity(this.item.isInequality ? 0.4 : 1)
+      .onAreaChange((_old: Area, area: Area) => { this.styleButtonWidth = area.width as number; })
+      .onClick(() => { this.showStyleChoices = !this.showStyleChoices; })
+      .bindPopup(this.showStyleChoices, {
+        builder: this.lineStyleMenu(),
+        placement: Placement.Bottom,
+        popupColor: $r('app.color.card_background'),
+        enableArrow: false,
+        autoCancel: true,
+        onStateChange: (event) => { this.showStyleChoices = event.isVisible; }
+      })
+      .accessibilityText(this.lineStyleLabel(this.item.lineStyle))
+    }
+    .width(288)
+    .padding(16)
+    .alignItems(HorizontalAlign.Start)
   }
 
   build() {
@@ -113,7 +289,7 @@ struct EquationRow {
         .fontColor($r('app.color.primary_text'))
         .placeholderColor($r('app.color.muted_text'))
         .placeholderFont({ size: 16 })
-        .padding({left:40})
+        .padding({ left: 40, right: this.isEditing ? 36 : this.showRowActions() ? 112 : 12 })
         .backgroundColor(
           !this.item.valid && this.item.text.length > 0 ? '#20FF0000' :
           this.isActive ? $r('app.color.key_background') : $r('app.color.function_background')
@@ -135,65 +311,135 @@ struct EquationRow {
           if (this.item.caret > value.length) this.item.caret = value.length;
           this.onEdited(this.item.id);
         })
-        .onFocus(() => { this.onRowFocus(this.item.id); })
+        .onClick(() => { this.enterEditing(); })
+        .onFocus(() => {
+          if (deviceInfo.deviceType !== '2in1') this.enterEditing();
+        })
         .onBlur(() => {
+          this.isEditing = false;
           this.onRowBlur(this.item.id);
         })
         .accessibilityText($r('app.string.graph_a11y_expr_input'));
       // 颜色开关按钮：点击切换该曲线显示/隐藏；右下角显示序号。
       // 仅列表末行的空行（预留新方程行）图标置灰且不显示编号，对齐原版
       Stack() {
-        Text('f')
-          .fontSize(18)
-          .fontStyle(FontStyle.Italic)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.isReservedRow() || !this.item.visible ? $r('app.color.muted_text') : Color.White)
-          .margin({ bottom: 6 })
-        if (!this.isReservedRow()) {
-          Text(this.item.index.toString())
-            .fontSize(9)
-            .fontWeight(FontWeight.Normal)
-            .fontColor(this.item.visible ? Color.White : $r('app.color.muted_text'))
-            .position({ x: '100%', y: '100%' })
-            .markAnchor({ x: '100%', y: '100%' })
-            .translate({ x: -4, y: -2 })
+        if (this.iconHovered && !this.isReservedRow()) {
+          // 图标表达点击后的操作：当前可见时隐藏，当前隐藏时显示。
+          SymbolGlyph(this.item.visible ? $r('sys.symbol.eye_slash') : $r('sys.symbol.eye'))
+            .fontSize(22)
+            .fontColor([this.item.visible ? Color.White : $r('app.color.muted_text')])
+        } else {
+          Text('f')
+            .fontSize(18)
+            .fontStyle(FontStyle.Italic)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.isReservedRow() || !this.item.visible ? $r('app.color.muted_text') : Color.White)
+            .margin({ bottom: 6 })
+          if (!this.isReservedRow()) {
+            Text(this.item.index.toString())
+              .fontSize(9)
+              .fontWeight(FontWeight.Normal)
+              .fontColor(this.item.visible ? Color.White : $r('app.color.muted_text'))
+              .position({ x: '100%', y: '100%' })
+              .markAnchor({ x: '100%', y: '100%' })
+              .translate({ x: -4, y: -2 })
+          }
         }
       }
+      .id('equationVisibility' + this.item.id.toString())
       .width(36)
       .height(36)
       .borderRadius(6)
       .backgroundColor(this.isReservedRow() || !this.item.visible ? $r('app.color.divider_color') : this.item.color())
       .alignContent(Alignment.Center)
+      .onHover((isHover: boolean) => { this.iconHovered = isHover; })
       .onClick(() => {
         if (!this.isReservedRow()) { this.onToggleVisible(this.item.id); }
       })
       .bindTips(this.item.visible ? $r('app.string.tooltip_hide_equation') : $r('app.string.tooltip_show_equation'), TIPS_NO_ARROW)
       .accessibilityText(this.isReservedRow() || !this.item.visible ? $r('app.string.graph_a11y_show_function') : $r('app.string.graph_a11y_hide_function'));
-      Flex({direction: FlexDirection.Row}){
-        // 错误/删除
-        Blank()
-        if (!this.item.valid && this.item.text.length > 0) {
+      Row({ space: 2 }) {
+        if (!this.item.valid && this.item.text.length > 0 && !this.isEditing) {
           SymbolGlyph($r('sys.symbol.exclamationmark_triangle_fill'))
-            .fontSize(18)
+            .fontSize(16)
             .fontColor(['#E81123'])
-            .accessibilityText($r('app.string.graph_a11y_expr_invalid'));
+            .accessibilityText($r('app.string.graph_a11y_expr_invalid'))
         }
-        Blank()
-          .width(8)
-        // 删除按钮
-        SymbolGlyph(!this.item.valid && this.item.text.length > 0 ? $r('sys.symbol.trash') : $r('sys.symbol.xmark'))
-          .fontSize(18)
-          .fontColor([$r('app.color.muted_text')])
-          .onClick(() => { this.onDelete(this.item.id); })
+        if (this.showRowActions()) {
+          // 分析功能下一阶段接入，本轮仅提供入口图标。
+          Row() {
+            SymbolGlyph($r('sys.symbol.bolt'))
+              .fontSize(18)
+              .fontColor([$r('app.color.secondary_text')])
+          }
+          .id('equationAnalyze' + this.item.id.toString())
+          .width(32).height(32).justifyContent(FlexAlign.Center)
+          .onClick(() => { this.onAnalyze(this.item.id); })
+          .bindTips($r('app.string.graph_analyze_function'), TIPS_NO_ARROW)
+          .accessibilityText($r('app.string.graph_analyze_function'))
+          Row() {
+            SymbolGlyph($r('sys.symbol.paintpalette'))
+              .fontSize(18)
+              .fontColor([this.showStylePopup ? Color.White : $r('app.color.secondary_text')])
+          }
+          .id('equationStyle' + this.item.id.toString())
+          .width(32).height(32).justifyContent(FlexAlign.Center)
+          .borderRadius(4)
+          .backgroundColor(this.showStylePopup ? this.item.color() : Color.Transparent)
+          .onClick(() => {
+            this.showStylePopup = !this.showStylePopup;
+          })
+          .bindPopup(this.showStylePopup, {
+            builder: this.stylePanel(),
+            placement: Placement.Bottom,
+            popupColor: $r('app.color.card_background'),
+            enableArrow: false,
+            autoCancel: true,
+            onStateChange: (event) => {
+              this.showStylePopup = event.isVisible;
+              if (!event.isVisible) this.showStyleChoices = false;
+            }
+          })
+          .bindTips($r('app.string.graph_line_options'), TIPS_NO_ARROW)
+          .accessibilityText($r('app.string.graph_line_options'))
+          Row() {
+            SymbolGlyph($r('sys.symbol.trash'))
+              .fontSize(18)
+              .fontColor([$r('app.color.secondary_text')])
+          }
+          .id('equationDelete' + this.item.id.toString())
+          .width(32).height(32).justifyContent(FlexAlign.Center)
+          .onClick(() => {
+            this.onDelete(this.item.id);
+          })
           .bindTips($r('app.string.tooltip_remove_equation'), TIPS_NO_ARROW)
-          .accessibilityText($r('app.string.graph_a11y_delete_function'));
-        Blank()
-          .width(4);
+          .accessibilityText($r('app.string.graph_a11y_delete_function'))
+        } else if (this.isEditing && this.item.text.length > 0) {
+          Row() {
+            SymbolGlyph($r('sys.symbol.xmark'))
+              .fontSize(18)
+              .fontColor([$r('app.color.muted_text')])
+          }
+          .id('equationClear' + this.item.id.toString())
+          .width(32).height(32).justifyContent(FlexAlign.Center)
+          .focusable(false)
+          .onClick(() => {
+            this.clearExpression();
+          })
+          .bindTips($r('app.string.graph_clear_expression'), TIPS_NO_ARROW)
+          .accessibilityText($r('app.string.graph_clear_expression'))
+        }
       }
-      .hitTestBehavior(HitTestMode.Transparent)
+      .width(this.showRowActions() ? 112 : this.isEditing ? 36 : 0)
+      .height(36)
+      .padding({ right: 4 })
+      .position({ x: '100%', y: 0 })
+      .markAnchor({ x: '100%', y: 0 })
+      .translate({ x: -4, y: 0 })
 
     }
     .width('100%')
+    .onHover((hovered: boolean) => { this.rowHovered = hovered; })
     .alignContent(Alignment.Start);
   }
 }
@@ -207,6 +453,8 @@ export struct GraphingView {
   @Prop @Watch('onZoomRequest') zoomRequest: string = '';
   @State equations: EquationItem[] = [];
   @State activeEquationId: number = 0;
+  @State analysisEquationId: number = -1;
+  @State analysisValues: string[] = [];
   @State secondActive: boolean = false; // 2nd 功能键（预留）
   @State showTrigMenu: boolean = false;
   @State showIneqMenu: boolean = false;
@@ -334,6 +582,7 @@ export struct GraphingView {
         only.tokens = [];
         this.reparseEquation(only);
       }
+      this.drawGraph();
       return;
     }
     this.equations = this.equations.filter((e: EquationItem) => e.id !== id);
@@ -1009,6 +1258,7 @@ export struct GraphingView {
               .height(18)
               .borderRadius(2)
               .fill($r('app.color.accent_color'))
+              .clip(true)
               .margin({left:-11})
           }
         }
@@ -1472,9 +1722,182 @@ export struct GraphingView {
 
   // ============ 表达式列表区 ============
 
+  private onAnalyzeEquation(id: number): void {
+    this.analysisEquationId = id;
+    this.activeEquationId = id;
+    const item = this.getEquation(id);
+    this.analysisValues = item ? this.calculateAnalysis(item.text) : [];
+  }
+
+  private calculateAnalysis(expression: string): string[] {
+    const analyzer = new FunctionPlotterEngine();
+    if (!analyzer.parseExpression(expression)) {
+      return ['无法分析此表达式。', '无法分析此表达式。', '无', '无', '未检测到', '未检测到', '未检测到', '未确定', '未确定', '未确定', '无法分析', '无法分析'];
+    }
+
+    const count = 2000;
+    const minX = -100;
+    const maxX = 100;
+    const step = (maxX - minX) / count;
+    const values: number[] = [];
+    let minY = Number.POSITIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    let finiteCount = 0;
+    let xIntercepts: string[] = [];
+    let minima: string[] = [];
+    let maxima: string[] = [];
+    let inflections: string[] = [];
+    let increasing = false;
+    let decreasing = false;
+    let even = true;
+    let odd = true;
+    const format = (value: number): string => {
+      if (Math.abs(value) < 0.0005) return '0';
+      const fixed = value.toFixed(3);
+      return fixed.indexOf('.') >= 0 ? fixed.replace(/0+$/, '').replace(/\.$/, '') : fixed;
+    };
+
+    for (let i = 0; i <= count; i++) {
+      const x = minX + i * step;
+      const y = analyzer.evaluateAt(x);
+      values.push(y);
+      if (isFinite(y)) {
+        finiteCount++;
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
+        if (i > 0) {
+          const prev = values[i - 1];
+          if (isFinite(prev)) {
+            if (Math.abs(y) < 0.001) xIntercepts.push('(' + format(x) + ', 0)');
+            if (prev < 0 && y > 0 || prev > 0 && y < 0) {
+              const root = x - step * y / (y - prev);
+              xIntercepts.push('(' + format(root) + ', 0)');
+            }
+          }
+        }
+      }
+    }
+
+    for (let i = 1; i < count; i++) {
+      const left = values[i - 1];
+      const mid = values[i];
+      const right = values[i + 1];
+      if (!isFinite(left) || !isFinite(mid) || !isFinite(right)) continue;
+      const d1 = mid - left;
+      const d2 = right - mid;
+      if (d1 < 0 && d2 > 0) minima.push('(' + format(minX + i * step) + ', ' + format(mid) + ')');
+      if (d1 > 0 && d2 < 0) maxima.push('(' + format(minX + i * step) + ', ' + format(mid) + ')');
+      if (i > 1) {
+        const before = values[i - 2];
+        if (isFinite(before)) {
+          const prevSecond = mid - 2 * left + before;
+          const nextSecond = right - 2 * mid + left;
+          if (prevSecond * nextSecond < 0) inflections.push('x ≈ ' + format(minX + i * step));
+        }
+      }
+      if (d1 > 0.0001 || d2 > 0.0001) increasing = true;
+      if (d1 < -0.0001 || d2 < -0.0001) decreasing = true;
+    }
+
+    for (let i = 10; i < 1000; i += 7) {
+      const x = i / 10;
+      const positive = analyzer.evaluateAt(x);
+      const negative = analyzer.evaluateAt(-x);
+      if (!isFinite(positive) || !isFinite(negative)) continue;
+      if (Math.abs(positive - negative) > 0.01) even = false;
+      if (Math.abs(positive + negative) > 0.01) odd = false;
+    }
+
+    const unique = (items: string[]): string => {
+      const result: string[] = [];
+      for (let i = 0; i < items.length; i++) {
+        if (!result.includes(items[i])) result.push(items[i]);
+        if (result.length >= 8) break;
+      }
+      return result.length > 0 ? result.join(', ') : '未检测到';
+    };
+    const domainText = finiteCount === count + 1 ? '采样范围内 x ∈ ℝ' : '采样范围内存在无定义点';
+    const rangeText = isFinite(minY) && isFinite(maxY) ? '[' + format(minY) + ', ' + format(maxY) + ']（采样估计）' : '未检测到有效值';
+    const y0 = analyzer.evaluateAt(0);
+    const parity = even ? '偶函数' : odd ? '奇函数' : '非奇非偶函数';
+    const monotonic = increasing && decreasing ? '采样区间内有增有减' : increasing ? '采样区间内递增' : decreasing ? '采样区间内递减' : '未确定';
+    return [domainText, rangeText, unique(xIntercepts), isFinite(y0) ? '(0, ' + format(y0) + ')' : '未定义', unique(minima), unique(maxima), unique(inflections), '未确定（数值采样无法可靠判定）', '未确定（数值采样无法可靠判定）', '未确定（数值采样无法可靠判定）', parity, monotonic];
+  }
+
+  private closeAnalysis(): void {
+    this.analysisEquationId = -1;
+  }
+
+  private analysisItem(): EquationItem | undefined {
+    return this.getEquation(this.analysisEquationId);
+  }
+
+  @Builder
+  analysisPanel() {
+    Column() {
+      Row() {
+        Row() {
+          SymbolGlyph($r('sys.symbol.arrow_left'))
+            .fontSize(22)
+            .fontColor([Color.White])
+          Text('ƒ' + (this.analysisItem()?.index ?? 0).toString())
+            .fontSize(20)
+            .fontStyle(FontStyle.Italic)
+            .fontColor(Color.White)
+        }
+        .width(72).height(36)
+        .borderRadius(6)
+        .backgroundColor($r('app.color.accent_color'))
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => { this.closeAnalysis(); })
+        Text(this.analysisItem()?.text ?? '')
+          .fontSize(16)
+          .fontColor($r('app.color.primary_text'))
+          .margin({ left: 12 })
+      }
+      .width('100%').height(48)
+      .padding({ left: 12, right: 12 })
+      Text($r('app.string.graph_analysis_title'))
+        .fontSize(22).fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.primary_text'))
+        .width('100%').padding({ left: 12, top: 12, bottom: 12 })
+      Scroll() {
+        Column({ space: 18 }) {
+          this.analysisLine($r('app.string.graph_analysis_domain'), this.analysisValues[0] ?? '未分析')
+          this.analysisLine($r('app.string.graph_analysis_range'), this.analysisValues[1] ?? '未分析')
+          this.analysisLine($r('app.string.graph_analysis_x_intercept'), this.analysisValues[2] ?? '未分析')
+          this.analysisLine($r('app.string.graph_analysis_y_intercept'), this.analysisValues[3] ?? '未分析')
+          this.analysisLine($r('app.string.graph_analysis_minimum'), this.analysisValues[4] ?? '未分析')
+          this.analysisLine($r('app.string.graph_analysis_maximum'), this.analysisValues[5] ?? '未分析')
+          this.analysisLine($r('app.string.graph_analysis_inflection'), this.analysisValues[6] ?? '未分析')
+          this.analysisLine($r('app.string.graph_analysis_vertical_asymptote'), this.analysisValues[7] ?? '未分析')
+          this.analysisLine($r('app.string.graph_analysis_horizontal_asymptote'), this.analysisValues[8] ?? '未分析')
+          this.analysisLine($r('app.string.graph_analysis_oblique_asymptote'), this.analysisValues[9] ?? '未分析')
+          this.analysisLine($r('app.string.graph_analysis_parity'), this.analysisValues[10] ?? '未分析')
+          this.analysisLine($r('app.string.graph_analysis_monotonicity'), this.analysisValues[11] ?? '未分析')
+        }
+        .width('100%').padding({ left: 12, right: 12, bottom: 24 })
+      }
+      .edgeEffect(EdgeEffect.Spring)
+      .layoutWeight(1).scrollBar(BarState.Auto)
+    }
+    .width('100%').height('100%')
+  }
+
+  @Builder
+  analysisLine(label: Resource, value: string) {
+    Column({ space: 4 }) {
+      Text(label).fontSize(14).fontColor($r('app.color.secondary_text')).width('100%')
+      Text(value).fontSize(16).fontColor($r('app.color.primary_text')).width('100%')
+    }.width('100%')
+  }
+
   @Builder
   expressionInputArea() {
-    Column({ space: 8 }) {
+    if (this.analysisEquationId >= 0) {
+      this.analysisPanel();
+    } else {
+      Column({ space: 8 }) {
       // 方程行列表
       ForEach(this.equations, (item: EquationItem) => {
         EquationRow({
@@ -1484,14 +1907,17 @@ export struct GraphingView {
           onEdited: (id: number) => { this.onEquationEdited(id); },
           onCaretChange: (id: number, caret: number) => { this.onEquationCaret(id, caret); },
           onToggleVisible: (id: number) => { this.onEquationToggleVisible(id); },
+          onAnalyze: (id: number) => { this.onAnalyzeEquation(id); },
+          onStyleChanged: () => { this.drawGraph(); },
           onRowFocus: (id: number) => { this.onEquationFocus(id); },
           onRowBlur: (id: number) => { this.onEquationBlur(id); },
           onDelete: (id: number) => { this.onEquationDelete(id); }
         })
       }, (item: EquationItem) => item.id.toString());
     }
-    .width('100%')
-    .padding({ left: 12, right: 12, top: 12, bottom: 4 });
+      .width('100%')
+      .padding({ left: 12, right: 12, top: 12, bottom: 4 });
+    }
   }
 
   // ============ 函数分类行 ============
@@ -1861,9 +2287,11 @@ export struct GraphingView {
               .align(Alignment.Top)
               .edgeEffect(EdgeEffect.Spring)
               .layoutWeight(1);
-              Blank();
-              this.categoryRow();
-              this.scientificKeyboard();
+              if (this.analysisEquationId < 0) {
+                Blank();
+                this.categoryRow();
+                this.scientificKeyboard();
+              }
             }
             .width('32%')
             .height('100%')
@@ -1883,9 +2311,11 @@ export struct GraphingView {
               .align(Alignment.Top)
               .edgeEffect(EdgeEffect.Spring)
               .layoutWeight(1);
-              Blank();
-              this.categoryRow();
-              this.scientificKeyboard();
+              if (this.analysisEquationId < 0) {
+                Blank();
+                this.categoryRow();
+                this.scientificKeyboard();
+              }
             }
             .layoutWeight(1)
             .width('100%');
@@ -1995,6 +2425,8 @@ export struct GraphingView {
     // 逐条绘制所有可见且有效的方程
     this.equations.forEach((item: EquationItem) => {
       if (!item.visible || !item.valid) return;
+      ctx.save();
+      ctx.setLineDash(equationLineDash(item.lineStyle, this.lineWidth));
       if (item.isInequality) {
         this.drawInequalityRegion(ctx, w, h, item);
       } else if (item.isEquality) {
@@ -2006,6 +2438,7 @@ export struct GraphingView {
       } else {
         this.drawCurve(ctx, w, h, item);
       }
+      ctx.restore();
     });
 
     // 视口变化后按当前指针刷新最近点标记；并把视口回填到范围输入框（非编辑时）
