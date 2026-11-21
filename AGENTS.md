@@ -69,7 +69,10 @@ Implemented:
 - hypium unit tests in `entry/src/test/` — 6 suites, 152 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
-full GraphControl parity (point tracing, parametric equations), state restore across process restart.
+full GraphControl parity (point tracing, parametric equations). Page restore across restart
+is done (`Index.ets` restoreLastPage/persistUiState: last mode + converter category + currency
+pair in Preferences `app_settings`); per-mode engine session state (inputs/history/memory)
+is not yet persisted.
 
 User-visible UI strings live in `resources/base/element/string.json` (Chinese
 default) and `resources/en_US/element/string.json`; views reference them via
@@ -258,7 +261,8 @@ The original Windows Calculator directory previously contained its own nested `.
 4. Extend `A11yLabels` coverage to graphing/programmer controls (base
    localization migration of all views is done; keep new user-visible strings
    in `resources/base` + `resources/en_US`, never hard-code display text).
-5. Persist calculator state across restarts (Preferences or file) and per-mode memory restore.
+5. Persist per-mode engine session state across restarts (inputs/history/memory; page-level
+   mode/category/currency restore is already done via `Index.ets` restoreLastPage).
 6. CI: lint + build + hypium test job; validation is currently manual per agent session.
 7. Graphing parity extras: point tracing, inequality shading polish, shared line styles.
 

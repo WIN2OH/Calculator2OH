@@ -14,6 +14,7 @@ import { DateCalcView } from './DateCalcView';
 import { CurrencyConverterView } from './CurrencyConverterView';
 import { GraphingView } from './GraphingView';
 import { CurrencyConverterEngine } from '../model/CurrencyConverterEngine';
+import { findCurrencyByCode } from '../model/CurrencyData';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { resStr } from '../utils/ResourceText';
 import { DEFAULT_RATE_SOURCE_URL, fetchRatesFrom } from '../utils/CurrencyRateService';
@@ -29,6 +30,11 @@ const KEY_THEME = 'app_theme';
 const KEY_RATE_SOURCE = 'currency_rate_source';
 const KEY_RATE_CACHE = 'currency_rates_cache';
 const KEY_RATE_UPDATED = 'currency_rates_updated';
+// 页面恢复：上次所在模式 + 转换器类别 + 货币币种对（对齐原版退出重开回到上次页面）
+const KEY_LAST_MODE = 'last_mode';
+const KEY_LAST_UNIT_CATEGORY = 'last_unit_category';
+const KEY_LAST_CURRENCY_FROM = 'last_currency_from';
+const KEY_LAST_CURRENCY_TO = 'last_currency_to';
 
 const MODE_STANDARD = 'standard';
 const MODE_SCIENTIFIC = 'scientific';
@@ -238,6 +244,9 @@ struct Index {
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     LanguageManager.getInstance().init(context);
 
+    // 恢复上次所在页面（同步读取，避免首帧闪烁到默认标准模式）
+    this.restoreLastPage();
+
     // 引擎历史记录等复合字符串中的错误令牌本地化（语言切换需重启，注入一次即可）
     this.standardEngine.setLocalizer(this.engineErrorLocalizer);
     this.scientificEngine.setLocalizer(this.engineErrorLocalizer);
@@ -252,6 +261,72 @@ struct Index {
 
     // 加载保存的主题设置并应用
     this.loadThemeSetting();
+  }
+
+  /** 恢复中标记：restoreLastPage 触发的 enterMode 会走到 persistUiState，
+   *  若不抑制，会用尚未恢复的默认值覆盖刚要读取的存储（类别/币种对丢失）。 */
+  private restoringPage: boolean = false;
+
+  /** 恢复上次所在页面：同步读 Preferences（aboutToAppear 阶段，先于首帧渲染）。
+   *  仅恢复模式 + 转换器类别 + 货币币种对；会话内容（输入/历史/记忆）不在范围内。 */
+  private restoreLastPage(): void {
+    try {
+      const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const prefs = preferences.getPreferencesSync(ctx, { name: THEME_PREFS_NAME });
+      const savedMode = prefs.getSync(KEY_LAST_MODE, '') as string;
+      const savedCategory = prefs.getSync(KEY_LAST_UNIT_CATEGORY, '') as string;
+      const savedFrom = prefs.getSync(KEY_LAST_CURRENCY_FROM, '') as string;
+      const savedTo = prefs.getSync(KEY_LAST_CURRENCY_TO, '') as string;
+      // 全部读出后再应用：enterMode 内部会持久化，必须先取值防止自覆盖
+      this.restoringPage = true;
+      try {
+        const isMainMode = MODE_DESCRIPTORS.some((m: ModeDescriptor): boolean => m.key === savedMode)
+          || savedMode === MODE_CONVERTER || savedMode === MODE_CURRENCY;
+        if (isMainMode) {
+          // enterMode 会做对应模式的引擎状态同步；设置页是临时覆盖层，不持久化
+          this.enterMode(savedMode);
+        }
+        if (savedCategory.length > 0 && UNIT_CATEGORIES.some((c: UnitCategory): boolean => c.key === savedCategory)) {
+          this.unitEngine.selectCategory(savedCategory);
+          this.syncUnitState();
+        }
+        let currencyChanged = false;
+        if (findCurrencyByCode(savedFrom) !== undefined) {
+          this.currencyEngine.selectFromCurrency(savedFrom);
+          currencyChanged = true;
+        }
+        if (findCurrencyByCode(savedTo) !== undefined) {
+          this.currencyEngine.selectToCurrency(savedTo);
+          currencyChanged = true;
+        }
+        if (currencyChanged) {
+          this.syncCurrencyState();
+        }
+      } finally {
+        this.restoringPage = false;
+      }
+    } catch (err) {
+      console.error(`Failed to restore last page: ${err}`);
+      this.restoringPage = false;
+    }
+  }
+
+  /** 保存当前页面状态（模式/类别/币种对），供下次启动恢复。仅在导航与选择变更时调用。 */
+  private persistUiState(): void {
+    if (this.restoringPage) {
+      return;
+    }
+    try {
+      const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const prefs = preferences.getPreferencesSync(ctx, { name: THEME_PREFS_NAME });
+      prefs.putSync(KEY_LAST_MODE, this.currentMode);
+      prefs.putSync(KEY_LAST_UNIT_CATEGORY, this.unitCategory);
+      prefs.putSync(KEY_LAST_CURRENCY_FROM, this.fromCurrencyCode);
+      prefs.putSync(KEY_LAST_CURRENCY_TO, this.toCurrencyCode);
+      prefs.flush();
+    } catch (err) {
+      console.error(`Failed to persist page state: ${err}`);
+    }
   }
 
   /** 引擎错误令牌 → 当前语言文本（未识别的令牌原样返回）。箭头属性以保持 this 绑定。 */
@@ -1233,6 +1308,7 @@ struct Index {
     this.showUnitToPicker = false;
     this.showModeMenu = false;
     this.showHistoryPanel = false;
+    this.persistUiState();
   }
 
   private handleProgrammerKey(label: string, kind: string): void {
@@ -1353,6 +1429,7 @@ struct Index {
   private setUnitCategory(key: string): void {
     this.unitEngine.selectCategory(key);
     this.syncUnitState();
+    this.persistUiState();
   }
 
   private setUnitFrom(key: string): void {
@@ -1445,12 +1522,14 @@ struct Index {
   private setFromCurrency(code: string): void {
     this.currencyEngine.selectFromCurrency(code);
     this.syncCurrencyState();
+    this.persistUiState();
     this.showFromPicker = false;
   }
 
   private setToCurrency(code: string): void {
     this.currencyEngine.selectToCurrency(code);
     this.syncCurrencyState();
+    this.persistUiState();
     this.showToPicker = false;
   }
 }
