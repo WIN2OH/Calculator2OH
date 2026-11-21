@@ -185,6 +185,8 @@ export struct SettingsView {
       .textAlign(TextAlign.Start)
       .width('100%')
       .padding({left:80})
+      // 对齐原版：许可条款链接悬浮显示目标地址（ms-settings 页显示协议路径）
+      .bindTips(url === '' ? 'ms-settings:about' : url)
       .onClick(() => {
         const context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
         if (url == '') {
@@ -392,7 +394,8 @@ export struct SettingsView {
             .onClick(() => {
               const context: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
               startBrowsableAbility(context,'https://gitee.com/system_administrator/homocalc/issues/new');
-            });
+            })
+            .bindTips('https://gitee.com/system_administrator/homocalc/issues/new');
 
           Text($r('app.string.settings_contribute'))
             .fontSize(14)

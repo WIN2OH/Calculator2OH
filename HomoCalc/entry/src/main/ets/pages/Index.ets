@@ -646,6 +646,7 @@ struct Index {
             .borderRadius(6)
             .backgroundColor(Color.Transparent)
             .onClick(() => this.toggleKeepOnTop())
+            .bindTips(this.keepOnTop ? $r('app.string.tooltip_exit_keep_on_top') : $r('app.string.tooltip_keep_on_top'))
             .accessibilityText(this.keepOnTop ? $r('app.string.index_exit_keep_on_top') : $r('app.string.index_keep_on_top'));
           }
           Blank();
@@ -663,6 +664,7 @@ struct Index {
               .justifyContent(FlexAlign.Center)
               .backgroundColor(this.graphViewMode === 'graph' ? $r('app.color.accent_color') : $r('app.color.function_background'))
               .onClick(() => { this.graphViewMode = 'graph'; })
+              .bindTips($r('app.string.tooltip_switch_to_graph'))
               .accessibilityText($r('app.string.index_graph_view'));
 
               Text('fx')
@@ -676,6 +678,7 @@ struct Index {
                 .borderRadius(6)
                 .backgroundColor(this.graphViewMode === 'expression' ? $r('app.color.accent_color') : $r('app.color.function_background'))
                 .onClick(() => { this.graphViewMode = 'expression'; })
+                .bindTips($r('app.string.tooltip_switch_to_equation'))
                 .accessibilityText($r('app.string.index_expression_view'));
             }
             .borderRadius(6)
@@ -688,7 +691,8 @@ struct Index {
               .fontColor(this.history.length > 0 ? $r('app.color.primary_text') : $r('app.color.muted_text'))
               .width(40)
               .textAlign(TextAlign.Center)
-              .onClick(() => this.toggleHistoryPanel());
+              .onClick(() => this.toggleHistoryPanel())
+              .bindTips($r('app.string.tooltip_history'));
           }
         }
         .height(54)

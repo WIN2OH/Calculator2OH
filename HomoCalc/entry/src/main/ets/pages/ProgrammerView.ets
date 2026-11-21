@@ -92,7 +92,7 @@ export struct ProgrammerView {
   }
 
   @Builder
-  viewToggleIcon(icon: Resource, label: Resource, isGridIcon: boolean, onSelect: () => void) {
+  viewToggleIcon(icon: Resource, label: Resource, isGridIcon: boolean, tooltip: Resource, onSelect: () => void) {
     Column({ space: 3 }) {
       SymbolGlyph(icon)
         .fontSize(18)
@@ -104,6 +104,7 @@ export struct ProgrammerView {
     }
     .width(40)
     .onClick(() => onSelect())
+    .bindTips(tooltip)
     .accessibilityText(label);
   }
 
@@ -460,10 +461,10 @@ export struct ProgrammerView {
       .width('100%');
 
       Row({ space: 12 }) {
-        this.viewToggleIcon($r('sys.symbol.keyboard'), $r('app.string.prog_view_keyboard'), false, () => {
+        this.viewToggleIcon($r('sys.symbol.keyboard'), $r('app.string.prog_view_keyboard'), false, $r('app.string.tooltip_full_keypad'), () => {
           this.showBitGrid = false;
         });
-        this.viewToggleIcon($r('sys.symbol.dot_grid_2x2'), $r('app.string.prog_view_bits'), true, () => {
+        this.viewToggleIcon($r('sys.symbol.dot_grid_2x2'), $r('app.string.prog_view_bits'), true, $r('app.string.tooltip_bitflip'), () => {
           this.showBitGrid = true;
         });
         Blank();
@@ -488,6 +489,7 @@ export struct ProgrammerView {
           .fontColor($r('app.color.primary_text'))
           .padding({ left: 12, right: 12, top: 6, bottom: 6 })
           .onClick(() => this.onMemoryStore())
+          .bindTips($r('app.string.tooltip_mem_store'))
           .accessibilityText(MEMORY_ACCESSIBILITY.store);
         if (!this.isDocked) {
           Text('M󰃛')
@@ -495,6 +497,7 @@ export struct ProgrammerView {
             .fontColor(this.hasMemory ? $r('app.color.primary_text') : $r('app.color.muted_text'))
             .padding({ left: 12, right: 12, top: 6, bottom: 6 })
             .onClick(() => { if (this.hasMemory) this.onOpenMemoryPanel(); })
+            .bindTips($r('app.string.tooltip_mem_open'))
             .accessibilityText(this.hasMemory ? MEMORY_ACCESSIBILITY.openPanel : MEMORY_ACCESSIBILITY.empty);
         }
       }
