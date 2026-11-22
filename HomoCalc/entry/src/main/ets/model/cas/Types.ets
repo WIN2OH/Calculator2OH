@@ -109,6 +109,24 @@ export class MonotoneIntervalData {
   }
 }
 
+/** 文本覆盖：非空/非 null 时替代数值字段的默认排版（用于符号/周期型结果） */
+export class AnalysisTextOverrides {
+  domain: string = '';
+  range: string = '';
+  xIntercepts: string[] | null = null;
+  yIntercepts: string[] | null = null;
+  minima: string[] | null = null;
+  maxima: string[] | null = null;
+  inflections: string[] | null = null;
+  verticalAsymptotes: string[] | null = null;
+  horizontalAsymptotes: string[] | null = null;
+  obliqueAsymptotes: string[] | null = null;
+  /** 方向使用 MONOTONE_* 代码，由页面层本地化 */
+  monotoneRows: AnalysisGridRow[] | null = null;
+  /** 非空时在奇偶性之后插入周期性条目 */
+  periodicity: string = '';
+}
+
 /**
  * 一次分析的原始（未本地化）结果。
  * Provider 只输出语义数据与数学文本，页面层负责标题、文案与排版。
@@ -141,5 +159,7 @@ export class GraphAnalysisData {
   monotoneStatus: string = MONOTONE_STATUS_OK;
   /** KeyGraphFeaturesFlag 位掩码 */
   tooComplex: number = 0;
+  /** 符号/周期型结果的文本覆盖；null 表示完全按数值字段排版 */
+  overrides: AnalysisTextOverrides | null = null;
 }
 

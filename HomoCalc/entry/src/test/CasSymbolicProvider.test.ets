@@ -73,11 +73,31 @@ export default function casSymbolicProviderTest() {
       expect(data.parity).assertEqual(PARITY_EVEN);
     });
 
-    it('falls back to numeric analysis for trigonometric functions', 0, () => {
+    it('computes horizontal and oblique asymptotes for rational functions', 0, () => {
+      const hole = provider.analyze('x/x', new AnalysisOptions());
+      expect(hole.horizontalAsymptotes === null ? -1 : hole.horizontalAsymptotes.length).assertEqual(1);
+      expect(closeTo(hole.horizontalAsymptotes === null ? 0 : hole.horizontalAsymptotes[0], 1, 1e-12))
+        .assertTrue();
+      const reciprocal = provider.analyze('1/x', new AnalysisOptions());
+      expect(reciprocal.horizontalAsymptotes === null ? -1 : reciprocal.horizontalAsymptotes.length)
+        .assertEqual(1);
+      expect(closeTo(reciprocal.horizontalAsymptotes === null ? 1 : reciprocal.horizontalAsymptotes[0],
+        0, 1e-12)).assertTrue();
+      const oblique = provider.analyze('(x^2 - 1)/(x - 2)', new AnalysisOptions());
+      expect(oblique.obliqueAsymptotes === null ? -1 : oblique.obliqueAsymptotes.length).assertEqual(1);
+      if (oblique.obliqueAsymptotes !== null) {
+        expect(closeTo(oblique.obliqueAsymptotes[0].slope, 1, 1e-12)).assertTrue();
+        expect(closeTo(oblique.obliqueAsymptotes[0].intercept, 2, 1e-12)).assertTrue();
+      }
+    });
+
+    it('analyzes sin(x) symbolically with a period', 0, () => {
       const data = provider.analyze('sin(x)', new AnalysisOptions());
       expect(data.error).assertEqual('');
       expect(data.parity).assertEqual(PARITY_ODD);
-      expect(data.xIntercepts.length > 0).assertTrue();
+      expect(data.overrides === null ? '' : data.overrides.periodicity).assertEqual('2π');
+      const intercepts = data.overrides === null ? null : data.overrides.xIntercepts;
+      expect(intercepts === null ? '' : intercepts[0]).assertEqual('x = πn₁, n₁ ∈ ℤ');
     });
   });
 }

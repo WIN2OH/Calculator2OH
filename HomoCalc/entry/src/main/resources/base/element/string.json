@@ -148,6 +148,7 @@
     {"name": "graph_analysis_horizontal_asymptote", "value": "水平渐近线"},
     {"name": "graph_analysis_oblique_asymptote", "value": "斜渐近线"},
     {"name": "graph_analysis_parity", "value": "奇偶性"},
+    {"name": "graph_analysis_periodicity", "value": "周期"},
     {"name": "graph_analysis_monotonicity", "value": "单调性"},
     {"name": "graph_line_options", "value": "线条选项"},
     {"name": "graph_line_color", "value": "颜色"},

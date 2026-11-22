@@ -22,13 +22,16 @@ import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { DerivativeAnalysisResult, analyzeDerivative } from './DerivativeAnalysis';
 import { analyzeDomain } from './DomainAnalysis';
 import { simplify } from './Simplifier';
+import { analyzeSimpleTrig } from './TrigAnalysis';
 import { FunctionAnalysisProvider } from './AnalysisProvider';
 import { NumericAnalysisProvider } from './NumericAnalysisProvider';
 import { IntervalSet } from './IntervalSet';
 import {
   AnalysisOptions,
+  AnalysisTextOverrides,
   GraphAnalysisData,
   MonotoneIntervalData,
+  ObliqueAsymptoteLine,
   PARITY_EVEN,
   PARITY_ODD,
   PARITY_NEITHER,
@@ -120,6 +123,12 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
       // 零函数的零点是全体实数，交给数值路径保持旧行为
       return this.numericProvider.analyze(expression, options);
     }
+    if (node !== null && options.trigUnit === 'rad') {
+      const trig: GraphAnalysisData | null = analyzeSimpleTrig(node);
+      if (trig !== null) {
+        return trig;
+      }
+    }
     let rational: RationalFunction | null = null;
     if (node !== null) {
       try {
@@ -173,6 +182,8 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
   }
 
   private applySymbolic(fn: RationalFunction, data: GraphAnalysisData): void {
+    const overrides: AnalysisTextOverrides = new AnalysisTextOverrides();
+    data.overrides = overrides;
     const domainRoots: RealRootResult = findRealRoots(fn.domainDenominator);
     const denominatorRoots: RealRootResult = findRealRoots(fn.denominator);
     const numeratorRoots: RealRootResult = findRealRoots(fn.numerator);
@@ -192,6 +203,7 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
     if (denominatorRoots.complete) {
       data.verticalAsymptotes = sortRoots(denominatorRoots.roots);
     }
+    this.applyAsymptotes(fn, data);
 
     const zero: Rational = Rational.zero();
     const denominatorAtZero: Rational = fn.denominator.evaluate(zero);
@@ -202,6 +214,13 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
       data.yIntercept = fn.numerator.evaluate(zero).divide(denominatorAtZero).toNumber();
     }
     data.parity = rationalParity(fn);
+
+    if (data.xIntercepts.length === 0) {
+      overrides.xIntercepts = [];
+    }
+    if (data.yIntercept === null) {
+      overrides.yIntercepts = [];
+    }
 
     const derivative: DerivativeAnalysisResult | null = analyzeDerivative(fn);
     if (derivative !== null) {
@@ -214,6 +233,38 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
         data.range = derivative.range;
       }
     }
+  }
+
+  /** 水平/斜渐近线：按分子分母次数关系给出 */
+  private applyAsymptotes(fn: RationalFunction, data: GraphAnalysisData): void {
+    const numeratorDegree: number = fn.numerator.degree();
+    const denominatorDegree: number = fn.denominator.degree();
+    const numeratorLead = fn.numerator.leading();
+    const denominatorLead = fn.denominator.leading();
+    if (numeratorLead === null || denominatorLead === null) {
+      return;
+    }
+    if (numeratorDegree < denominatorDegree) {
+      data.horizontalAsymptotes = [0];
+      data.obliqueAsymptotes = [];
+      return;
+    }
+    if (numeratorDegree === denominatorDegree) {
+      data.horizontalAsymptotes = [numeratorLead.toNumber() / denominatorLead.toNumber()];
+      data.obliqueAsymptotes = [];
+      return;
+    }
+    if (numeratorDegree === denominatorDegree + 1) {
+      const quotient = fn.numerator.divideWithRemainder(fn.denominator).quotient;
+      if (quotient.degree() === 1) {
+        data.horizontalAsymptotes = [];
+        data.obliqueAsymptotes = [new ObliqueAsymptoteLine(
+          quotient.coefficient(1).toNumber(), quotient.coefficient(0).toNumber())];
+        return;
+      }
+    }
+    data.horizontalAsymptotes = [];
+    data.obliqueAsymptotes = [];
   }
 
   /**

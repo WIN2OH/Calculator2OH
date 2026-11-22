@@ -196,6 +196,7 @@
     {"name": "graph_analysis_horizontal_asymptote", "value": "水平漸近線"},
     {"name": "graph_analysis_oblique_asymptote", "value": "斜めの漸近線"},
     {"name": "graph_analysis_parity", "value": "偶奇性"},
+    {"name": "graph_analysis_periodicity", "value": "周期"},
     {"name": "graph_analysis_monotonicity", "value": "単調性"},
     {"name": "graph_line_options", "value": "線のオプション"},
     {"name": "graph_line_color", "value": "色"},

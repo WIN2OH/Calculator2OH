@@ -196,6 +196,7 @@
     {"name": "graph_analysis_horizontal_asymptote", "value": "수평 점근선"},
     {"name": "graph_analysis_oblique_asymptote", "value": "사선 점근선"},
     {"name": "graph_analysis_parity", "value": "홀짝성"},
+    {"name": "graph_analysis_periodicity", "value": "주기"},
     {"name": "graph_analysis_monotonicity", "value": "단조성"},
     {"name": "graph_line_options", "value": "선 옵션"},
     {"name": "graph_line_color", "value": "색"},

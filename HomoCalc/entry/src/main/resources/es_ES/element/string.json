@@ -196,6 +196,7 @@
     {"name": "graph_analysis_horizontal_asymptote", "value": "Asíntotas horizontales"},
     {"name": "graph_analysis_oblique_asymptote", "value": "Asíntotas oblicuas"},
     {"name": "graph_analysis_parity", "value": "Paridad"},
+    {"name": "graph_analysis_periodicity", "value": "Periodo"},
     {"name": "graph_analysis_monotonicity", "value": "Función monótona"},
     {"name": "graph_line_options", "value": "Opciones de línea"},
     {"name": "graph_line_color", "value": "Color"},

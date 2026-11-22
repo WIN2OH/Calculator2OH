@@ -196,6 +196,7 @@
     {"name": "graph_analysis_horizontal_asymptote", "value": "Horizontale Asymptoten"},
     {"name": "graph_analysis_oblique_asymptote", "value": "Schräge Asymptoten"},
     {"name": "graph_analysis_parity", "value": "Parität"},
+    {"name": "graph_analysis_periodicity", "value": "Periode"},
     {"name": "graph_analysis_monotonicity", "value": "Monotonie"},
     {"name": "graph_line_options", "value": "Linienoptionen"},
     {"name": "graph_line_color", "value": "Farbe"},

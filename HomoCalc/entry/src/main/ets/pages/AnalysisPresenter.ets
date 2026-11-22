@@ -67,6 +67,9 @@ function formatPoint(point: AnalysisPoint): string {
 }
 
 function formatInterval(interval: Interval): string {
+  if (interval.isPoint()) {
+    return '{' + formatNumber(interval.low) + '}';
+  }
   const lowText: string = interval.low === Number.NEGATIVE_INFINITY
     ? '−∞' : formatNumber(interval.low);
   const highText: string = interval.high === Number.POSITIVE_INFINITY
@@ -86,6 +89,54 @@ function formatIntervalSet(set: IntervalSet): string {
     parts.push(formatInterval(intervals[i]));
   }
   return parts.join(' ∪ ');
+}
+
+/** 定义域文本：全体实数、有限点排除（x ≠ …）或区间并集 */
+function formatDomain(set: IntervalSet): string {
+  if (set.isAll()) {
+    return 'x ∈ ℝ';
+  }
+  const excluded = set.complement();
+  const intervals: Interval[] = excluded.getIntervals();
+  let onlyPoints: boolean = intervals.length > 0;
+  for (let i = 0; i < intervals.length; i++) {
+    if (!intervals[i].isPoint()) {
+      onlyPoints = false;
+      break;
+    }
+  }
+  if (onlyPoints) {
+    const parts: string[] = [];
+    for (let i = 0; i < intervals.length; i++) {
+      parts.push(formatNumber(intervals[i].low));
+    }
+    return 'x ≠ ' + parts.join(', ');
+  }
+  return 'x ∈ ' + formatIntervalSet(set);
+}
+
+/** 值域文本：全体实数、有限点排除（y ≠ …）或区间并集 */
+function formatRange(set: IntervalSet): string {
+  if (set.isAll()) {
+    return 'y ∈ ℝ';
+  }
+  const excluded = set.complement();
+  const intervals: Interval[] = excluded.getIntervals();
+  let onlyPoints: boolean = intervals.length > 0;
+  for (let i = 0; i < intervals.length; i++) {
+    if (!intervals[i].isPoint()) {
+      onlyPoints = false;
+      break;
+    }
+  }
+  if (onlyPoints) {
+    const parts: string[] = [];
+    for (let i = 0; i < intervals.length; i++) {
+      parts.push(formatNumber(intervals[i].low));
+    }
+    return 'y ≠ ' + parts.join(', ');
+  }
+  return 'y ∈ ' + formatIntervalSet(set);
 }
 
 /** 单调区间沿用旧面板写法：始终圆括号，无穷写 ±∞ */
@@ -147,71 +198,116 @@ function directionText(mgr: resourceManager.ResourceManager, direction: string):
 export function presentAnalysis(mgr: resourceManager.ResourceManager,
   data: GraphAnalysisData): AnalysisItem[] {
   const items: AnalysisItem[] = [];
+  const overrides = data.overrides;
 
   let domain: string;
-  if (data.domain === null) {
+  if (overrides !== null && overrides.domain.length > 0) {
+    domain = overrides.domain;
+  } else if (data.domain === null) {
     domain = text(mgr, $r('app.string.graph_analysis_domain_none'));
-  } else if (data.domain.isAll()) {
-    domain = 'x ∈ ℝ';
   } else {
-    domain = 'x ∈ ' + formatIntervalSet(data.domain);
+    domain = formatDomain(data.domain);
   }
   items.push(new AnalysisItem(text(mgr, $r('app.string.graph_analysis_domain')), [domain], []));
 
   let range: string;
-  if (data.range === null) {
+  if (overrides !== null && overrides.range.length > 0) {
+    range = overrides.range;
+  } else if (data.range === null) {
     range = text(mgr, $r('app.string.graph_analysis_range_none'));
-  } else if (data.range.isAll()) {
-    range = 'y ∈ ℝ';
   } else {
-    range = 'y ∈ ' + formatIntervalSet(data.range);
+    range = formatRange(data.range);
   }
   items.push(new AnalysisItem(text(mgr, $r('app.string.graph_analysis_range')), [range], []));
 
   const xValues: string[] = [];
-  for (let i = 0; i < data.xIntercepts.length; i++) {
-    xValues.push('x = ' + formatNumber(data.xIntercepts[i]));
+  if (overrides !== null && overrides.xIntercepts !== null) {
+    for (let i = 0; i < overrides.xIntercepts.length; i++) {
+      xValues.push(overrides.xIntercepts[i]);
+    }
+  } else {
+    for (let i = 0; i < data.xIntercepts.length; i++) {
+      xValues.push('x = ' + formatNumber(data.xIntercepts[i]));
+    }
+  }
+  if (xValues.length === 0 && overrides !== null) {
+    xValues.push('∅');
   }
   items.push(buildItem(mgr, $r('app.string.graph_analysis_x_intercept'), xValues,
     $r('app.string.graph_analysis_x_intercept_none')));
 
   const yValues: string[] = [];
-  if (data.yIntercept !== null) {
+  if (overrides !== null && overrides.yIntercepts !== null) {
+    for (let i = 0; i < overrides.yIntercepts.length; i++) {
+      yValues.push(overrides.yIntercepts[i]);
+    }
+  } else if (data.yIntercept !== null) {
     yValues.push('y = ' + formatNumber(data.yIntercept));
+  }
+  if (yValues.length === 0 && overrides !== null) {
+    yValues.push('∅');
   }
   items.push(buildItem(mgr, $r('app.string.graph_analysis_y_intercept'), yValues,
     $r('app.string.graph_analysis_y_intercept_none')));
 
   const minValues: string[] = [];
-  for (let i = 0; i < data.minima.length; i++) {
-    minValues.push(formatPoint(data.minima[i]));
+  if (overrides !== null && overrides.minima !== null) {
+    for (let i = 0; i < overrides.minima.length; i++) {
+      minValues.push(overrides.minima[i]);
+    }
+  } else {
+    for (let i = 0; i < data.minima.length; i++) {
+      minValues.push(formatPoint(data.minima[i]));
+    }
   }
   items.push(buildItem(mgr, $r('app.string.graph_analysis_minimum'), minValues,
     $r('app.string.graph_analysis_minimum_none')));
 
   const maxValues: string[] = [];
-  for (let i = 0; i < data.maxima.length; i++) {
-    maxValues.push(formatPoint(data.maxima[i]));
+  if (overrides !== null && overrides.maxima !== null) {
+    for (let i = 0; i < overrides.maxima.length; i++) {
+      maxValues.push(overrides.maxima[i]);
+    }
+  } else {
+    for (let i = 0; i < data.maxima.length; i++) {
+      maxValues.push(formatPoint(data.maxima[i]));
+    }
   }
   items.push(buildItem(mgr, $r('app.string.graph_analysis_maximum'), maxValues,
     $r('app.string.graph_analysis_maximum_none')));
 
   const inflectionValues: string[] = [];
-  for (let i = 0; i < data.inflections.length; i++) {
-    inflectionValues.push(formatPoint(data.inflections[i]));
+  if (overrides !== null && overrides.inflections !== null) {
+    for (let i = 0; i < overrides.inflections.length; i++) {
+      inflectionValues.push(overrides.inflections[i]);
+    }
+  } else {
+    for (let i = 0; i < data.inflections.length; i++) {
+      inflectionValues.push(formatPoint(data.inflections[i]));
+    }
   }
   items.push(buildItem(mgr, $r('app.string.graph_analysis_inflection'), inflectionValues,
     $r('app.string.graph_analysis_inflection_none')));
 
   const verticalValues: string[] = [];
-  for (let i = 0; i < data.verticalAsymptotes.length; i++) {
-    verticalValues.push('x = ' + formatNumber(data.verticalAsymptotes[i]));
+  if (overrides !== null && overrides.verticalAsymptotes !== null) {
+    for (let i = 0; i < overrides.verticalAsymptotes.length; i++) {
+      verticalValues.push(overrides.verticalAsymptotes[i]);
+    }
+  } else {
+    for (let i = 0; i < data.verticalAsymptotes.length; i++) {
+      verticalValues.push('x = ' + formatNumber(data.verticalAsymptotes[i]));
+    }
   }
   items.push(buildItem(mgr, $r('app.string.graph_analysis_vertical_asymptote'), verticalValues,
     $r('app.string.graph_analysis_vertical_asymptote_none')));
 
   const horizontalValues: string[] = [];
-  if (data.horizontalAsymptotes !== null) {
+  if (overrides !== null && overrides.horizontalAsymptotes !== null) {
+    for (let i = 0; i < overrides.horizontalAsymptotes.length; i++) {
+      horizontalValues.push(overrides.horizontalAsymptotes[i]);
+    }
+  } else if (data.horizontalAsymptotes !== null) {
     for (let i = 0; i < data.horizontalAsymptotes.length; i++) {
       horizontalValues.push('y = ' + formatNumber(data.horizontalAsymptotes[i]));
     }
@@ -220,7 +316,11 @@ export function presentAnalysis(mgr: resourceManager.ResourceManager,
     $r('app.string.graph_analysis_horizontal_asymptote_none')));
 
   const obliqueValues: string[] = [];
-  if (data.obliqueAsymptotes !== null) {
+  if (overrides !== null && overrides.obliqueAsymptotes !== null) {
+    for (let i = 0; i < overrides.obliqueAsymptotes.length; i++) {
+      obliqueValues.push(overrides.obliqueAsymptotes[i]);
+    }
+  } else if (data.obliqueAsymptotes !== null) {
     for (let i = 0; i < data.obliqueAsymptotes.length; i++) {
       obliqueValues.push(formatOblique(data.obliqueAsymptotes[i]));
     }
@@ -231,14 +331,30 @@ export function presentAnalysis(mgr: resourceManager.ResourceManager,
   items.push(new AnalysisItem(text(mgr, $r('app.string.graph_analysis_parity')),
     [parityText(mgr, data.parity)], []));
 
-  if (data.monotone.length > 0) {
+  if (overrides !== null && overrides.periodicity.length > 0) {
+    items.push(new AnalysisItem(text(mgr, $r('app.string.graph_analysis_periodicity')),
+      [overrides.periodicity], []));
+  }
+
+  let monotoneRows: AnalysisGridRow[] | null = null;
+  if (overrides !== null && overrides.monotoneRows !== null && overrides.monotoneRows.length > 0) {
+    const rows: AnalysisGridRow[] = [];
+    for (let i = 0; i < overrides.monotoneRows.length; i++) {
+      rows.push(new AnalysisGridRow(overrides.monotoneRows[i].interval,
+        directionText(mgr, overrides.monotoneRows[i].direction)));
+    }
+    monotoneRows = rows;
+  } else if (data.monotone.length > 0) {
     const rows: AnalysisGridRow[] = [];
     for (let i = 0; i < data.monotone.length; i++) {
       rows.push(new AnalysisGridRow(
         formatMonotoneInterval(data.monotone[i].low, data.monotone[i].high),
         directionText(mgr, data.monotone[i].direction)));
     }
-    items.push(new AnalysisItem(text(mgr, $r('app.string.graph_analysis_monotonicity')), [], rows));
+    monotoneRows = rows;
+  }
+  if (monotoneRows !== null) {
+    items.push(new AnalysisItem(text(mgr, $r('app.string.graph_analysis_monotonicity')), [], monotoneRows));
   } else if (data.monotoneStatus === MONOTONE_STATUS_UNKNOWN) {
     items.push(new AnalysisItem(text(mgr, $r('app.string.graph_analysis_monotonicity')),
       [text(mgr, $r('app.string.graph_analysis_monotonicity_unknown'))], []));

@@ -16,6 +16,7 @@ import casSymbolicProviderTest from './CasSymbolicProvider.test';
 import casDerivativeAnalysisTest from './CasDerivativeAnalysis.test';
 import casDomainAnalysisTest from './CasDomainAnalysis.test';
 import casSimplifierTest from './CasSimplifier.test';
+import casTrigAnalysisTest from './CasTrigAnalysis.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -36,4 +37,5 @@ export default function testsuite() {
   casDerivativeAnalysisTest();
   casDomainAnalysisTest();
   casSimplifierTest();
+  casTrigAnalysisTest();
 }
