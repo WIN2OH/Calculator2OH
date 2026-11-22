@@ -1,0 +1,83 @@
+import { describe, it, expect } from '@ohos/hypium';
+import { AnalysisOptions, PARITY_EVEN, PARITY_ODD, PARITY_NEITHER } from '../main/ets/model/cas/Types';
+import { SymbolicAnalysisProvider } from '../main/ets/model/cas/SymbolicAnalysisProvider';
+
+function closeTo(value: number, expected: number, tolerance: number): boolean {
+  return Math.abs(value - expected) <= tolerance;
+}
+
+export default function casSymbolicProviderTest() {
+  const provider = new SymbolicAnalysisProvider();
+
+  describe('CasSymbolicProvider', () => {
+    it('analyzes x^2 - 2 symbolically', 0, () => {
+      const data = provider.analyze('x^2 - 2', new AnalysisOptions());
+      expect(data.error).assertEqual('');
+      expect(data.domain === null ? false : data.domain.isAll()).assertTrue();
+      expect(data.xIntercepts.length).assertEqual(2);
+      expect(closeTo(data.xIntercepts[0], -Math.sqrt(2), 1e-9)).assertTrue();
+      expect(closeTo(data.xIntercepts[1], Math.sqrt(2), 1e-9)).assertTrue();
+      expect(closeTo(data.yIntercept === null ? 0 : data.yIntercept, -2, 1e-12)).assertTrue();
+      expect(data.parity).assertEqual(PARITY_EVEN);
+      expect(data.verticalAsymptotes.length).assertEqual(0);
+    });
+
+    it('analyzes 1/x with an exact domain and asymptote', 0, () => {
+      const data = provider.analyze('1/x', new AnalysisOptions());
+      expect(data.error).assertEqual('');
+      expect(data.domain === null ? -1 : data.domain.intervalCount()).assertEqual(2);
+      expect(data.domain === null ? true : data.domain.contains(0)).assertFalse();
+      expect(data.domain === null ? false : data.domain.contains(1)).assertTrue();
+      expect(data.xIntercepts.length).assertEqual(0);
+      expect(data.yIntercept === null).assertTrue();
+      expect(data.verticalAsymptotes.length).assertEqual(1);
+      expect(closeTo(data.verticalAsymptotes[0], 0, 1e-12)).assertTrue();
+      expect(data.parity).assertEqual(PARITY_ODD);
+    });
+
+    it('analyzes odd polynomials', 0, () => {
+      const data = provider.analyze('x^3', new AnalysisOptions());
+      expect(data.parity).assertEqual(PARITY_ODD);
+      expect(data.xIntercepts.length).assertEqual(1);
+      expect(closeTo(data.xIntercepts[0], 0, 1e-12)).assertTrue();
+      expect(closeTo(data.yIntercept === null ? 1 : data.yIntercept, 0, 1e-12)).assertTrue();
+    });
+
+    it('analyzes rational functions with a pole', 0, () => {
+      const data = provider.analyze('(x^2 - 1)/(x - 2)', new AnalysisOptions());
+      expect(data.domain === null ? -1 : data.domain.intervalCount()).assertEqual(2);
+      expect(data.domain === null ? true : data.domain.contains(2)).assertFalse();
+      expect(data.xIntercepts.length).assertEqual(2);
+      expect(closeTo(data.xIntercepts[0], -1, 1e-9)).assertTrue();
+      expect(closeTo(data.xIntercepts[1], 1, 1e-9)).assertTrue();
+      expect(closeTo(data.yIntercept === null ? 0 : data.yIntercept, 0.5, 1e-12)).assertTrue();
+      expect(data.verticalAsymptotes.length).assertEqual(1);
+      expect(closeTo(data.verticalAsymptotes[0], 2, 1e-9)).assertTrue();
+      expect(data.parity).assertEqual(PARITY_NEITHER);
+    });
+
+    it('keeps removable singularities out of the domain', 0, () => {
+      const data = provider.analyze('(x^2 - 1)/(x - 1)', new AnalysisOptions());
+      expect(data.domain === null ? true : data.domain.contains(1)).assertFalse();
+      expect(data.xIntercepts.length).assertEqual(1);
+      expect(closeTo(data.xIntercepts[0], -1, 1e-9)).assertTrue();
+      expect(closeTo(data.yIntercept === null ? 0 : data.yIntercept, 1, 1e-12)).assertTrue();
+      expect(data.verticalAsymptotes.length).assertEqual(0);
+      expect(data.parity).assertEqual(PARITY_NEITHER);
+    });
+
+    it('reports no zeros for x^2 + 1', 0, () => {
+      const data = provider.analyze('x^2 + 1', new AnalysisOptions());
+      expect(data.xIntercepts.length).assertEqual(0);
+      expect(data.domain === null ? false : data.domain.isAll()).assertTrue();
+      expect(data.parity).assertEqual(PARITY_EVEN);
+    });
+
+    it('falls back to numeric analysis for trigonometric functions', 0, () => {
+      const data = provider.analyze('sin(x)', new AnalysisOptions());
+      expect(data.error).assertEqual('');
+      expect(data.parity).assertEqual(PARITY_ODD);
+      expect(data.xIntercepts.length > 0).assertTrue();
+    });
+  });
+}

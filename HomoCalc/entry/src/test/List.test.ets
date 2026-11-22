@@ -10,6 +10,9 @@ import casIntervalSetTest from './CasIntervalSet.test';
 import casParserTest from './CasParser.test';
 import casNumericProviderTest from './CasNumericProvider.test';
 import casFormatTest from './CasFormat.test';
+import casPolynomialTest from './CasPolynomial.test';
+import casPolynomialRootsTest from './CasPolynomialRoots.test';
+import casSymbolicProviderTest from './CasSymbolicProvider.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -24,4 +27,7 @@ export default function testsuite() {
   casParserTest();
   casNumericProviderTest();
   casFormatTest();
+  casPolynomialTest();
+  casPolynomialRootsTest();
+  casSymbolicProviderTest();
 }

@@ -358,11 +358,15 @@ export class GraphAnalysisResult {
 |------|------|------|
 | M0-1 精确有理数 | 完成 | `model/cas/Rational.ets`、`CasRational.test.ets`（BigInt 既约分数） |
 | M0-4 区间集合 | 完成 | `model/cas/IntervalSet.ets`、`CasIntervalSet.test.ets`（并/交/补、开闭边界） |
-| M0-5 Node 测试入口 | 完成 | `HomoCalc/tools/run-tests.mjs`，当前全量 178/178 通过 |
+| M0-5 Node 测试入口 | 完成 | `HomoCalc/tools/run-tests.mjs`，首次 157/157，后续持续扩展 |
 | M0-2 解析器 | 完成 | `model/cas/Ast.ets` + `Parser.ets`；绘图引擎同步补齐 sec/csc/cot/反三角/双曲（修复画不出线） |
 | M0-3 求值器 | 完成 | `model/cas/Evaluator.ets`；DEG/RAD/GRAD 与绘图引擎一致 |
 | M0-6 Provider 适配 | 完成 | `AnalysisProvider.ets` + `NumericAnalysisProvider.ets` + `pages/AnalysisPresenter.ets`；面板行为不变 |
 | M0-7 格式化复用 | 完成 | `model/cas/Format.ets`：精确值 15 位、采样近似 6 位、抹零与科学计数阈值；`CalculatorEngine` 与 `AnalysisPresenter` 已复用 |
+| M1-3 定义域（首条切片） | 完成（有理函数） | `SymbolicAnalysisProvider` 取原表达式分母因子的实零点补集；`1/x` 面板显示 `x ∈ (−∞, 0) ∪ (0, ∞)` |
+| M1-4 零点/截距（首条切片） | 完成（多项式/有理函数） | `Polynomial.ets` + `PolynomialRoots.ets`：求导递归隔离实根（含重根与无临界点情形），`x^2-2` 零点精确到 `±1.41421` |
+| M1-5 奇偶性（首条切片） | 完成（有理函数） | 约分后分子/分母同奇偶 → 偶、异奇偶 → 奇；定义域不对称（含可去间断）→ 非奇非偶 |
+| M1-1 化简 / M1-2 求导与极值 | 未开始 | `Polynomial.derivative()` 已具备，但尚未接入面板的极值/拐点/单调性；下一步 |
 
 ---
 
@@ -421,12 +425,13 @@ export class GraphAnalysisResult {
 ## 10. 建议的下一步（可直接开工）
 
 0. 基线已合入精度对齐分支（`cf21124`）：`Decimal.ets`、15 位显示策略与 `ProgrammerEngine` 的 BigInt 可直接复用；先跑 `lint + build` 锁住基线。
-1. ✅ 已完成 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets`，`node HomoCalc/tools/run-tests.mjs` 全量 173/173。
+1. ✅ 已完成 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets`，`node HomoCalc/tools/run-tests.mjs` 当时 173/173（当前 206/206）。
 2. ✅ 已完成解析器与求值器：`Ast.ets`、`Parser.ets`、`Evaluator.ets`；`FunctionPlotterEngine` 同步支持 sec/csc/cot、反三角、双曲，图形键盘不再插入无法解析的表达式。
 3. ✅ 已完成 provider 抽象：`AnalysisProvider.ets` + `NumericAnalysisProvider.ets` + `pages/AnalysisPresenter.ets`，`GraphingView` 已切换到统一接口且面板输出不变（M0-6）。
 4. ✅ 已完成格式化复用（M0-7）：`model/cas/Format.ets` 统一数值文本规则，`CalculatorEngine` 与 `AnalysisPresenter` 复用 `Decimal` 的 15 位显示策略；面板采样值用 6 位有效数字并保留近零吸附。
-5. 以 `x^2`、`1/x`、`sin(x)` 三条为端到端样板，在 provider 后接入第一条符号分析（M1 的第一条垂直切片，建议从零点的多项式精确求解开始）。
-6. 每完成一个里程碑，更新 README「已知差异」与本文档状态列，保持文档与实现同步。
+5. ✅ 已完成 M1 第一条符号切片：`Polynomial.ets`、`PolynomialRoots.ets`、`RationalFunction.ets`、`SymbolicAnalysisProvider.ets`；有理函数的定义域、零点/截距、垂直渐近线与奇偶性走精确路径，其余表达式回退数值 provider。
+6. 下一步：把求导接入面板（M1-2）——用 `Polynomial.derivative()` 求极值/拐点，用导数符号给出单调区间与值域，逐项替换数值采样结果；随后补 M1-3 的根式/对数定义域。
+7. 每完成一个里程碑，更新 README「已知差异」与本文档状态列，保持文档与实现同步。
 
 ---
 

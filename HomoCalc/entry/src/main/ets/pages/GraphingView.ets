@@ -10,7 +10,7 @@ import { deviceInfo } from '@kit.BasicServicesKit';
 import { systemShare } from '@kit.ShareKit';
 import { AnalysisItem, AnalysisGridRow, AnalysisOptions } from '../model/cas/Types';
 import { FunctionAnalysisProvider } from '../model/cas/AnalysisProvider';
-import { NumericAnalysisProvider } from '../model/cas/NumericAnalysisProvider';
+import { SymbolicAnalysisProvider } from '../model/cas/SymbolicAnalysisProvider';
 import { presentAnalysis, presentAnalysisError } from './AnalysisPresenter';
 
 /**
@@ -460,8 +460,8 @@ export struct GraphingView {
   @State analysisEquationId: number = -1;
   @State analysisItems: AnalysisItem[] = [];
   @State analysisError: string = '';
-  /** 分析引擎：当前为数值采样，M1+ 可替换为符号 provider */
-  private analysisProvider: FunctionAnalysisProvider = new NumericAnalysisProvider();
+  /** 分析引擎：有理函数走符号路径，其余表达式回退数值采样 */
+  private analysisProvider: FunctionAnalysisProvider = new SymbolicAnalysisProvider();
   @State secondActive: boolean = false; // 2nd 功能键（预留）
   @State showTrigMenu: boolean = false;
   @State showIneqMenu: boolean = false;

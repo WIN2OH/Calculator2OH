@@ -1,0 +1,170 @@
+/**
+ * 符号分析 provider（M1 第一条垂直切片）。
+ *
+ * 对有理函数（多项式、分式、整数幂组合）用精确多项式给出：
+ *   - 定义域：原表达式所有分母因子的实零点之外；
+ *   - 零点：约分后分子的实根；
+ *   - 垂直渐近线：约分后分母的实根；
+ *   - y 轴截距与奇偶性：精确系数判定。
+ *
+ * 其余表达式（三角、根式、指数、对数、π/e 参与）仍委托
+ * NumericAnalysisProvider，保持与 M0 面板完全一致的行为；数值结果同时作为
+ * 值域、单调性、极值、拐点等尚未符号化字段的来源。
+ * 对应计划 docs/cas-port-plan.md M1-3/M1-4/M1-5 的第一条切片。
+ */
+
+import { CasParser } from './Parser';
+import { ExprNode } from './Ast';
+import { Rational } from './Rational';
+import { Polynomial } from './Polynomial';
+import { RationalFunction } from './RationalFunction';
+import { RealRootResult, findRealRoots } from './PolynomialRoots';
+import { FunctionAnalysisProvider } from './AnalysisProvider';
+import { NumericAnalysisProvider } from './NumericAnalysisProvider';
+import { IntervalSet } from './IntervalSet';
+import {
+  AnalysisOptions,
+  GraphAnalysisData,
+  PARITY_EVEN,
+  PARITY_ODD,
+  PARITY_NEITHER,
+} from './Types';
+
+const ROOT_MATCH_TOLERANCE: number = 1e-6;
+
+/** 系数的奇偶性：全是偶次项 → even，全是奇次项 → odd，混合 → neither */
+function polynomialParity(polynomial: Polynomial): string {
+  if (polynomial.isZero()) {
+    return PARITY_EVEN;
+  }
+  let even: boolean = true;
+  let odd: boolean = true;
+  for (let i = 0; i < polynomial.coefficients.length; i++) {
+    if (polynomial.coefficients[i].isZero()) {
+      continue;
+    }
+    if (i % 2 === 0) {
+      odd = false;
+    } else {
+      even = false;
+    }
+  }
+  if (even) {
+    return PARITY_EVEN;
+  }
+  if (odd) {
+    return PARITY_ODD;
+  }
+  return PARITY_NEITHER;
+}
+
+/**
+ * 有理函数的奇偶性。
+ *
+ * 定义域必须对称：domainDenominator 的奇偶性为 neither 时直接判为非奇非偶
+ * （例如 (x²-1)/(x-1) 约分后是 x+1，但定义域缺 1）。
+ * 约分后 P/Q 与 Q 同奇偶 → 偶；异奇偶 → 奇。
+ */
+function rationalParity(fn: RationalFunction): string {
+  const domainParity: string = polynomialParity(fn.domainDenominator);
+  if (domainParity === PARITY_NEITHER) {
+    return PARITY_NEITHER;
+  }
+  const numeratorParity: string = polynomialParity(fn.numerator);
+  const denominatorParity: string = polynomialParity(fn.denominator);
+  if (numeratorParity === PARITY_NEITHER || denominatorParity === PARITY_NEITHER) {
+    return PARITY_NEITHER;
+  }
+  return numeratorParity === denominatorParity ? PARITY_EVEN : PARITY_ODD;
+}
+
+function containsRoot(roots: number[], value: number): boolean {
+  for (let i = 0; i < roots.length; i++) {
+    const tolerance: number = ROOT_MATCH_TOLERANCE * Math.max(1, Math.abs(value));
+    if (Math.abs(roots[i] - value) <= tolerance) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function sortRoots(roots: number[]): number[] {
+  const sorted: number[] = roots.slice();
+  sorted.sort((left: number, right: number) => left - right);
+  return sorted;
+}
+
+export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
+  private numericProvider: NumericAnalysisProvider = new NumericAnalysisProvider();
+
+  analyze(expression: string, options: AnalysisOptions): GraphAnalysisData {
+    const parser = new CasParser();
+    const node: ExprNode | null = parser.parse(expression);
+    let rational: RationalFunction | null = null;
+    if (node !== null) {
+      try {
+        rational = RationalFunction.fromExpr(node);
+      } catch (error) {
+        rational = null;
+      }
+    }
+    if (rational === null || rational.numerator.isZero()) {
+      return this.numericProvider.analyze(expression, options);
+    }
+
+    const data: GraphAnalysisData = this.numericProvider.analyze(expression, options);
+    if (data.error.length > 0) {
+      return data;
+    }
+    try {
+      this.applySymbolic(rational, data);
+    } catch (error) {
+      // 符号路径失败时保留数值结果，面板不至于是空的
+    }
+    return data;
+  }
+
+  private applySymbolic(fn: RationalFunction, data: GraphAnalysisData): void {
+    const domainRoots: RealRootResult = findRealRoots(fn.domainDenominator);
+    const denominatorRoots: RealRootResult = findRealRoots(fn.denominator);
+    const numeratorRoots: RealRootResult = findRealRoots(fn.numerator);
+
+    if (domainRoots.complete) {
+      data.domain = this.domainExcluding(domainRoots.roots);
+    }
+    if (numeratorRoots.complete && domainRoots.complete) {
+      const zeros: number[] = [];
+      for (let i = 0; i < numeratorRoots.roots.length; i++) {
+        if (!containsRoot(domainRoots.roots, numeratorRoots.roots[i])) {
+          zeros.push(numeratorRoots.roots[i]);
+        }
+      }
+      data.xIntercepts = sortRoots(zeros);
+    }
+    if (denominatorRoots.complete) {
+      data.verticalAsymptotes = sortRoots(denominatorRoots.roots);
+    }
+
+    const zero: Rational = Rational.zero();
+    const denominatorAtZero: Rational = fn.denominator.evaluate(zero);
+    const domainAtZero: Rational = fn.domainDenominator.evaluate(zero);
+    if (denominatorAtZero.isZero() || domainAtZero.isZero()) {
+      data.yIntercept = null;
+    } else {
+      data.yIntercept = fn.numerator.evaluate(zero).divide(denominatorAtZero).toNumber();
+    }
+    data.parity = rationalParity(fn);
+  }
+
+  /** 实数集去掉有限个点：(-∞, r1) ∪ (r1, r2) ∪ … ∪ (rn, ∞) */
+  private domainExcluding(points: number[]): IntervalSet {
+    if (points.length === 0) {
+      return IntervalSet.all();
+    }
+    let excluded: IntervalSet = IntervalSet.empty();
+    for (let i = 0; i < points.length; i++) {
+      excluded = excluded.union(IntervalSet.point(points[i]));
+    }
+    return excluded.complement();
+  }
+}
