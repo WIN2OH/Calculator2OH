@@ -1,0 +1,435 @@
+# 函数分析 CAS 能力移植计划
+
+> 目标：把「函数分析」面板从数值采样升级为符号计算（CAS）驱动，使 12 个条目 — 定义域、值域、截距、极值、拐点、三类渐近线、奇偶性、单调性（以及原版的周期性 / 过于复杂提示）— 与 Windows Calculator 的 `KeyGraphFeatures` 行为对齐。
+>
+> 重要前提：Windows Calculator 的图形/CAS 引擎是 Microsoft 专有组件，**不在开源仓库中**（`calculator/README.md` Graphing Mode 一节明确说明），仓库只包含 UI、`src/GraphingInterfaces/` 接口和 `src/GraphingImpl/Mocks/` 模拟实现。因此这里的「移植」指**按上游接口与行为规格重建等价能力**，不是搬运源码。
+
+主要参考文件：
+
+- `calculator/src/GraphingInterfaces/IMathSolver.h` — `IGraphFunctionAnalysisData` 数据结构
+- `calculator/src/GraphingInterfaces/IGraphAnalyzer.h`、`GraphingEnums.h` — 分析类型、奇偶性/单调性/渐近线/周期性枚举
+- `calculator/src/Calculator.ViewModels/GraphingCalculator/EquationViewModel.cs` — 面板条目组装与错误文案
+- `calculator/src/Calculator.ViewModels/GraphingCalculatorEnums.cs` — `KeyGraphFeaturesFlag`、`AnalysisErrorType`
+- `calculator/src/Calculator/Views/GraphingCalculator/KeyGraphFeaturesPanel.xaml` — 面板版式（已对齐）
+- `HomoCalc/entry/src/main/ets/pages/GraphingView.ets` — 当前实现（数值采样）
+- `HomoCalc/entry/src/main/ets/model/FunctionPlotterEngine.ets` — 现有数值引擎
+
+---
+
+## 1. 现状与差距
+
+### 1.1 上游能力（行为规格）
+
+上游 `IMathSolver::Analyze(IGraphAnalyzer*)` 返回 `IGraphFunctionAnalysisData`：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `Domain` / `Range` | 数学字符串 | 如 `x ∈ ℝ`、`y ∈ [0, ∞)` |
+| `Parity` | int | 0 未知 / 1 奇 / 2 偶 / 3 非奇非偶 |
+| `PeriodicityDirection` / `PeriodicityExpression` | int / 字符串 | 周期是否存在及周期表达式 |
+| `Zeros` / `YIntercept` | 数学字符串 | 如 `x = 0`、`y = 0` |
+| `Minima` / `Maxima` / `InflectionPoints` | 字符串列表 | 坐标点 `(x, y)` |
+| `VerticalAsymptotes` / `HorizontalAsymptotes` / `ObliqueAsymptotes` | 字符串列表 | 如 `x = 0`、`y = 0` |
+| `MonotoneIntervals` | 区间→方向 | 方向 1 升 / 2 降 / 3 恒定 |
+| `TooComplexFeatures` | 位掩码 | `KeyGraphFeaturesFlag`，标记计算器放弃的特征 |
+
+错误路径：`AnalysisErrorType`（`AnalysisCouldNotBePerformed` / `AnalysisNotSupported` / `VariableIsNotX`），分别对应 `KGFAnalysisCouldNotBePerformed`、`KGFAnalysisNotSupported`、`KGFVariableIsNotX`。
+
+分析请求本身用位掩码（`PerformAnalysisType`，Domain/Range/Parity/InterceptionPoints/CriticalPoints/Asymptotes/Monotonicity/Period），上游 UI 一次请求 `PerformAnalysisType_All`。
+
+### 1.2 当前 HarmonyOS 实现
+
+- `GraphingView.calculateAnalysis()`：在 x ∈ [-100, 100] 上等距采样 2000 点，用差分/变号判断截距、极值、拐点、奇偶性、单调区间；定义域只在“全部采样有定义”时给 `x ∈ ℝ`；值域用采样上下界并向 ±∞ 外推；垂直渐近线用“无定义点两侧异号”或“大幅跳变”启发式；水平/倾斜渐近线固定为“没有”。
+- 面板条目、文案、版式已按 `KeyGraphFeaturesPanel.xaml` 对齐（词条取自各语言 `Resources.resw`）。
+- `FunctionPlotterEngine` 仅支持 12 个函数：`sin cos tan ln log sqrt abs exp floor ceil round sign`，且 `sec/csc/cot、反三角、双曲、反双曲` 在图形键盘上可插入但解析会报 `Unknown function`——绘图本身也画不出，这是当前更基础的缺口。
+- 三角函数单位（DEG/RAD/GRAD）只影响数值求值，分析逻辑未感知单位差异（如 `sin(x)` 的零点、周期）。
+
+### 1.3 差距清单
+
+| 能力 | 当前 | 目标（P0） | 依赖 |
+|------|------|-----------|------|
+| 定义域 | 全有定义→ℝ，否则“无法计算” | 由表达式约束精确求区间集合（分母、偶次根、对数、tan 等） | 约束分析 + 区间集合 |
+| 值域 | 采样上下界 + 端点外推 | 单调分片 + 极限，输出区间/ℝ/未知 | 导数、单调性、极限 |
+| 奇偶性 | 对称采样 | 符号化简 f(−x) 判定 | 化简 |
+| 零点 / y 截距 | 采样插值 | 精确/数值根隔离；f(0) 精确求值 | 多项式代数、求根 |
+| 极值 / 拐点 | 差分 | 解 f′=0 / f″=0，验证符号变化 | 求导、求解 |
+| 垂直/水平/倾斜渐近线 | 仅垂直启发式 | 极限判定三类渐近线 | 极限、主导项 |
+| 单调性 | 采样差分 | 临界点 + f′ 符号，按定义域分片 | 求导、求解、区间 |
+| 周期性 | 无 | 三角函数模式匹配与周期合并 | 模式匹配、化简 |
+| 过于复杂 | 无 | 节点/时间预算 + 位掩码 + 原版提示 | 预算框架、资源 |
+| 非 f(x) 输入 | 统一“无法分析” | 区分 `VariableIsNotX` / `NotSupported` | 输入分类 |
+| 精确形式 | 全小数 | 多项式/有理函数精确，超越情形按能力 | 精确数值表示 |
+| 解析器覆盖 | 12 个函数 | 续表 + 反三角/双曲/`log_b`/`n√` 等 | AST 解析器 |
+
+---
+
+## 2. 目标与验收
+
+### 2.1 优先级
+
+- **P0（本计划主线）**：函数分析面板符号化。覆盖初等函数（多项式、有理函数、根式、指数/对数、三角/反三角、双曲、绝对值、取整、分段组合），补齐周期性、过于复杂、错误分类；数值采样仅作为求根初值与极限校验，不再直接充当结论。
+- **P1（可选，P0 稳定后）**：方程/不等式求解、精确值输入输出（如 `sin(π/3) = √3/2`）、化简/因式分解能力暴露到 UI。
+- **P2（远期）**：导数/积分展示、步骤化解答、参数方程分析。
+- **非目标**：三维绘图、矩阵/列表运算、符号积分教学、与上游逐字符一致的数学排版（面板用纯文本数学写法）。
+
+### 2.2 P0 验收标准
+
+1. 核心语料（约 120 个函数，覆盖 §7.1 分类）逐条比对：定义域/值域/奇偶性/零点/截距/极值/拐点/渐近线/单调区间正确率 ≥ 95%，其中多项式与有理函数 100%。
+2. 面板条目存在性、空结果文案、错误文案与上游一致；周期函数出现“周期”条目。
+3. 单次分析在手机上 p90 ≤ 150 ms、最坏 ≤ 1 s；超预算返回“过于复杂”而非卡死。
+4. 绘图路径零回归（现有 6 个 hypium 套件 + 图形引擎测试全绿）。
+5. 所有新增用户可见文案进入 `resources/**`，ArkTS lint / build 通过。
+
+---
+
+## 3. 技术方案选型
+
+### 3.1 候选
+
+- **A. 纯 ArkTS 自研「分析型 CAS」**：在 `model/cas/` 下实现 AST、精确有理数、化简、求导、极限、方程/不等式求解子集，专门服务 KGF 面板；与现有纯 TS 引擎同构，可在 Node 下跑测试。
+- **B. SymEngine（MIT）经 NAPI 原生接入**：把 C++ 符号库交叉编译进 `entry/src/main/cpp`，用 NAPI 暴露 `analyze()`；简化/求导/展开/线性与多项式求解成熟，极限/求解能力有限，定义域/渐近线仍需自研层。
+- **C. JS CAS（nerdamer / Algebrite，均 MIT）**：打包进应用运行。ArkTS 禁用 `eval`/`new Function`，且对动态类型/闭包有静态约束，这两个库依赖动态求值，移植成本与运行风险高。
+- **D. 继续增强数值采样**：不作为长期方案（无法给出定义域集合、值域、可证明的单调区间；渐近线只能靠启发式）。
+
+### 3.2 评估矩阵
+
+| 维度 | A 纯 ArkTS | B SymEngine + NAPI | C JS CAS | D 数值增强 |
+|------|-----------|--------------------|----------|-----------|
+| 许可证 | 自有（MIT 兼容） | MIT | MIT | — |
+| 能力覆盖（KGF） | 需自研，可控 | 基础代数强，极限/定义域仍需自研 | 中等 | 低 |
+| 精确形式 | 按需实现 | 强 | 中等 | 无 |
+| 性能 | 中（BigInt 可控） | 高 | 低（JS 桥） | 高 |
+| 包体增量 | 0 | +3～6 MB（未压缩，估算） | +1～2 MB | 0 |
+| 构建复杂度 | 低 | 高（NDK/CMake/ABI/16KB 页对齐） | 中（ArkTS 兼容改造） | 低 |
+| 可测试性 | 高（Node 直跑） | 中（需设备/模拟器原生库） | 中 | 高 |
+| 维护风险 | 自研数学正确性 | 上游/交叉编译 | 库停更 + 语法限制 | 结论不可靠 |
+
+### 3.3 推荐
+
+**P0 采用 A；B 作为 P1 的后备，通过适配器隔离。**
+
+理由：
+
+1. 当前产品只缺「分析面板」这一块符号能力，不需要通用 CAS。为 12 个条目实现定向的符号层，比引入并维护一个 C++ 引擎的交叉编译链更可控。
+2. 现有架构（`model/*.ets` 纯 TypeScript、Node 24 直跑测试）是项目最大效率来源；A 延续该模式，B 会把关键逻辑移出 Node 测试面。
+3. 上游引擎的接口边界清晰（§1.1），A 可以先实现与 `IGraphFunctionAnalysisData` 对应的 ArkTS 结构，未来若切 B，只需替换 provider。
+4. C 的 `eval` 依赖与 ArkTS 限制冲突，直接排除；D 只能作为 P0 期间的兜底与求根辅助。
+
+**决策门槛**：若 P1 需要“化简/因式分解/一般方程求解”达到生产级覆盖，且 A 的维护成本超出预期，则启动 B；届时保留 `FunctionAnalysisProvider` 抽象，UI 与资源无需改动。
+
+---
+
+## 4. 架构设计（方案 A）
+
+### 4.1 分层
+
+```
+UI (GraphingView / 资源文案 / 版式)
+        │  FunctionAnalysisProvider（可替换适配器）
+        ▼
+CasAnalyzer（面板编排：条目顺序、空结果、错误映射、预算）
+        ├── DomainSolver     约束 → IntervalSet
+        ├── RangeSolver      单调分片 + 极限 → IntervalSet
+        ├── Calculus         求导、化简、临界点
+        ├── LimitSolver      极限/主导项/级数
+        ├── PolySolver       多项式根、因式、符号表
+        ├── ParitySolver     f(−x) 化简比较
+        ├── PeriodicitySolver 三角函数模式匹配
+        └── CasFormatter     数学文本（x ∈ ℝ、(−∞, 0)、x = 0、(x, y)）
+        ▼
+Expr（AST） + Rational(BigInt) + ExactReal（π、根式）+ IntervalSet
+        ▼
+Parser（线性语法 → AST，支持反三角/双曲/log_b/n√）
+```
+
+### 4.2 目录与模块
+
+```
+HomoCalc/entry/src/main/ets/model/cas/
+├── Types.ets          // GraphAnalysisResult、AnalysisFeature、AnalysisError、预算选项
+├── Rational.ets       // BigInt p/q、四则、比较、幂、开方判定
+├── ExactReal.ets      // 有理数 + π 倍数 + 根式（√n、a√n）最小表示
+├── Ast.ets            // Node 类层次（Number/Var/Add/Mul/Pow/Func/Abs/...）
+├── Parser.ets         // 线性语法 → AST；隐式乘法；DEG/RAD/GRAD 归一
+├── Simplify.ets       // 常量折叠、同类项、约分、三角恒等式（受控）
+├── Derivative.ets     // 符号求导
+├── Limit.ets          // 有理函数/初等函数极限与主导项
+├── IntervalSet.ets    // 区间并/交/补，开闭边界
+├── Poly.ets           // 多项式展开/系数/根（有理根 + 数值隔离）
+├── Analyzer.ets       // 12 条目编排与预算
+├── Periodicity.ets    // 周期识别
+└── Format.ets         // 数学文本格式化（不本地化符号本身）
+```
+
+### 4.3 公共接口（ArkTS，显式结果类，不用对象字面量）
+
+```ts
+export class AnalysisOptions {
+  trigUnit: string = 'rad';       // rad | deg | grad
+  maxNodes: number = 20000;       // AST 节点预算
+  maxMillis: number = 800;        // 时间预算
+}
+
+export class AnalysisFeatureFlags {
+  domain: boolean = true;
+  range: boolean = true;
+  parity: boolean = true;
+  zeros: boolean = true;
+  yIntercept: boolean = true;
+  extrema: boolean = true;
+  inflection: boolean = true;
+  asymptotes: boolean = true;
+  monotonicity: boolean = true;
+  periodicity: boolean = true;
+}
+
+export class AnalysisGridRow { interval: string = ''; direction: string = ''; }
+
+export class AnalysisItem { title: string = ''; values: string[] = []; gridRows: AnalysisGridRow[] = []; }
+
+export class GraphAnalysisResult {
+  error: string = '';            // AnalysisError 稳定键：'' | 'could_not_perform' | ...
+  tooComplex: number = 0;        // 位掩码，对应 KeyGraphFeaturesFlag
+  items: AnalysisItem[] = [];
+}
+```
+
+`CasAnalyzer.analyze(expression: string, options: AnalysisOptions): GraphAnalysisResult` 是唯一入口；UI 只负责把 `items` 渲染成既有版式。现有 `GraphingView.calculateAnalysis()` 改为调用 provider 并把结果缓存到 `@State`。
+
+### 4.4 与现有绘图引擎的关系
+
+- 绘图继续使用 `FunctionPlotterEngine` 的数值求值（高频、性能敏感），CAS 只服务面板。
+- 解析器先独立实现（CAS 需要 AST 与精确数），M0 的语料回归保证同一表达式在两条路径上语义一致；P1 再评估把绘图求值切到 AST 解释器，统一语法覆盖（解决 `sec/csc/cot/hyperbolic` 画不出的问题）。
+- `FunctionPlotterEngine` 继续作为「数值求根初值 / 极限校验 / 预算超时兜底」的工具，不产出最终结论。
+
+### 4.5 数值与精确表示
+
+- 有理数用 `BigInt`（项目已在 `fix/programmer-bigint` 分支验证可用）；除法零与非有限值有显式错误。
+- 精确形式优先：有理数、`π` 的有理倍数、`√n` 的化简；无法精确时保留带容差的数值，并在 `Format` 层按有效数字输出（默认 6 位，沿用 Windows 数学文本习惯）。
+- 区间集合 `IntervalSet` 区分开/闭边界（定义域用开区间、值域用闭/开按可达性），支持并、交、补与空集/全集。
+
+### 4.6 预算与降级
+
+- 每次分析带 AST 节点数和墙钟预算；超限时把对应特征写入 `tooComplex` 位掩码，面板显示原版「这些功能过于复杂，计算器无法计算: …」。
+- 单特征失败不拖垮整块：条目显示原版空结果或“未知”，并在结果中带 `Partial` 标记（内部用，不展示）。
+- 不做“静默用采样结果冒充符号结论”：数值只在符号判定允许的容差内做校验。
+
+---
+
+## 5. 算法规格（逐条目）
+
+### 5.1 定义域 Domain
+
+1. 遍历 AST 收集约束：分母 ≠ 0；偶次根被开方数 ≥ 0；`ln/log` 参数 > 0；`tan` 参数 ≠ π/2 + kπ；`asin/acos` 参数 ∈ [−1, 1]；`acosh ≥ 1`、`atanh ∈ (−1, 1)`；`floor/ceil` 无限制。
+2. 解约束（线性/二次/可因式分解多项式、简单三角不等式），用 `IntervalSet` 求交；多个分支（如 `|x|` 内层）求并。
+3. 化简为规范区间并集；`(−∞, ∞)` 输出 `x ∈ ℝ`。
+4. 无法判定时返回“无法计算此函数的定义域。”，不猜。
+
+### 5.2 值域 Range
+
+1. 由 `f′` 求临界点并把定义域切成单调分片。
+2. 每片取两端极限与端点函数值（端点是否可达决定开闭），得到该片值域区间。
+3. 对所有分片求并；两端极限用 `Limit`（主导项 + 洛必达/等价无穷小）。
+4. 结果规范化为 `y ∈ ℝ`、`y ∈ [a, ∞)`、`y ∈ (−∞, b]` 或有限区间。
+5. 分片过多或极限不可判定 → “无法计算此函数的值域。”
+
+### 5.3 奇偶性 Parity
+
+1. 计算 `f(−x)` 并与 `f(x)` 化简比较：恒等 → 偶；`f(−x) ≡ −f(x)` → 奇；两者皆否且定义域对称 → 非奇非偶；定义域不对称 → 未知。
+2. 常量函数（对称定义域）判为偶。
+
+### 5.4 零点 / y 截距
+
+1. `f(0)` 精确求值（定义则 `y = …`，否则空结果文案）。
+2. 零点：先因式分解/多项式求根（有理根定理 + 数值隔离）；超越方程按定义域分片做符号-数值混合求根（二分 + 牛顿，去重容差 1e-6），必要时输出近似值。
+3. 零点列表上限 8 条，保留顺序与上游一致。
+
+### 5.5 极值与拐点
+
+- 临界点：解 `f′ = 0` 与 `f′` 不存在的内点；用二阶导或 `f′` 变号判定极小/极大。
+- 拐点：解 `f″ = 0` 且 `f″` 两侧变号的点，输出 `(x, y)`。
+- 精确解优先；数值解按 6 位有效数字输出，超上限截断。
+
+### 5.6 渐近线
+
+- **垂直**：候选为定义域边界/极点（分母零点、`tan` 的 π/2+kπ 等）；验证左右极限为 ±∞ 且至少一侧无界；输出 `x = a`。
+- **水平**：`lim f(x)`（x→±∞）为有限值 `b` 时输出 `y = b`；两侧不同则分别列出。
+- **倾斜**：`k = lim f(x)/x` 有限且非 0，`b = lim (f(x) − kx)` 有限，输出 `y = kx + b`；`k = 0` 归入水平。
+- 有理函数用分子/分母次数与多项式除法精确求；其他用主导项与极限。
+
+### 5.7 单调性 Monotonicity
+
+1. 临界点 + 定义域断点把定义域切成区间。
+2. 每段取测试点或符号判定 `f′` 符号，输出 `(区间) 上升/下降/恒定`。
+3. 无穷端点写 `−∞`/`∞`；区间用开括号（数学惯例），与现版式一致。
+4. 定义域不连续时逐段输出，不跨断点合并。
+
+### 5.8 周期性 Periodicity
+
+- 识别 `sin/cos/tan/sec/csc/cot` 及其线性内层 `a·x + b`，基本周期 `2π/|a|`、`π/|a|`；多函数组合取周期的最小公倍数（有理比）。
+- `f(g(x))` 仅在 `g` 线性时判定；常量函数不算周期。
+- 输出“周期”条目，值为周期表达式（`2π`、`π/2` 等）；无法判定时不显示该条目（对齐原版：`PeriodicityDirection == 0` 时直接跳过）。
+
+### 5.9 过于复杂 TooComplex
+
+- 位掩码与上游 `KeyGraphFeaturesFlag` 一致（Domain=1、Range=2、Parity=4、Periodicity=8、Zeros=16、YIntercept=32、Minima=64、Maxima=128、InflectionPoints=256、Vertical=512、Horizontal=1024、Oblique=2048、MonotoneIntervals=4096）。
+- 超出预算或节点数上限的特征写入掩码；面板追加原版「这些功能过于复杂…」条目并列出特征标题（用现有 `graph_analysis_*` 标题拼接）。
+
+### 5.10 错误分类
+
+| 情形 | 结果 | 文案键 |
+|------|------|--------|
+| 解析失败 | `could_not_perform` | `graph_analysis_error_could_not_perform` |
+| 含 `y`/隐式方程/不等式，非 f(x) | `variable_is_not_x` | 需新增 `graph_analysis_error_variable_not_x`（取自 `KGFVariableIsNotX`） |
+| 无法分析的类型（如隐式关系） | `not_supported` | `graph_analysis_error_not_supported` |
+| 特征超预算 | `too_complex` + 掩码 | 需新增 `graph_analysis_too_complex`（取自 `KGFTooComplexFeaturesError`） |
+
+---
+
+## 6. 里程碑与任务分解
+
+> 估算单位：人日（1 人日 = 熟悉项目的工程师一个专注工作日）；已含单元测试，不含评审与发布流程。范围 P0 为 M0–M4。
+
+### M0 基础设施（4–5 人日）
+
+| ID | 任务 | 产出/文件 | 验收 |
+|----|------|-----------|------|
+| M0-1 | 精确数 `Rational` + `ExactReal` | `model/cas/Rational.ets`、`ExactReal.ets` | 四则/比较/幂/开方性质测试通过 |
+| M0-2 | AST 与解析器（覆盖现有 12 函数 + `sec/csc/cot`、反三角、双曲、`log_b`、`n√`） | `Ast.ets`、`Parser.ets` | 语料 120 条解析成功；错误信息稳定 |
+| M0-3 | 求值器（AST → 数值，含 DEG/RAD/GRAD） | `Evaluator.ets` | 与 `FunctionPlotterEngine` 在 1e-9 内一致 |
+| M0-4 | `IntervalSet` | `IntervalSet.ets` | 并/交/补/规范化性质测试 |
+| M0-5 | Node 测试骨架 + 语料表 | `Reference` 之外的 `HomoCalc/test-cas/`（Node 直跑，参照 AGENTS 的临时拷贝方式） | `npm` 脚本可一键跑 |
+| M0-6 | `FunctionAnalysisProvider` 接口 + 现有数值实现适配器（行为不变） | `model/cas/Provider.ets`、`GraphingView` 接线 | 面板输出与当前完全一致 |
+
+### M1 分析与代数核心（8–10 人日）
+
+| ID | 任务 | 验收 |
+|----|------|------|
+| M1-1 | 化简（常量折叠、同类项、约分、受控三角恒等） | 化简等价性随机测 10k 组 |
+| M1-2 | 求导 + 临界点 | 数值差分校验；多项式极值精确 |
+| M1-3 | 定义域约束求解 | 语料 40 条定义域 100% |
+| M1-4 | 零点/截距（多项式精确 + 数值隔离） | 有理根与重根用例通过 |
+| M1-5 | 奇偶性判定 | 奇/偶/非奇非偶/定义域不对称用例通过 |
+
+### M2 极限与渐近线（9–12 人日）
+
+| ID | 任务 | 验收 |
+|----|------|------|
+| M2-1 | 极限引擎（多项式/有理/初等函数、单侧、∞） | 语料 60 条极限 |
+| M2-2 | 三类渐近线 | 有理函数 100%，初等函数 ≥ 90% |
+| M2-3 | 值域（单调分片 + 极限） | 多项式/有理 100%，初等 ≥ 85% |
+| M2-4 | 单调区间（定义域分片） | 与符号结论一致，含不连续点 |
+
+### M3 周期、预算与错误（5–7 人日）
+
+| ID | 任务 | 验收 |
+|----|------|------|
+| M3-1 | 周期性识别 | sin/cos/tan/组合周期用例通过 |
+| M3-2 | 预算框架 + TooComplex 位掩码 | 超时/超节点用例返回提示 |
+| M3-3 | 错误分类（variable_not_x / not_supported） | 用例矩阵通过 |
+| M3-4 | 资源补齐（周期、too complex、variable not x） | 7 语言键齐平、lint 通过 |
+
+### M4 集成与验收（4–6 人日）
+
+| ID | 任务 | 验收 |
+|----|------|------|
+| M4-1 | `GraphingView` 切换到 CAS provider，删除采样结论 | 面板 12 项 + 周期条目正确 |
+| M4-2 | 设备性能与内存验证（p90 预算） | 见 §2.2 第 3 条 |
+| M4-3 | 回归 + 截图比对（中/英/日） | 面板版式不回退 |
+| M4-4 | 文档更新（README 已知差异、AGENTS 工作指引） | 与实现同步 |
+
+**P0 合计约 30–40 人日**；加评审、集成缓冲（20%）≈ 36–48 人日。若走 B（SymEngine），M0 的 AST/求值可省，但需额外 8–12 人日做 NDK 构建与 NAPI 桥接，且定义域/渐近线/值域仍需自研。
+
+### P1（可选，10–15 人日）
+
+- 方程/不等式求解接入表达式键盘（`solve` 结果、解集区间）。
+- 精确值显示（`√3/2`、`π/6`）。
+- 化简/因式分解作为可调用能力（先不做 UI）。
+
+---
+
+## 7. 测试与验收
+
+### 7.1 语料设计（约 120 条）
+
+| 族 | 示例 | 重点 |
+|----|------|------|
+| 多项式 | `x^2`、`x^3-3x`、`x^4-2x^2` | 精确根、极值、值域、单调 |
+| 有理函数 | `1/x`、`(x^2-1)/(x-2)`、`1/(x^2+1)` | 定义域、三类渐近线、值域 |
+| 根式 | `sqrt(x)`、`x+sqrt(x)` | 定义域、单调、值域 |
+| 指数/对数 | `exp(x)`、`ln(x)`、`log(x)` | 定义域/值域、渐近线 |
+| 三角 | `sin(x)`、`cos(2x)`、`tan(x)` | 周期、渐近线、奇偶、单调 |
+| 反三角/双曲 | `asin(x)`、`atanh(x)`、`cosh(x)` | 定义域、值域、奇偶 |
+| 绝对值/取整 | `abs(x)`、`floor(x)` | 分段、拐点/单调的边界处理 |
+| 组合/嵌套 | `exp(-x^2)`、`x*sin(x)`、`1/(1+exp(-x))` | 极限、值域、数值根 |
+| 困难/复杂 | 高次多项式、嵌套三角、不可积形式 | TooComplex、未知路径 |
+
+每条语料记录：定义域、值域、奇偶、零点、截距、极值、拐点、渐近线、单调区间、周期、期望错误/掩码。
+
+### 7.2 测试手段
+
+1. **Node 直跑**（主）：`model/cas` 纯 TS，按 AGENTS 的方式复制为 `.ts` 运行；单元测试 + 语料回归 + 属性测试。
+2. **性质测试**：AST 求值与数值引擎在随机点一致；求导结果与中心差分一致；化简前后随机点等价；解析/格式化 round-trip。
+3. **hypium**：面板状态（正常/空结果/错误/too complex/周期）、语言切换、版式截图。
+4. **设备验证**：模拟器 + 手机；性能采样（p50/p90），内存峰值；长表达式与病态函数不卡 UI。
+5. **上游比对**：对 30 条代表性函数手工采集 Windows Calculator 面板截图，作为格式与文案基准（数值允许容差；精确形式差异记录在案）。
+
+---
+
+## 8. 风险与对策
+
+| 风险 | 影响 | 对策 |
+|------|------|------|
+| 符号爆炸/不可终止 | 卡顿、ANR | AST/时间预算、化简策略上限、TooComplex 位掩码 |
+| 值域/周期数学难度 | 结果缺失或错误 | 初期限定初等函数族；无法证明时输出“无法计算/未知”，不猜 |
+| 精确形式与上游不一致 | 面板文本差异 | P0 只保证数值正确 + 格式规范；精确形式逐族推进，差异记入 README |
+| ArkTS 限制（BigInt 性能、无 eval） | 性能/移植受阻 | 热路径用整数运算与记忆化；Node 先行验证；避免动态求值 |
+| 原生方案 B 的构建/包体风险 | 发布受阻 | 适配器隔离；P1 再决策；优先无原生依赖 |
+| 解析器两套（绘图/CAS）漂移 | 同一表达式两种结果 | M0 起统一语料回归；P1 合并求值路径 |
+| 预算内随机求根漏根 | 结果不全 | 结合符号因式分解与区间隔离（Sturm/符号表）双重校验 |
+| 资源遗漏 | 局部回退中文 | 7 语言键齐平校验脚本纳入 CI/检查清单 |
+
+---
+
+## 9. 待确认问题
+
+1. **验收口径**：P0 是否接受“数值正确 + 格式接近”，还是要求与 Windows 面板文本完全一致（尤其超越函数的精确形式）？
+2. **P1 范围**：方程/不等式求解是否进入本期路线图，还是只做分析面板？
+3. **原生依赖**：是否允许为了 P1 引入 SymEngine 原生库（包体 +3～6 MB、NDK 构建）？
+4. **平台基线**：目标设备的 API/ABI 与最低内存（决定预算与 BigInt 策略）。
+
+---
+
+## 10. 建议的下一步（可直接开工）
+
+1. 建 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets` + Node 测试脚本（M0-1/M0-4/M0-5）。
+2. 把 `FunctionPlotterEngine` 的函数表与语法整理成语料，先补 `sec/csc/cot`、反三角、双曲的解析（M0-2，同时修复绘图不出线的问题）。
+3. 引入 `FunctionAnalysisProvider`，把现有采样实现包成 `NumericAnalysisProvider`，`GraphingView` 零行为变化（M0-6）。
+4. 以 `x^2`、`1/x`、`sin(x)` 三条为端到端样板，打通“CAS 定义域/奇偶/零点”到面板（M1 的第一条垂直切片）。
+5. 每完成一个里程碑，更新 README「已知差异」与本文档状态列，保持文档与实现同步。
+
+---
+
+## 附录 A：上游字段 → ArkTS 映射
+
+| 上游 | ArkTS | 备注 |
+|------|-------|------|
+| `IGraphFunctionAnalysisData.Domain/Range` | `AnalysisItem.values[0]` | 数学文本 |
+| `Parity` | `AnalysisItem.values[0]` | 文案键映射 |
+| `Minima/Maxima/InflectionPoints` | `AnalysisItem.values[]` | `(x, y)` |
+| `Vertical/Horizontal/ObliqueAsymptotes` | `AnalysisItem.values[]` | `x = …` / `y = …` |
+| `MonotoneIntervals` | `AnalysisItem.gridRows[]` | 区间 + 方向 |
+| `TooComplexFeatures` | `GraphAnalysisResult.tooComplex` | 位掩码 |
+| `AnalysisErrorType` | `GraphAnalysisResult.error` | 稳定键 |
+| `PerformAnalysisType` | `AnalysisFeatureFlags` | 当前固定 All |
+
+## 附录 B：资源键计划
+
+已有（本仓库）：`graph_analysis_*` 12 条目标题与空结果文案、`graph_a11y_analysis_back`、`graph_analysis_equation_a11y`。
+
+需新增（取自上游 `Resources.resw`，7 语言同步）：
+
+- `graph_analysis_period` / `graph_analysis_period_none` / `graph_analysis_periodicity_not_periodic`（`Periodicity`、`KGFPeriodicityNotPeriodic`）
+- `graph_analysis_error_variable_not_x`（`KGFVariableIsNotX`）
+- `graph_analysis_too_complex`（`KGFTooComplexFeaturesError`）
+- `graph_analysis_periodicity_unknown`（`KGFPeriodicityUnknown`）
