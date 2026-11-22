@@ -24,6 +24,7 @@ import { analyzeDomain } from './DomainAnalysis';
 import { simplify } from './Simplifier';
 import { analyzeSimpleTrig } from './TrigAnalysis';
 import { analyzeElementary } from './ElementaryAnalysis';
+import { analyzeQuadraticRadical } from './RadicalAnalysis';
 import { FunctionAnalysisProvider } from './AnalysisProvider';
 import { NumericAnalysisProvider } from './NumericAnalysisProvider';
 import { IntervalSet } from './IntervalSet';
@@ -134,6 +135,10 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
       const elementary: GraphAnalysisData | null = analyzeElementary(node);
       if (elementary !== null) {
         return elementary;
+      }
+      const radical: GraphAnalysisData | null = analyzeQuadraticRadical(node);
+      if (radical !== null) {
+        return radical;
       }
     }
     let rational: RationalFunction | null = null;

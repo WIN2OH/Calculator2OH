@@ -18,6 +18,7 @@ import casDomainAnalysisTest from './CasDomainAnalysis.test';
 import casSimplifierTest from './CasSimplifier.test';
 import casTrigAnalysisTest from './CasTrigAnalysis.test';
 import casElementaryAnalysisTest from './CasElementaryAnalysis.test';
+import casRadicalAnalysisTest from './CasRadicalAnalysis.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -40,4 +41,5 @@ export default function testsuite() {
   casSimplifierTest();
   casTrigAnalysisTest();
   casElementaryAnalysisTest();
+  casRadicalAnalysisTest();
 }
