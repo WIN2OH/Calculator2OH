@@ -78,6 +78,9 @@ function formatInterval(interval: Interval): string {
 
 function formatIntervalSet(set: IntervalSet): string {
   const intervals: Interval[] = set.getIntervals();
+  if (intervals.length === 0) {
+    return '∅';
+  }
   const parts: string[] = [];
   for (let i = 0; i < intervals.length; i++) {
     parts.push(formatInterval(intervals[i]));

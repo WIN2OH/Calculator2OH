@@ -368,7 +368,7 @@ export class GraphAnalysisResult {
 | M1-5 奇偶性（首条切片） | 完成（有理函数） | 约分后分子/分母同奇偶 → 偶、异奇偶 → 奇；定义域不对称（含可去间断）→ 非奇非偶 |
 | M1-2 求导与极值（首条切片） | 完成（有理函数） | `DerivativeAnalysis.ets`：f′ 分子实根 → 极值/单调区间，f″ 分子变号 → 拐点；多项式值域由全局极值与两端趋势给出，`x^3` 单调区间合并为 `(−∞, ∞) 上升` |
 | M1-1 化简 | 未开始 | 常量折叠/同类项/约分尚未独立实现；当前依赖 `RationalFunction` 的约分 |
-| M1-3 根式/对数定义域 | 未开始 | 目前定义域只覆盖分母零点；根式、对数、三角约束仍返回数值结果，下一步 |
+| M1-3 定义域（根式/对数/反三角） | 完成（首条切片） | `DomainAnalysis.ets` 收集分母 ≠0、偶次根 ≥0、ln/log >0、asin/acos ∈[-1,1]、acosh ≥1、atanh |x|<1、csch/coth ≠0；`sqrt(x)` → `[0, ∞)`，`ln(x)` → `(0, ∞)`；tan/sec/csc/cot/asec/acsc 仍回退数值 |
 
 ---
 
@@ -432,7 +432,7 @@ export class GraphAnalysisResult {
 3. ✅ 已完成 provider 抽象：`AnalysisProvider.ets` + `NumericAnalysisProvider.ets` + `pages/AnalysisPresenter.ets`，`GraphingView` 已切换到统一接口且面板输出不变（M0-6）。
 4. ✅ 已完成格式化复用（M0-7）：`model/cas/Format.ets` 统一数值文本规则，`CalculatorEngine` 与 `AnalysisPresenter` 复用 `Decimal` 的 15 位显示策略；面板采样值用 6 位有效数字并保留近零吸附。
 5. ✅ 已完成 M1 第一条符号切片：`Polynomial.ets`、`PolynomialRoots.ets`、`RationalFunction.ets`、`SymbolicAnalysisProvider.ets`；有理函数的定义域、零点/截距、垂直渐近线与奇偶性走精确路径，其余表达式回退数值 provider。
-6. 下一步：补 M1-3 的根式/对数定义域约束（偶次根被开方式 ≥ 0、对数真数 > 0，线性/二次不等式），随后做 M1-1 的常量折叠与同类项化简，减少对数值兜底的依赖。
+6. 下一步：M1-1 常量折叠与同类项化简（减少对数值兜底的依赖），并补周期型定义域（tan/sec/csc/cot 的 `x ≠ π/2 + kπ` 表示）与有理函数值域。
 7. 每完成一个里程碑，更新 README「已知差异」与本文档状态列，保持文档与实现同步。
 
 ---

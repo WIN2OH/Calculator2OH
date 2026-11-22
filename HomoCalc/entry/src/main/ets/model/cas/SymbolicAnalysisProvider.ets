@@ -14,12 +14,13 @@
  */
 
 import { CasParser } from './Parser';
-import { ExprNode } from './Ast';
+import { ExprNode, FunctionNode } from './Ast';
 import { Rational } from './Rational';
 import { Polynomial } from './Polynomial';
 import { RationalFunction } from './RationalFunction';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { DerivativeAnalysisResult, analyzeDerivative } from './DerivativeAnalysis';
+import { analyzeDomain } from './DomainAnalysis';
 import { FunctionAnalysisProvider } from './AnalysisProvider';
 import { NumericAnalysisProvider } from './NumericAnalysisProvider';
 import { IntervalSet } from './IntervalSet';
@@ -110,7 +111,19 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
       }
     }
     if (rational === null || rational.numerator.isZero()) {
-      return this.numericProvider.analyze(expression, options);
+      const fallback: GraphAnalysisData = this.numericProvider.analyze(expression, options);
+      if (fallback.error.length === 0 && node !== null) {
+        try {
+          const domain = analyzeDomain(node);
+          if (domain !== null) {
+            fallback.domain = domain;
+          }
+          this.applySimpleZeros(node, fallback);
+        } catch (error) {
+          // 定义域推导失败时保留数值结果
+        }
+      }
+      return fallback;
     }
 
     const data: GraphAnalysisData = this.numericProvider.analyze(expression, options);
@@ -167,6 +180,47 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
         data.range = derivative.range;
       }
     }
+  }
+
+  /**
+   * 根式/对数表达式的零点：sqrt(g)/abs(g) 解 g=0，ln(g)/log(g) 解 g=1。
+   * 仅处理函数整体作为表达式的情况；更一般的复合表达式仍用数值结果。
+   */
+  private applySimpleZeros(node: ExprNode, data: GraphAnalysisData): void {
+    if (!(node instanceof FunctionNode)) {
+      return;
+    }
+    const argument: Polynomial | null = this.polynomialOf(node.argument);
+    if (argument === null) {
+      return;
+    }
+    let target: Polynomial;
+    if (node.name === 'sqrt' || node.name === 'abs') {
+      target = argument;
+    } else if (node.name === 'ln' || node.name === 'log') {
+      target = argument.subtract(Polynomial.one());
+    } else {
+      return;
+    }
+    const roots: RealRootResult = findRealRoots(target);
+    if (!roots.complete) {
+      return;
+    }
+    const zeros: number[] = [];
+    for (let i = 0; i < roots.roots.length; i++) {
+      if (data.domain === null || data.domain.contains(roots.roots[i])) {
+        zeros.push(roots.roots[i]);
+      }
+    }
+    data.xIntercepts = sortRoots(zeros);
+  }
+
+  private polynomialOf(node: ExprNode): Polynomial | null {
+    const rational: RationalFunction | null = RationalFunction.fromExpr(node);
+    if (rational === null || !rational.denominator.isConstant()) {
+      return null;
+    }
+    return rational.numerator;
   }
 
   /** 实数集去掉有限个点：(-∞, r1) ∪ (r1, r2) ∪ … ∪ (rn, ∞) */
