@@ -56,8 +56,8 @@ Implemented:
   extrema/inflections/monotonics, and exact range from monotone-branch limits for rational functions;
   exact radical/log/inverse-trig domain constraints; `Simplifier` folds exact constants, combines
   polynomial like terms and applies domain-preserving identities; `TrigAnalysis` gives periodic
-  families for sin/cos/tan; `ElementaryAnalysis` covers sqrt/ln/log/exp/abs for bare x or x+c, and
-  `RadicalAnalysis` covers sqrt(ax²+bx+c) with `NumericAnalysisProvider` as fallback for
+  families for sin/cos/tan, including kx+φ phase shifts with exact π-fraction families; `ElementaryAnalysis`
+  covers sqrt/ln/log/exp/abs for bare x or x+c, and `RadicalAnalysis` covers sqrt(ax²+bx+c) with `NumericAnalysisProvider` as fallback for
   parameterized/remaining expressions. Panel text follows the original formatting (`x ≠ 0`,
   `y ∈ {1}`, `∅` intercepts, horizontal/oblique asymptotes).
 - Unit converter: 12 categories (volume, length, weight, temperature, energy, area, speed,
@@ -74,14 +74,14 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 21 suites, 254 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 21 suites, 258 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
-for rational functions, sqrt(ax²+bx+c), elementary sqrt/log/exp/abs with bare x or x+c, sin/cos/tan(kx)
-with integer k, and bare sec/csc/cot; phase-shifted trig, sqrt of degree ≥3, ln/log/exp with
-non-linear arguments, general parity algebra, budget enforcement and limits for elementary
-functions still come from numeric sampling.
+for rational functions, sqrt(ax²+bx+c), elementary sqrt/log/exp/abs with bare x or x+c, sin/cos/tan(kx+φ)
+with integer k and exact π-fraction φ, and bare sec/csc/cot; phase-shifted sec/csc/cot, sqrt of degree ≥3,
+ln/log/exp with non-linear arguments, general parity algebra, budget enforcement and limits for
+elementary functions still come from numeric sampling.
 Page restore across restart
 is done (`Index.ets` restoreLastPage/persistUiState: last mode + converter category + currency
 pair in Preferences `app_settings`); per-mode engine session state (inputs/history/memory)

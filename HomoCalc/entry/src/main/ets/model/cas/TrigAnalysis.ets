@@ -7,7 +7,9 @@
  * k>1 使用等价的分数形式（如 π(4n₁ + 1)/(2k)）。其它参数形式回退数值分析。
  */
 
-import { ExprNode, BinaryNode, FunctionNode, NumberNode, VariableNode } from './Ast';
+import { ExprNode, BinaryNode, FunctionNode, NumberNode, VariableNode, ConstantNode, UnaryNode } from './Ast';
+import { Rational } from './Rational';
+import { formatApproximate } from './Format';
 import { Interval, IntervalSet } from './IntervalSet';
 import {
   AnalysisGridRow,
@@ -15,12 +17,25 @@ import {
   GraphAnalysisData,
   PARITY_EVEN,
   PARITY_ODD,
+  PARITY_NEITHER,
   MONOTONE_INCREASING,
   MONOTONE_DECREASING,
   MONOTONE_STATUS_OK,
 } from './Types';
 
 const MAX_TRIG_SLOPE: number = 12;
+const MAX_PHASE_DENOMINATOR: number = 1000;
+
+/** 线性参数：k·x + φ，φ 以 π 为单位（φ = phase·π） */
+class TrigLinear {
+  slope: number;
+  phase: Rational;
+
+  constructor(slope: number, phase: Rational) {
+    this.slope = slope;
+    this.phase = phase;
+  }
+}
 
 function gcd(left: number, right: number): number {
   let a: number = Math.abs(left);
@@ -57,6 +72,171 @@ function linearSlope(node: ExprNode): number | null {
     return null;
   }
   return slope;
+}
+
+/** 常数项 φ 的系数（单位为 π）；支持 π/6、2π/3、−π/4 等 */
+function phaseCoefficient(node: ExprNode): Rational | null {
+  if (node instanceof ConstantNode) {
+    return node.name === 'pi' ? Rational.one() : null;
+  }
+  if (node instanceof NumberNode) {
+    return node.value.isZero() ? Rational.zero() : null;
+  }
+  if (node instanceof UnaryNode) {
+    const operand: Rational | null = phaseCoefficient(node.operand);
+    if (operand === null) {
+      return null;
+    }
+    if (node.operator === '-') {
+      return operand.negate();
+    }
+    return node.operator === '+' ? operand : null;
+  }
+  if (!(node instanceof BinaryNode)) {
+    return null;
+  }
+  if (node.operator === '+' || node.operator === '-') {
+    const left: Rational | null = phaseCoefficient(node.left);
+    const right: Rational | null = phaseCoefficient(node.right);
+    if (left === null || right === null) {
+      return null;
+    }
+    return node.operator === '+' ? left.add(right) : left.subtract(right);
+  }
+  if (node.operator === '*') {
+    const leftPhase: Rational | null = phaseCoefficient(node.left);
+    const rightPhase: Rational | null = phaseCoefficient(node.right);
+    if (leftPhase !== null && node.right instanceof NumberNode) {
+      return leftPhase.multiply(node.right.value);
+    }
+    if (rightPhase !== null && node.left instanceof NumberNode) {
+      return rightPhase.multiply(node.left.value);
+    }
+    return null;
+  }
+  if (node.operator === '/' && node.right instanceof NumberNode) {
+    const left: Rational | null = phaseCoefficient(node.left);
+    if (left === null || node.right.value.isZero()) {
+      return null;
+    }
+    return left.divide(node.right.value);
+  }
+  return null;
+}
+
+/** 拆出 k·x + φ；不支持负斜率或无法精确表达的常数项 */
+function linearPhase(node: ExprNode): TrigLinear | null {
+  const direct: number | null = linearSlope(node);
+  if (direct !== null) {
+    return new TrigLinear(direct, Rational.zero());
+  }
+  if (!(node instanceof BinaryNode) || (node.operator !== '+' && node.operator !== '-')) {
+    return null;
+  }
+  const leftSlope: number | null = linearSlope(node.left);
+  const rightSlope: number | null = linearSlope(node.right);
+  if (leftSlope !== null && rightSlope === null) {
+    const phase: Rational | null = phaseCoefficient(node.right);
+    if (phase === null) {
+      return null;
+    }
+    return new TrigLinear(leftSlope, node.operator === '+' ? phase : phase.negate());
+  }
+  if (rightSlope !== null && leftSlope === null && node.operator === '+') {
+    const phase: Rational | null = phaseCoefficient(node.left);
+    if (phase !== null) {
+      return new TrigLinear(rightSlope, phase);
+    }
+  }
+  return null;
+}
+
+/** φ 对 1 取模，结果落在 [0, 1) */
+function phaseModuloOne(phase: Rational): Rational {
+  let numerator: bigint = phase.numerator % phase.denominator;
+  if (numerator < 0n) {
+    numerator += phase.denominator;
+  }
+  return new Rational(numerator, phase.denominator);
+}
+
+function phaseDenominator(phase: Rational): number {
+  const value: number = Number(phase.denominator);
+  if (!isFinite(value) || value <= 0 || value > MAX_PHASE_DENOMINATOR) {
+    return 0;
+  }
+  return value;
+}
+
+function phaseNumerator(phase: Rational): number {
+  return Number(phase.numerator);
+}
+
+function phaseIsMultipleOfPi(phase: Rational): boolean {
+  return phaseModuloOne(phase).isZero();
+}
+
+function phaseIsHalfPiOdd(phase: Rational): boolean {
+  const modulo: Rational = phaseModuloOne(phase);
+  return modulo.numerator * 2n === modulo.denominator;
+}
+
+function formatTrigValue(value: number): string {
+  if (Math.abs(value) < 1e-12) {
+    return '0';
+  }
+  const text: string = formatApproximate(value);
+  return text.length === 0 ? '0' : text;
+}
+
+function lcm(left: number, right: number): number {
+  return left / gcd(left, right) * right;
+}
+
+/** 周期族 π(an₁ + b)/d 的非约分形式；区间两端共用同一个 n₁ 时使用 */
+function rawFamily(a: number, b: number, d: number): string {
+  if (b === 0) {
+    const divisor: number = gcd(a, d);
+    const numerator: number = a / divisor;
+    const denominator: number = d / divisor;
+    const head: string = numerator === 1 ? 'πn₁' : numerator.toString() + 'πn₁';
+    return denominator === 1 ? head : head + '/' + denominator.toString();
+  }
+  let expression: string = a === 1 ? 'n₁' : a.toString() + 'n₁';
+  if (b > 0) {
+    expression += ' + ' + b.toString();
+  } else {
+    expression += ' − ' + Math.abs(b).toString();
+  }
+  if (d === 1) {
+    return 'π(' + expression + ')';
+  }
+  return 'π(' + expression + ')/' + d.toString();
+}
+
+/** 两个相位端点之间的一个周期区间；a 为 n₁ 系数（2π 族为 2，π 族为 1） */
+function shiftedIntervalText(lower: Rational, upper: Rational, a: number, slope: number): string {
+  const lowerDen: number = phaseDenominator(lower);
+  const upperDen: number = phaseDenominator(upper);
+  if (lowerDen === 0 || upperDen === 0) {
+    return '';
+  }
+  const commonDen: number = lcm(lowerDen, upperDen);
+  const lowerNumerator: number = phaseNumerator(lower) * (commonDen / lowerDen);
+  const upperNumerator: number = phaseNumerator(upper) * (commonDen / upperDen);
+  const coefficient: number = a * commonDen;
+  const denominator: number = commonDen * slope;
+  return '(' + rawFamily(coefficient, lowerNumerator, denominator) + ', '
+    + rawFamily(coefficient, upperNumerator, denominator) + '), n₁ ∈ ℤ';
+}
+
+/** φ 对应的 x = π(an₁ + q)/k 文本 */
+function shiftedFamily(q: Rational, a: number, slope: number): string {
+  const denominator: number = phaseDenominator(q);
+  if (denominator === 0) {
+    return '';
+  }
+  return familyText(a * denominator, phaseNumerator(q), denominator * slope);
 }
 
 /** π(an₁ + b)/d 的文本；自动约分并省略不必要的括号 */
@@ -242,6 +422,92 @@ function buildReciprocal(name: string, data: GraphAnalysisData, overrides: Analy
   overrides.periodicity = 'π';
 }
 
+/** k·x + φ（φ ≠ 0）的周期族数据 */
+function buildPhaseShifted(name: string, slope: number, phase: Rational,
+  data: GraphAnalysisData, overrides: AnalysisTextOverrides): void {
+  const r: Rational = phaseModuloOne(phase);
+  const half: Rational = new Rational(1n, 2n);
+  const one: Rational = Rational.one();
+  const tan: boolean = name === 'tan';
+  data.monotoneStatus = MONOTONE_STATUS_OK;
+  overrides.horizontalAsymptotes = [];
+  overrides.obliqueAsymptotes = [];
+  overrides.periodicity = periodText(slope, tan);
+
+  if (tan) {
+    data.domain = null;
+    data.range = IntervalSet.all();
+    data.parity = phaseIsMultipleOfPi(phase) || phaseIsHalfPiOdd(phase) ? PARITY_ODD : PARITY_NEITHER;
+    const asymptotePhase: Rational = half.subtract(r);
+    const asymptoteText: string = shiftedFamily(asymptotePhase, 1, slope);
+    overrides.domain = 'x ≠ ' + asymptoteText + ', n₁ ∈ ℤ';
+    overrides.range = 'y ∈ ℝ';
+    overrides.xIntercepts = ['x = ' + shiftedFamily(r.negate(), 1, slope) + ', n₁ ∈ ℤ'];
+    overrides.verticalAsymptotes = ['x = ' + asymptoteText + ', n₁ ∈ ℤ'];
+    overrides.inflections = [pointText(shiftedFamily(r.negate(), 1, slope), '0')];
+    overrides.minima = [];
+    overrides.maxima = [];
+    const lower: Rational = new Rational(-1n, 2n).subtract(r);
+    overrides.monotoneRows = [
+      new AnalysisGridRow(shiftedIntervalText(lower, asymptotePhase, 1, slope), MONOTONE_INCREASING),
+    ];
+    if (phaseIsHalfPiOdd(phase)) {
+      data.yIntercept = null;
+      overrides.yIntercepts = [];
+    } else {
+      const value: number = Math.tan(Math.PI * phase.toNumber());
+      data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
+      overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
+    }
+    return;
+  }
+
+  data.domain = IntervalSet.all();
+  data.range = IntervalSet.closed(-1, 1);
+  overrides.domain = 'x ∈ ℝ';
+  overrides.range = 'y ∈ [-1, 1]';
+  overrides.verticalAsymptotes = [];
+  if (name === 'sin') {
+    const zero: Rational = r.negate();
+    const maximum: Rational = half.subtract(r);
+    const minimum: Rational = new Rational(3n, 2n).subtract(r);
+    overrides.xIntercepts = ['x = ' + shiftedFamily(zero, 1, slope) + ', n₁ ∈ ℤ'];
+    overrides.maxima = [pointText(shiftedFamily(maximum, 2, slope), '1')];
+    overrides.minima = [pointText(shiftedFamily(minimum, 2, slope), '−1')];
+    overrides.inflections = [pointText(shiftedFamily(zero, 1, slope), '0')];
+    overrides.monotoneRows = [
+      new AnalysisGridRow(shiftedIntervalText(maximum, minimum, 2, slope), MONOTONE_DECREASING),
+      new AnalysisGridRow(shiftedIntervalText(minimum, maximum.add(new Rational(2n)), 2, slope),
+        MONOTONE_INCREASING),
+    ];
+    data.parity = phaseIsMultipleOfPi(phase) ? PARITY_ODD
+      : phaseIsHalfPiOdd(phase) ? PARITY_EVEN : PARITY_NEITHER;
+    const value: number = Math.sin(Math.PI * phase.toNumber());
+    data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
+    overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
+    return;
+  }
+
+  // cos
+  const maximum: Rational = r.negate();
+  const minimum: Rational = one.subtract(r);
+  const zero: Rational = half.subtract(r);
+  overrides.xIntercepts = ['x = ' + shiftedFamily(zero, 1, slope) + ', n₁ ∈ ℤ'];
+  overrides.maxima = [pointText(shiftedFamily(maximum, 2, slope), '1')];
+  overrides.minima = [pointText(shiftedFamily(minimum, 2, slope), '−1')];
+  overrides.inflections = [pointText(shiftedFamily(zero, 1, slope), '0')];
+  overrides.monotoneRows = [
+    new AnalysisGridRow(shiftedIntervalText(maximum, minimum, 2, slope), MONOTONE_DECREASING),
+    new AnalysisGridRow(shiftedIntervalText(minimum, maximum.add(new Rational(2n)), 2, slope),
+      MONOTONE_INCREASING),
+  ];
+  data.parity = phaseIsMultipleOfPi(phase) ? PARITY_EVEN
+    : phaseIsHalfPiOdd(phase) ? PARITY_ODD : PARITY_NEITHER;
+  const value: number = Math.cos(Math.PI * phase.toNumber());
+  data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
+  overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
+}
+
 /** 三角函数解析式分析；不匹配返回 null */
 export function analyzeSimpleTrig(node: ExprNode): GraphAnalysisData | null {
   if (!(node instanceof FunctionNode)) {
@@ -252,14 +518,27 @@ export function analyzeSimpleTrig(node: ExprNode): GraphAnalysisData | null {
     && name !== 'sec' && name !== 'csc' && name !== 'cot') {
     return null;
   }
-  const slope: number | null = linearSlope(node.argument);
-  if (slope === null) {
+  const linear: TrigLinear | null = linearPhase(node.argument);
+  if (linear === null) {
     return null;
   }
+  const slope: number = linear.slope;
 
   const data: GraphAnalysisData = new GraphAnalysisData();
   const overrides: AnalysisTextOverrides = new AnalysisTextOverrides();
   data.overrides = overrides;
+
+  if (!linear.phase.isZero()) {
+    if (name === 'sec' || name === 'csc' || name === 'cot') {
+      return null;
+    }
+    if (phaseDenominator(linear.phase) === 0
+      || Math.abs(phaseNumerator(linear.phase)) > 1000000) {
+      return null;
+    }
+    buildPhaseShifted(name, slope, linear.phase, data, overrides);
+    return data;
+  }
 
   if (name === 'sec' || name === 'csc' || name === 'cot') {
     if (slope !== 1) {

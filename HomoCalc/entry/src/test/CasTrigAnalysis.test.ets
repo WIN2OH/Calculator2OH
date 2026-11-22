@@ -127,5 +127,63 @@ export default function casTrigAnalysisTest() {
       expect(data.overrides === null).assertTrue();
       expect(data.xIntercepts.length > 0).assertTrue();
     });
+
+    it('analyzes sin(x + π/6) with a phase shift', 0, () => {
+      const data = provider.analyze('sin(x + π/6)', new AnalysisOptions());
+      expect(data.parity).assertEqual('neither');
+      expect(data.yIntercept === null ? 1 : Math.abs(data.yIntercept - 0.5) < 1e-9).assertTrue();
+      expect(data.domain === null ? false : data.domain.isAll()).assertTrue();
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2π');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = π(6n₁ − 1)/6, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π(6n₁ + 1)/3, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(π(6n₁ + 4)/3, −1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.yIntercepts === null ? '' : overrides.yIntercepts[0])
+        .assertEqual('y = 0.5');
+    });
+
+    it('analyzes cos(x + π/3) with a phase shift', 0, () => {
+      const data = provider.analyze('cos(x + π/3)', new AnalysisOptions());
+      expect(data.parity).assertEqual('neither');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = π(6n₁ + 1)/6, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π(6n₁ − 1)/3, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.yIntercepts === null ? '' : overrides.yIntercepts[0])
+        .assertEqual('y = 0.5');
+    });
+
+    it('analyzes tan(x + π/4) with a phase shift', 0, () => {
+      const data = provider.analyze('tan(x + π/4)', new AnalysisOptions());
+      expect(data.domain === null).assertTrue();
+      expect(data.parity).assertEqual('neither');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.domain).assertEqual('x ≠ π(4n₁ + 1)/4, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.verticalAsymptotes === null ? ''
+        : overrides.verticalAsymptotes[0]).assertEqual('x = π(4n₁ + 1)/4, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = π(4n₁ − 1)/4, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.yIntercepts === null ? '' : overrides.yIntercepts[0])
+        .assertEqual('y = 1');
+      expect(overrides === null || overrides.monotoneRows === null ? -1 : overrides.monotoneRows.length)
+        .assertEqual(1);
+    });
+
+    it('detects parity after a π/2 phase shift', 0, () => {
+      const sine = provider.analyze('sin(x + π/2)', new AnalysisOptions());
+      expect(sine.parity).assertEqual('even');
+      expect(sine.yIntercept === null ? 0 : sine.yIntercept).assertEqual(1);
+
+      const tangent = provider.analyze('tan(x + π/2)', new AnalysisOptions());
+      expect(tangent.parity).assertEqual('odd');
+      const overrides = tangent.overrides;
+      expect(overrides === null ? false : overrides.yIntercepts !== null
+        && overrides.yIntercepts.length === 0).assertTrue();
+      expect(overrides === null ? '' : overrides.domain).assertEqual('x ≠ πn₁, n₁ ∈ ℤ');
+    });
   });
 }
