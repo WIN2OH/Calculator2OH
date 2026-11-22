@@ -64,6 +64,8 @@ export default function casSimplifierTest() {
       expect(data.domain === null ? true : data.domain.contains(0)).assertFalse();
       expect(data.range === null ? false : data.range.contains(1)).assertTrue();
       expect(data.xIntercepts.length).assertEqual(0);
+      expect(data.monotone.length).assertEqual(2);
+      expect(data.monotone[0].low > data.monotone[1].low).assertTrue();
     });
 
     it('keeps neutral elements without changing the function', 0, () => {

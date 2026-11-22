@@ -416,5 +416,16 @@ export function analyzeDerivative(fn: RationalFunction): DerivativeAnalysisResul
     result.monotone.push(new MonotoneIntervalData(merged[i].low, merged[i].high, merged[i].direction));
   }
   result.monotoneStatus = result.monotone.length > 0 ? MONOTONE_STATUS_OK : MONOTONE_STATUS_UNKNOWN;
+  // 原版对全恒定分段按区间起点降序排列（如 x/x：(0, ∞) 在前，(−∞, 0) 在后）
+  let allConstant: boolean = result.monotone.length > 1;
+  for (let i = 0; i < result.monotone.length; i++) {
+    if (result.monotone[i].direction !== MONOTONE_CONSTANT) {
+      allConstant = false;
+      break;
+    }
+  }
+  if (allConstant) {
+    result.monotone.sort((left: MonotoneIntervalData, right: MonotoneIntervalData) => right.low - left.low);
+  }
   return result;
 }
