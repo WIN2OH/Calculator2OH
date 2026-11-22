@@ -8,6 +8,8 @@
  * 对应计划：docs/cas-port-plan.md（§4.3 公共接口、附录 A 字段映射）。
  */
 
+import { IntervalSet } from './IntervalSet';
+
 /** 无错误 */
 export const ANALYSIS_ERROR_NONE: string = '';
 /** 解析失败，无法执行分析 */
@@ -55,18 +57,89 @@ export class AnalysisItem {
   }
 }
 
-/** 一次函数分析的完整结果 */
-export class GraphAnalysisResult {
-  /** ANALYSIS_ERROR_* 稳定键；无错误时为空串 */
-  error: string;
-  /** KeyGraphFeaturesFlag 位掩码；0 表示全部特征均已计算 */
-  tooComplex: number;
-  /** 按原版顺序排列的条目 */
-  items: AnalysisItem[];
+/** 奇偶性代码（对应上游 FunctionParityType） */
+export const PARITY_UNKNOWN: string = 'unknown';
+export const PARITY_ODD: string = 'odd';
+export const PARITY_EVEN: string = 'even';
+export const PARITY_NEITHER: string = 'neither';
+export const PARITY_ERROR: string = 'error';
 
-  constructor(error: string, tooComplex: number, items: AnalysisItem[]) {
-    this.error = error;
-    this.tooComplex = tooComplex;
-    this.items = items;
+/** 单调方向代码（对应上游 FunctionMonotonicityType） */
+export const MONOTONE_INCREASING: string = 'increasing';
+export const MONOTONE_DECREASING: string = 'decreasing';
+export const MONOTONE_CONSTANT: string = 'constant';
+
+/** 单调性条目状态 */
+export const MONOTONE_STATUS_OK: string = 'ok';
+export const MONOTONE_STATUS_UNKNOWN: string = 'unknown';
+export const MONOTONE_STATUS_ERROR: string = 'error';
+
+/** 分析点 (x, y) */
+export class AnalysisPoint {
+  x: number;
+  y: number;
+
+  constructor(x: number, y: number) {
+    this.x = x;
+    this.y = y;
   }
 }
+
+/** 斜渐近线 y = slope * x + intercept */
+export class ObliqueAsymptoteLine {
+  slope: number;
+  intercept: number;
+
+  constructor(slope: number, intercept: number) {
+    this.slope = slope;
+    this.intercept = intercept;
+  }
+}
+
+/** 单调区间（数值端点；方向为 MONOTONE_* 代码） */
+export class MonotoneIntervalData {
+  low: number;
+  high: number;
+  direction: string;
+
+  constructor(low: number, high: number, direction: string) {
+    this.low = low;
+    this.high = high;
+    this.direction = direction;
+  }
+}
+
+/**
+ * 一次分析的原始（未本地化）结果。
+ * Provider 只输出语义数据与数学文本，页面层负责标题、文案与排版。
+ */
+export class GraphAnalysisData {
+  /** ANALYSIS_ERROR_* 稳定键；无错误时为空串 */
+  error: string = ANALYSIS_ERROR_NONE;
+  /** 定义域；null 表示无法确定 */
+  domain: IntervalSet | null = null;
+  /** 值域；null 表示无法确定 */
+  range: IntervalSet | null = null;
+  /** x 轴截距（零点） */
+  xIntercepts: number[] = [];
+  /** y 轴截距；null 表示无定义 */
+  yIntercept: number | null = null;
+  minima: AnalysisPoint[] = [];
+  maxima: AnalysisPoint[] = [];
+  inflections: AnalysisPoint[] = [];
+  /** 垂直渐近线 x = value */
+  verticalAsymptotes: number[] = [];
+  /** 水平渐近线 y = value；null 表示该特征未计算/无法确定 */
+  horizontalAsymptotes: number[] | null = null;
+  /** 斜渐近线；null 表示该特征未计算/无法确定 */
+  obliqueAsymptotes: ObliqueAsymptoteLine[] | null = null;
+  /** PARITY_* 代码 */
+  parity: string = PARITY_UNKNOWN;
+  /** 单调区间 */
+  monotone: MonotoneIntervalData[] = [];
+  /** MONOTONE_STATUS_*：有区间时为 ok */
+  monotoneStatus: string = MONOTONE_STATUS_OK;
+  /** KeyGraphFeaturesFlag 位掩码 */
+  tooComplex: number = 0;
+}
+

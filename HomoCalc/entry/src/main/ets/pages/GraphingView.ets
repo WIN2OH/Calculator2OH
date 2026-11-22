@@ -8,7 +8,10 @@ import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { KeyCode } from '@kit.InputKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { systemShare } from '@kit.ShareKit';
-import { AnalysisItem, AnalysisGridRow } from '../model/cas/Types';
+import { AnalysisItem, AnalysisGridRow, AnalysisOptions } from '../model/cas/Types';
+import { FunctionAnalysisProvider } from '../model/cas/AnalysisProvider';
+import { NumericAnalysisProvider } from '../model/cas/NumericAnalysisProvider';
+import { presentAnalysis, presentAnalysisError } from './AnalysisPresenter';
 
 /**
  * 函数绘图页 - 按原版 Windows Calculator「绘图」模式重构
@@ -457,6 +460,8 @@ export struct GraphingView {
   @State analysisEquationId: number = -1;
   @State analysisItems: AnalysisItem[] = [];
   @State analysisError: string = '';
+  /** 分析引擎：当前为数值采样，M1+ 可替换为符号 provider */
+  private analysisProvider: FunctionAnalysisProvider = new NumericAnalysisProvider();
   @State secondActive: boolean = false; // 2nd 功能键（预留）
   @State showTrigMenu: boolean = false;
   @State showIneqMenu: boolean = false;
@@ -1745,402 +1750,20 @@ export struct GraphingView {
     this.analysisItems = [];
     this.analysisError = '';
     const item = this.getEquation(id);
-    if (item) {
-      this.calculateAnalysis(item.text);
+    if (!item) {
+      return;
     }
-  }
-
-  /** 数字格式化：最多 4 位小数并去掉尾零（对齐原版数学结果的显示习惯） */
-  private formatAnalysisNumber(value: number): string {
-    if (!isFinite(value)) {
-      return '';
-    }
-    if (Math.abs(value) < 0.00005) {
-      return '0';
-    }
-    let fixed = value.toFixed(4);
-    if (fixed.indexOf('.') >= 0) {
-      fixed = fixed.replace(/0+$/, '').replace(/\.$/, '');
-    }
-    return fixed === '-0' ? '0' : fixed;
-  }
-
-  /** 坐标点写法：(x, y) */
-  private analysisPoint(x: number, y: number): string {
-    return '(' + this.formatAnalysisNumber(x) + ', ' + this.formatAnalysisNumber(y) + ')';
-  }
-
-  /** 单调区间写法：(下限, 上限)，无穷用 ±∞ 表示 */
-  private analysisInterval(low: number, high: number): string {
-    const lowText = low === Number.NEGATIVE_INFINITY ? '−∞' : this.formatAnalysisNumber(low);
-    const highText = high === Number.POSITIVE_INFINITY ? '∞' : this.formatAnalysisNumber(high);
-    return '(' + lowText + ', ' + highText + ')';
-  }
-
-  /** 去重并最多保留 8 个值（与原版面板单条目的展示行数一致） */
-  private pushUniqueNumber(items: number[], value: number): void {
-    for (let i = 0; i < items.length; i++) {
-      if (Math.abs(items[i] - value) < 0.001) {
+    try {
+      const mgr = getContext(this).resourceManager;
+      const data = this.analysisProvider.analyze(item.text, new AnalysisOptions());
+      if (data.error.length > 0) {
+        this.analysisError = presentAnalysisError(mgr, data.error);
         return;
       }
-    }
-    if (items.length < 8) {
-      items.push(value);
-    }
-  }
-
-  private analysisX(index: number, minX: number, step: number): number {
-    return minX + index * step;
-  }
-
-  /**
-   * 远端趋势：在采样窗口外再取一点，幅值继续增大说明曲线在该方向无界。
-   * 返回 +1 / -1 表示趋于 ±∞，0 表示趋于有限值或无法判断。
-   */
-  private analysisTailSign(analyzer: FunctionPlotterEngine, farX: number, edgeValue: number): number {
-    const far = analyzer.evaluateAt(farX);
-    if (isNaN(far)) {
-      return 0;
-    }
-    if (far === Number.POSITIVE_INFINITY) {
-      return 1;
-    }
-    if (far === Number.NEGATIVE_INFINITY) {
-      return -1;
-    }
-    const magnitude = Math.max(1, Math.abs(edgeValue));
-    if (Math.abs(far) > magnitude * 10) {
-      return far > 0 ? 1 : -1;
-    }
-    return 0;
-  }
-
-  private buildAnalysisItem(titleRes: Resource, values: string[], noneRes: Resource): AnalysisItem {
-    if (values.length > 0) {
-      return new AnalysisItem(this.res(titleRes), values, []);
-    }
-    return new AnalysisItem(this.res(titleRes), [this.res(noneRes)], []);
-  }
-
-  /** 用连续有定义的采样段构造单调区间（无定义点处断开） */
-  private appendAnalysisSegments(segments: AnalysisSegment[], startIdx: number, endIdx: number,
-    values: number[], turns: number[], minX: number, step: number, eps: number,
-    increasing: string, decreasing: string, constant: string): void {
-    const lowX = this.analysisX(startIdx, minX, step);
-    const highX = this.analysisX(endIdx, minX, step);
-    if (highX - lowX < step * 0.5) {
-      return;
-    }
-    const bounds: number[] = [lowX];
-    for (let i = 0; i < turns.length; i++) {
-      if (turns[i] > lowX + step && turns[i] < highX - step) {
-        bounds.push(turns[i]);
-      }
-    }
-    bounds.push(highX);
-    for (let i = 0; i + 1 < bounds.length; i++) {
-      const direction = this.analysisDirection(values, startIdx, endIdx, bounds[i], bounds[i + 1],
-        minX, step, eps, increasing, decreasing, constant);
-      if (direction.length === 0) {
-        continue;
-      }
-      segments.push(new AnalysisSegment(bounds[i], bounds[i + 1], direction));
-    }
-  }
-
-  private analysisDirection(values: number[], startIdx: number, endIdx: number, low: number, high: number,
-    minX: number, step: number, eps: number, increasing: string, decreasing: string, constant: string): string {
-    const from = Math.max(startIdx, Math.ceil((low - minX) / step));
-    const to = Math.min(endIdx, Math.floor((high - minX) / step));
-    let first = NaN;
-    let last = NaN;
-    for (let i = from; i <= to; i++) {
-      if (!isFinite(values[i])) {
-        continue;
-      }
-      if (isNaN(first)) {
-        first = values[i];
-      }
-      last = values[i];
-    }
-    if (isNaN(first) || isNaN(last)) {
-      return '';
-    }
-    const delta = last - first;
-    if (delta > eps) {
-      return increasing;
-    }
-    if (delta < -eps) {
-      return decreasing;
-    }
-    return constant;
-  }
-
-  /** 采集函数特征，并按原版 KeyGraphFeaturesPanel 的条目顺序组织 */
-  private calculateAnalysis(expression: string): void {
-    const analyzer = new FunctionPlotterEngine();
-    let parsed = false;
-    try {
-      parsed = analyzer.parseExpression(expression);
-    } catch (err) {
-      parsed = false;
-    }
-    if (!parsed) {
+      this.analysisItems = presentAnalysis(mgr, data);
+    } catch (error) {
       this.analysisError = this.res($r('app.string.graph_analysis_error_could_not_perform'));
-      return;
     }
-
-    const count = 2000;
-    const minX = -100;
-    const maxX = 100;
-    const step = (maxX - minX) / count;
-    const values: number[] = [];
-    let finiteCount = 0;
-    let minY = Number.POSITIVE_INFINITY;
-    let maxY = Number.NEGATIVE_INFINITY;
-    for (let i = 0; i <= count; i++) {
-      const y = analyzer.evaluateAt(this.analysisX(i, minX, step));
-      values.push(y);
-      if (isFinite(y)) {
-        finiteCount++;
-        minY = Math.min(minY, y);
-        maxY = Math.max(maxY, y);
-      }
-    }
-    const allDefined = finiteCount === count + 1;
-    const eps = Math.max(1e-9, (maxY - minY) * 1e-7);
-
-    // 截距：采样零点与变号处线性插值
-    const roots: number[] = [];
-    for (let i = 1; i <= count; i++) {
-      const prev = values[i - 1];
-      const cur = values[i];
-      if (!isFinite(prev) || !isFinite(cur)) {
-        continue;
-      }
-      const x = this.analysisX(i, minX, step);
-      if (Math.abs(cur) < 1e-9) {
-        this.pushUniqueNumber(roots, x);
-      } else if (prev < 0 && cur > 0 || prev > 0 && cur < 0) {
-        this.pushUniqueNumber(roots, x - step * cur / (cur - prev));
-      }
-    }
-
-    // 极值点、拐点与一阶差分变号点（单调区间边界）
-    const minima: number[] = [];
-    const maxima: number[] = [];
-    const inflections: number[] = [];
-    const turns: number[] = [];
-    for (let i = 1; i < count; i++) {
-      const left = values[i - 1];
-      const mid = values[i];
-      const right = values[i + 1];
-      if (!isFinite(left) || !isFinite(mid) || !isFinite(right)) {
-        continue;
-      }
-      const d1 = mid - left;
-      const d2 = right - mid;
-      const x = this.analysisX(i, minX, step);
-      if (d1 < 0 && d2 > 0) {
-        this.pushUniqueNumber(minima, x);
-      }
-      if (d1 > 0 && d2 < 0) {
-        this.pushUniqueNumber(maxima, x);
-      }
-      if (d1 * d2 < 0 && Math.abs(d1) > eps && Math.abs(d2) > eps) {
-        this.pushUniqueNumber(turns, x);
-      }
-      if (i > 1) {
-        const before = values[i - 2];
-        if (isFinite(before)) {
-          const prevSecond = mid - 2 * left + before;
-          const nextSecond = right - 2 * mid + left;
-          if (prevSecond * nextSecond < 0) {
-            this.pushUniqueNumber(inflections, x);
-          }
-        }
-      }
-    }
-    turns.sort((a: number, b: number) => a - b);
-
-    // 奇偶性：对称取样比较（定义缺失时给出“未知”）
-    let even = true;
-    let odd = true;
-    let parityPairs = 0;
-    let parityMisses = 0;
-    for (let i = 10; i < 1000; i += 7) {
-      const x = i / 10;
-      const positive = analyzer.evaluateAt(x);
-      const negative = analyzer.evaluateAt(-x);
-      if (!isFinite(positive) || !isFinite(negative)) {
-        parityMisses++;
-        continue;
-      }
-      parityPairs++;
-      const scale = Math.max(1, Math.abs(positive), Math.abs(negative));
-      if (Math.abs(positive - negative) > 0.01 * scale) {
-        even = false;
-      }
-      if (Math.abs(positive + negative) > 0.01 * scale) {
-        odd = false;
-      }
-    }
-    let parityText = this.res($r('app.string.graph_analysis_parity_unknown'));
-    if (parityPairs === 0) {
-      parityText = this.res($r('app.string.graph_analysis_parity_error'));
-    } else if (parityMisses === 0) {
-      if (even) {
-        parityText = this.res($r('app.string.graph_analysis_parity_even'));
-      } else if (odd) {
-        parityText = this.res($r('app.string.graph_analysis_parity_odd'));
-      } else {
-        parityText = this.res($r('app.string.graph_analysis_parity_neither'));
-      }
-    }
-
-    const tailLow = this.analysisTailSign(analyzer, minX - 10000, isFinite(values[0]) ? values[0] : 0);
-    const tailHigh = this.analysisTailSign(analyzer, maxX + 10000, isFinite(values[count]) ? values[count] : 0);
-
-    // 单调区间：无定义点处断开；单段（全域单调）或趋势无界的首尾延伸到 ±∞
-    const increasing = this.res($r('app.string.graph_analysis_monotonicity_increasing'));
-    const decreasing = this.res($r('app.string.graph_analysis_monotonicity_decreasing'));
-    const constant = this.res($r('app.string.graph_analysis_monotonicity_constant'));
-    const segments: AnalysisSegment[] = [];
-    if (finiteCount > 0) {
-      let runStart = -1;
-      for (let i = 0; i <= count; i++) {
-        const defined = isFinite(values[i]);
-        if (defined && runStart < 0) {
-          runStart = i;
-        } else if (!defined && runStart >= 0) {
-          this.appendAnalysisSegments(segments, runStart, i - 1, values, turns, minX, step, eps,
-            increasing, decreasing, constant);
-          runStart = -1;
-        }
-      }
-      if (runStart >= 0) {
-        this.appendAnalysisSegments(segments, runStart, count, values, turns, minX, step, eps,
-          increasing, decreasing, constant);
-      }
-      if (allDefined && segments.length === 1) {
-        segments[0].low = Number.NEGATIVE_INFINITY;
-        segments[0].high = Number.POSITIVE_INFINITY;
-      } else if (allDefined && segments.length > 1) {
-        const first = segments[0];
-        const last = segments[segments.length - 1];
-        if (first.direction === decreasing && tailLow > 0 || first.direction === increasing && tailLow < 0) {
-          first.low = Number.NEGATIVE_INFINITY;
-        }
-        if (last.direction === increasing && tailHigh > 0 || last.direction === decreasing && tailHigh < 0) {
-          last.high = Number.POSITIVE_INFINITY;
-        }
-      }
-    }
-    const monoRows: AnalysisGridRow[] = [];
-    for (let i = 0; i < segments.length && monoRows.length < 8; i++) {
-      monoRows.push(new AnalysisGridRow(this.analysisInterval(segments[i].low, segments[i].high),
-        segments[i].direction));
-    }
-
-    // 垂直渐近线：无定义点两侧极限异号，或相邻采样值大幅异号跳变
-    const verticals: number[] = [];
-    for (let i = 1; i < count; i++) {
-      const prev = values[i - 1];
-      const cur = values[i];
-      const next = values[i + 1];
-      if (!isFinite(cur)) {
-        if (isFinite(prev) && isFinite(next) && Math.abs(prev) > 1 && Math.abs(next) > 1 && prev * next < 0) {
-          this.pushUniqueNumber(verticals, this.analysisX(i, minX, step));
-        }
-        continue;
-      }
-      if (isFinite(prev) && prev * cur < 0 && Math.abs(prev) > 10 && Math.abs(cur) > 10) {
-        this.pushUniqueNumber(verticals, this.analysisX(i, minX, step) - step / 2);
-      }
-    }
-
-    const items: AnalysisItem[] = [];
-    const domainText = allDefined
-      ? 'x ∈ ℝ' : this.res($r('app.string.graph_analysis_domain_none'));
-    items.push(new AnalysisItem(this.res($r('app.string.graph_analysis_domain')), [domainText], []));
-
-    let rangeText = this.res($r('app.string.graph_analysis_range_none'));
-    if (allDefined && finiteCount > 0) {
-      const lowerInfinite = tailLow < 0 || tailHigh < 0;
-      const upperInfinite = tailLow > 0 || tailHigh > 0;
-      if (lowerInfinite && upperInfinite) {
-        rangeText = 'y ∈ ℝ';
-      } else if (lowerInfinite) {
-        rangeText = 'y ∈ (−∞, ' + this.formatAnalysisNumber(maxY) + ']';
-      } else if (upperInfinite) {
-        rangeText = 'y ∈ [' + this.formatAnalysisNumber(minY) + ', ∞)';
-      } else {
-        rangeText = 'y ∈ [' + this.formatAnalysisNumber(minY) + ', ' +
-          this.formatAnalysisNumber(maxY) + ']';
-      }
-    }
-    items.push(new AnalysisItem(this.res($r('app.string.graph_analysis_range')), [rangeText], []));
-
-    const xValues: string[] = [];
-    for (let i = 0; i < roots.length; i++) {
-      xValues.push('x = ' + this.formatAnalysisNumber(roots[i]));
-    }
-    items.push(this.buildAnalysisItem($r('app.string.graph_analysis_x_intercept'), xValues,
-      $r('app.string.graph_analysis_x_intercept_none')));
-
-    const y0 = analyzer.evaluateAt(0);
-    const yValues: string[] = [];
-    if (isFinite(y0)) {
-      yValues.push('y = ' + this.formatAnalysisNumber(y0));
-    }
-    items.push(this.buildAnalysisItem($r('app.string.graph_analysis_y_intercept'), yValues,
-      $r('app.string.graph_analysis_y_intercept_none')));
-
-    const minValues: string[] = [];
-    for (let i = 0; i < minima.length; i++) {
-      minValues.push(this.analysisPoint(minima[i], analyzer.evaluateAt(minima[i])));
-    }
-    items.push(this.buildAnalysisItem($r('app.string.graph_analysis_minimum'), minValues,
-      $r('app.string.graph_analysis_minimum_none')));
-
-    const maxValues: string[] = [];
-    for (let i = 0; i < maxima.length; i++) {
-      maxValues.push(this.analysisPoint(maxima[i], analyzer.evaluateAt(maxima[i])));
-    }
-    items.push(this.buildAnalysisItem($r('app.string.graph_analysis_maximum'), maxValues,
-      $r('app.string.graph_analysis_maximum_none')));
-
-    const inflectionValues: string[] = [];
-    for (let i = 0; i < inflections.length; i++) {
-      inflectionValues.push(this.analysisPoint(inflections[i], analyzer.evaluateAt(inflections[i])));
-    }
-    items.push(this.buildAnalysisItem($r('app.string.graph_analysis_inflection'), inflectionValues,
-      $r('app.string.graph_analysis_inflection_none')));
-
-    const verticalValues: string[] = [];
-    for (let i = 0; i < verticals.length; i++) {
-      verticalValues.push('x = ' + this.formatAnalysisNumber(verticals[i]));
-    }
-    items.push(this.buildAnalysisItem($r('app.string.graph_analysis_vertical_asymptote'), verticalValues,
-      $r('app.string.graph_analysis_vertical_asymptote_none')));
-    items.push(this.buildAnalysisItem($r('app.string.graph_analysis_horizontal_asymptote'), [],
-      $r('app.string.graph_analysis_horizontal_asymptote_none')));
-    items.push(this.buildAnalysisItem($r('app.string.graph_analysis_oblique_asymptote'), [],
-      $r('app.string.graph_analysis_oblique_asymptote_none')));
-
-    items.push(new AnalysisItem(this.res($r('app.string.graph_analysis_parity')), [parityText], []));
-
-    if (monoRows.length > 0) {
-      items.push(new AnalysisItem(this.res($r('app.string.graph_analysis_monotonicity')), [], monoRows));
-    } else if (finiteCount > 0) {
-      items.push(new AnalysisItem(this.res($r('app.string.graph_analysis_monotonicity')),
-        [this.res($r('app.string.graph_analysis_monotonicity_unknown'))], []));
-    } else {
-      items.push(new AnalysisItem(this.res($r('app.string.graph_analysis_monotonicity')),
-        [this.res($r('app.string.graph_analysis_monotonicity_error'))], []));
-    }
-
-    this.analysisItems = items;
   }
 
   private closeAnalysis(): void {
@@ -3185,21 +2808,6 @@ export struct GraphingView {
       vp.yMin + yShift, vp.yMax + yShift
     );
     this.drawGraph();
-  }
-}
-
-/**
- * 函数分析内部结构：一段单调区间（先构造，再判断是否延伸到 ±∞）
- */
-export class AnalysisSegment {
-  low: number;
-  high: number;
-  direction: string;
-
-  constructor(low: number, high: number, direction: string) {
-    this.low = low;
-    this.high = high;
-    this.direction = direction;
   }
 }
 

@@ -358,11 +358,11 @@ export class GraphAnalysisResult {
 |------|------|------|
 | M0-1 精确有理数 | 完成 | `model/cas/Rational.ets`、`CasRational.test.ets`（BigInt 既约分数） |
 | M0-4 区间集合 | 完成 | `model/cas/IntervalSet.ets`、`CasIntervalSet.test.ets`（并/交/补、开闭边界） |
-| M0-5 Node 测试入口 | 完成 | `HomoCalc/tools/run-tests.mjs`，当前全量 173/173 通过 |
+| M0-5 Node 测试入口 | 完成 | `HomoCalc/tools/run-tests.mjs`，当前全量 178/178 通过 |
 | M0-2 解析器 | 完成 | `model/cas/Ast.ets` + `Parser.ets`；绘图引擎同步补齐 sec/csc/cot/反三角/双曲（修复画不出线） |
 | M0-3 求值器 | 完成 | `model/cas/Evaluator.ets`；DEG/RAD/GRAD 与绘图引擎一致 |
-| M0-6 Provider 适配 | 下一步 | 现有采样实现包成 `NumericAnalysisProvider` |
-| M0-7 格式化复用 | 待开始 | 复用 `Decimal` 的 15 位显示策略 |
+| M0-6 Provider 适配 | 完成 | `AnalysisProvider.ets` + `NumericAnalysisProvider.ets` + `pages/AnalysisPresenter.ets`；面板行为不变 |
+| M0-7 格式化复用 | 下一步 | 复用 `Decimal` 的 15 位显示策略 |
 
 ---
 
@@ -423,8 +423,8 @@ export class GraphAnalysisResult {
 0. 基线已合入精度对齐分支（`cf21124`）：`Decimal.ets`、15 位显示策略与 `ProgrammerEngine` 的 BigInt 可直接复用；先跑 `lint + build` 锁住基线。
 1. ✅ 已完成 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets`，`node HomoCalc/tools/run-tests.mjs` 全量 173/173。
 2. ✅ 已完成解析器与求值器：`Ast.ets`、`Parser.ets`、`Evaluator.ets`；`FunctionPlotterEngine` 同步支持 sec/csc/cot、反三角、双曲，图形键盘不再插入无法解析的表达式。
-3. 引入 `FunctionAnalysisProvider`，把现有采样实现包成 `NumericAnalysisProvider`，`GraphingView` 零行为变化（M0-6）。
-4. 以 `x^2`、`1/x`、`sin(x)` 三条为端到端样板，打通“CAS 定义域/奇偶/零点”到面板（M1 的第一条垂直切片）。
+3. ✅ 已完成 provider 抽象：`AnalysisProvider.ets` + `NumericAnalysisProvider.ets` + `pages/AnalysisPresenter.ets`，`GraphingView` 已切换到统一接口且面板输出不变（M0-6）。
+4. 以 `x^2`、`1/x`、`sin(x)` 三条为端到端样板，在 provider 后接入第一条符号分析（M1 的第一条垂直切片）。
 5. 每完成一个里程碑，更新 README「已知差异」与本文档状态列，保持文档与实现同步。
 
 ---

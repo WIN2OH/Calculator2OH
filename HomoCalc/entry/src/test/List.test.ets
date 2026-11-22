@@ -8,6 +8,7 @@ import functionPlotterEngineTest from './FunctionPlotterEngine.test';
 import casRationalTest from './CasRational.test';
 import casIntervalSetTest from './CasIntervalSet.test';
 import casParserTest from './CasParser.test';
+import casNumericProviderTest from './CasNumericProvider.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -20,4 +21,5 @@ export default function testsuite() {
   casRationalTest();
   casIntervalSetTest();
   casParserTest();
+  casNumericProviderTest();
 }
