@@ -54,8 +54,9 @@ Implemented:
   `y`-bearing equations, graph/expression view toggle, grid range and zoom controls; the analysis
   panel uses `SymbolicAnalysisProvider` (exact domain/zeros/parity/asymptotes, derivative-based
   extrema/inflections/monotonics, and exact range from monotone-branch limits for rational functions;
-  exact radical/log/inverse-trig domain constraints) with `NumericAnalysisProvider` as fallback for
-  periodic/remaining trig expressions.
+  exact radical/log/inverse-trig domain constraints; `Simplifier` folds exact constants, combines
+  polynomial like terms and applies domain-preserving identities) with `NumericAnalysisProvider` as
+  fallback for periodic/remaining trig expressions.
 - Unit converter: 12 categories (volume, length, weight, temperature, energy, area, speed,
   time, power, data, pressure, angle) with bidirectional pickers and supplementary results.
 - Date calculator (difference and add/subtract) and currency converter (bundled rate snapshot
@@ -70,13 +71,13 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 17 suites, 229 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 18 suites, 236 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic only
 for rational functions plus radical/log/inverse-trig domain constraints; periodic domains
-(tan/sec/csc/cot), symbolic simplification, and other features of trig/radical expressions still
-come from numeric sampling. Page restore across restart
+(tan/sec/csc/cot), non-polynomial simplification, and other features of trig/radical expressions
+still come from numeric sampling. Page restore across restart
 is done (`Index.ets` restoreLastPage/persistUiState: last mode + converter category + currency
 pair in Preferences `app_settings`); per-mode engine session state (inputs/history/memory)
 is not yet persisted.

@@ -14,22 +14,26 @@
  */
 
 import { CasParser } from './Parser';
-import { ExprNode, FunctionNode } from './Ast';
+import { ExprNode, FunctionNode, NumberNode } from './Ast';
 import { Rational } from './Rational';
 import { Polynomial } from './Polynomial';
 import { RationalFunction } from './RationalFunction';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { DerivativeAnalysisResult, analyzeDerivative } from './DerivativeAnalysis';
 import { analyzeDomain } from './DomainAnalysis';
+import { simplify } from './Simplifier';
 import { FunctionAnalysisProvider } from './AnalysisProvider';
 import { NumericAnalysisProvider } from './NumericAnalysisProvider';
 import { IntervalSet } from './IntervalSet';
 import {
   AnalysisOptions,
   GraphAnalysisData,
+  MonotoneIntervalData,
   PARITY_EVEN,
   PARITY_ODD,
   PARITY_NEITHER,
+  MONOTONE_CONSTANT,
+  MONOTONE_STATUS_OK,
 } from './Types';
 
 const ROOT_MATCH_TOLERANCE: number = 1e-6;
@@ -101,7 +105,21 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
 
   analyze(expression: string, options: AnalysisOptions): GraphAnalysisData {
     const parser = new CasParser();
-    const node: ExprNode | null = parser.parse(expression);
+    let node: ExprNode | null = parser.parse(expression);
+    if (node !== null) {
+      try {
+        node = simplify(node);
+      } catch (error) {
+        // 化简失败时用原 AST
+      }
+    }
+    if (node instanceof NumberNode) {
+      if (!node.value.isZero()) {
+        return this.constantAnalysis(node.value);
+      }
+      // 零函数的零点是全体实数，交给数值路径保持旧行为
+      return this.numericProvider.analyze(expression, options);
+    }
     let rational: RationalFunction | null = null;
     if (node !== null) {
       try {
@@ -135,6 +153,22 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
     } catch (error) {
       // 符号路径失败时保留数值结果，面板不至于是空的
     }
+    return data;
+  }
+
+  /** 化简后为常数：定义域 ℝ、值域单点、恒为偶函数且单调性为恒定 */
+  private constantAnalysis(value: Rational): GraphAnalysisData {
+    const data: GraphAnalysisData = new GraphAnalysisData();
+    const number: number = value.toNumber();
+    data.domain = IntervalSet.all();
+    data.range = IntervalSet.point(number);
+    data.yIntercept = number;
+    data.parity = PARITY_EVEN;
+    const monotone: MonotoneIntervalData[] = [];
+    monotone.push(new MonotoneIntervalData(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY,
+      MONOTONE_CONSTANT));
+    data.monotone = monotone;
+    data.monotoneStatus = MONOTONE_STATUS_OK;
     return data;
   }
 

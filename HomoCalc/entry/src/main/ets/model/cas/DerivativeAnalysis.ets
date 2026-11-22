@@ -304,11 +304,13 @@ export function analyzeDerivative(fn: RationalFunction): DerivativeAnalysisResul
     return null;
   }
   const domainPoints: number[] = domainRoots.roots;
-  const criticalRoots: RealRootResult = findRealRoots(firstNumerator);
+  const criticalRoots: RealRootResult = firstNumerator.isZero()
+    ? new RealRootResult([], true) : findRealRoots(firstNumerator);
   if (!criticalRoots.complete) {
     return null;
   }
-  const inflectionRoots: RealRootResult = findRealRoots(secondNumerator);
+  const inflectionRoots: RealRootResult = secondNumerator.isZero()
+    ? new RealRootResult([], true) : findRealRoots(secondNumerator);
   if (!inflectionRoots.complete) {
     return null;
   }
@@ -381,7 +383,9 @@ export function analyzeDerivative(fn: RationalFunction): DerivativeAnalysisResul
       continue;
     }
     let sample: number;
-    if (low === Number.NEGATIVE_INFINITY) {
+    if (low === Number.NEGATIVE_INFINITY && high === Number.POSITIVE_INFINITY) {
+      sample = 0;
+    } else if (low === Number.NEGATIVE_INFINITY) {
       sample = high - 1;
     } else if (high === Number.POSITIVE_INFINITY) {
       sample = low + 1;

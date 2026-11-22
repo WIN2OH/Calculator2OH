@@ -15,6 +15,7 @@ import casPolynomialRootsTest from './CasPolynomialRoots.test';
 import casSymbolicProviderTest from './CasSymbolicProvider.test';
 import casDerivativeAnalysisTest from './CasDerivativeAnalysis.test';
 import casDomainAnalysisTest from './CasDomainAnalysis.test';
+import casSimplifierTest from './CasSimplifier.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -34,4 +35,5 @@ export default function testsuite() {
   casSymbolicProviderTest();
   casDerivativeAnalysisTest();
   casDomainAnalysisTest();
+  casSimplifierTest();
 }
