@@ -167,7 +167,10 @@ export struct SettingsView {
         .accessibilityText(label);
       Text(label)
         .fontSize(15)
-        .fontColor($r('app.color.primary_text'));
+        .fontColor($r('app.color.primary_text'))
+        .onClick(() => {
+          this.onLanguageChange(value);
+        });
       Blank();
     }
     .width('100%')
