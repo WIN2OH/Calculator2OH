@@ -32,11 +32,25 @@ class MonotoneSegment {
   low: number;
   high: number;
   direction: string;
+  /** 区间内一个采样点，用于常量段取值与极点侧符号 */
+  sampleX: number;
 
-  constructor(low: number, high: number, direction: string) {
+  constructor(low: number, high: number, direction: string, sampleX: number) {
     this.low = low;
     this.high = high;
     this.direction = direction;
+    this.sampleX = sampleX;
+  }
+}
+
+/** 单调段端点的极限值与是否取到 */
+class RangeEndpoint {
+  value: number;
+  included: boolean;
+
+  constructor(value: number, included: boolean) {
+    this.value = value;
+    this.included = included;
   }
 }
 
@@ -46,7 +60,7 @@ export class DerivativeAnalysisResult {
   maxima: AnalysisPoint[] = [];
   inflections: AnalysisPoint[] = [];
   monotone: MonotoneIntervalData[] = [];
-  /** 仅多项式会给出精确值域；null 表示不覆盖数值结果 */
+  /** 值域：由各单调支的端点极限取并 */
   range: IntervalSet | null = null;
   monotoneStatus: string = MONOTONE_STATUS_OK;
 }
@@ -78,6 +92,16 @@ function containsPoint(points: number[], value: number): boolean {
   return false;
 }
 
+function signOf(value: number): number {
+  if (value > 0) {
+    return 1;
+  }
+  if (value < 0) {
+    return -1;
+  }
+  return 0;
+}
+
 /** 在 x 附近取一个不与其它临界点/极点相交的采样偏移 */
 function sampleDelta(x: number, boundaries: number[]): number {
   let nearest: number = Number.POSITIVE_INFINITY;
@@ -102,12 +126,11 @@ function evaluateFunction(fn: RationalFunction, x: number): number | null {
 }
 
 /** 合并共享非极点边界、方向相同的相邻单调区间（如 x³ 在 0 两侧都递增） */
-function mergeMonotone(segments: MonotoneSegment[], domainPoints: number[]): MonotoneSegment[] {
-  const merged: MonotoneSegment[] = [];
+function mergeMonotone(segments: MonotoneSegment[], domainPoints: number[]): MonotoneSegment[] {  const merged: MonotoneSegment[] = [];
   for (let i = 0; i < segments.length; i++) {
     const current: MonotoneSegment = segments[i];
     if (merged.length === 0) {
-      merged.push(new MonotoneSegment(current.low, current.high, current.direction));
+      merged.push(new MonotoneSegment(current.low, current.high, current.direction, current.sampleX));
       continue;
     }
     const previous: MonotoneSegment = merged[merged.length - 1];
@@ -116,13 +139,158 @@ function mergeMonotone(segments: MonotoneSegment[], domainPoints: number[]): Mon
     if (sharedBoundary && !boundaryIsDomain && previous.direction === current.direction) {
       previous.high = current.high;
     } else {
-      merged.push(new MonotoneSegment(current.low, current.high, current.direction));
+      merged.push(new MonotoneSegment(current.low, current.high, current.direction, current.sampleX));
     }
   }
   return merged;
 }
 
-/** 分析有理函数的极值、拐点、单调区间与多项式值域 */
+/** 判断多项式在 x 处是否（在数值精度内）为零，用于区分极点与可去间断 */
+function polynomialNearZero(polynomial: Polynomial, x: number): boolean {
+  const value: number = polynomial.evaluateNumber(x);
+  if (value === 0) {
+    return true;
+  }
+  if (!isFinite(value)) {
+    return false;
+  }
+  const scale: number = Math.max(1, Math.abs(x));
+  let power: number = 1;
+  let bound: number = 0;
+  for (let i = 0; i < polynomial.coefficients.length; i++) {
+    bound += Math.abs(polynomial.coefficients[i].toNumber()) * power;
+    power *= scale;
+  }
+  return Math.abs(value) <= 1e-9 * Math.max(1, bound);
+}
+
+/** 极点某一侧的符号：在非常靠近极点的位置看 P/Q 的符号 */
+function signNearPole(fn: RationalFunction, boundary: number, fromRight: boolean): number {
+  let delta: number = Math.max(1e-7, Math.abs(boundary) * 1e-7);
+  for (let i = 0; i < 8; i++) {
+    const x: number = boundary + (fromRight ? delta : -delta);
+    if (x === boundary) {
+      delta *= 10;
+      continue;
+    }
+    const numerator: number = fn.numerator.evaluateNumber(x);
+    const denominator: number = fn.denominator.evaluateNumber(x);
+    const numeratorSign: number = signOf(numerator);
+    const denominatorSign: number = signOf(denominator);
+    if (numeratorSign !== 0 && denominatorSign !== 0 && !isNaN(numerator) && !isNaN(denominator)) {
+      return numeratorSign * denominatorSign;
+    }
+    delta /= 10;
+  }
+  return 0;
+}
+
+/** x → ±∞ 时有理函数的极限（有限值或 ±∞） */
+function limitAtInfinity(fn: RationalFunction, positiveDirection: boolean): number {
+  const numeratorDegree: number = fn.numerator.degree();
+  const denominatorDegree: number = fn.denominator.degree();
+  const numeratorLead = fn.numerator.leading();
+  const denominatorLead = fn.denominator.leading();
+  if (numeratorLead === null || denominatorLead === null) {
+    return Number.NaN;
+  }
+  if (numeratorDegree < denominatorDegree) {
+    return 0;
+  }
+  if (numeratorDegree === denominatorDegree) {
+    return numeratorLead.toNumber() / denominatorLead.toNumber();
+  }
+  const degreeDifference: number = numeratorDegree - denominatorDegree;
+  const ratioSign: number = signOf(numeratorLead.toNumber()) * signOf(denominatorLead.toNumber());
+  const sign: number = positiveDirection || degreeDifference % 2 === 0 ? ratioSign : -ratioSign;
+  return sign > 0 ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
+}
+
+/** 单调段某个端点的极限值与是否取到 */
+function endpointLimit(fn: RationalFunction, boundary: number, isLowEndpoint: boolean, sampleX: number,
+  criticalPoints: number[], domainPoints: number[]): RangeEndpoint | null {
+  if (boundary === Number.NEGATIVE_INFINITY) {
+    return new RangeEndpoint(limitAtInfinity(fn, false), false);
+  }
+  if (boundary === Number.POSITIVE_INFINITY) {
+    return new RangeEndpoint(limitAtInfinity(fn, true), false);
+  }
+  if (containsPoint(criticalPoints, boundary)) {
+    const value: number | null = evaluateFunction(fn, boundary);
+    return value === null ? null : new RangeEndpoint(value, true);
+  }
+  if (containsPoint(domainPoints, boundary)) {
+    if (polynomialNearZero(fn.denominator, boundary)) {
+      const sign: number = signNearPole(fn, boundary, isLowEndpoint);
+      if (sign === 0) {
+        return null;
+      }
+      return new RangeEndpoint(sign > 0 ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY, false);
+    }
+    const holeValue: number | null = evaluateFunction(fn, boundary);
+    const fallback: number | null = evaluateFunction(fn, sampleX);
+    const value: number | null = holeValue !== null ? holeValue : fallback;
+    return value === null ? null : new RangeEndpoint(value, false);
+  }
+  const value: number | null = evaluateFunction(fn, boundary);
+  return value === null ? null : new RangeEndpoint(value, true);
+}
+
+/** 由单调支的端点极限构造值域 */
+function buildRange(fn: RationalFunction, segments: MonotoneSegment[],
+  criticalPoints: number[], domainPoints: number[]): IntervalSet | null {
+  const intervals: Interval[] = [];
+  for (let i = 0; i < segments.length; i++) {
+    const segment: MonotoneSegment = segments[i];
+    if (segment.direction === MONOTONE_CONSTANT) {
+      const value: number | null = evaluateFunction(fn, segment.sampleX);
+      if (value !== null) {
+        intervals.push(new Interval(value, value, true, true));
+      }
+      continue;
+    }
+    const lowEndpoint: RangeEndpoint | null = endpointLimit(fn, segment.low, true, segment.sampleX,
+      criticalPoints, domainPoints);
+    const highEndpoint: RangeEndpoint | null = endpointLimit(fn, segment.high, false, segment.sampleX,
+      criticalPoints, domainPoints);
+    if (lowEndpoint === null || highEndpoint === null) {
+      return null;
+    }
+    let lowValue: number;
+    let highValue: number;
+    let lowIncluded: boolean;
+    let highIncluded: boolean;
+    if (segment.direction === MONOTONE_INCREASING) {
+      lowValue = lowEndpoint.value;
+      highValue = highEndpoint.value;
+      lowIncluded = lowEndpoint.included;
+      highIncluded = highEndpoint.included;
+    } else {
+      lowValue = highEndpoint.value;
+      highValue = lowEndpoint.value;
+      lowIncluded = highEndpoint.included;
+      highIncluded = lowEndpoint.included;
+    }
+    if (lowValue > highValue) {
+      const swapValue: number = lowValue;
+      lowValue = highValue;
+      highValue = swapValue;
+      const swapIncluded: boolean = lowIncluded;
+      lowIncluded = highIncluded;
+      highIncluded = swapIncluded;
+    }
+    if (lowValue === highValue) {
+      if (lowIncluded && highIncluded) {
+        intervals.push(new Interval(lowValue, highValue, true, true));
+      }
+      continue;
+    }
+    intervals.push(new Interval(lowValue, highValue, lowIncluded, highIncluded));
+  }
+  return new IntervalSet(intervals);
+}
+
+/** 分析有理函数的极值、拐点、单调区间与值域 */
 export function analyzeDerivative(fn: RationalFunction): DerivativeAnalysisResult | null {
   const numerator: Polynomial = fn.numerator;
   const denominator: Polynomial = fn.denominator;
@@ -236,54 +404,13 @@ export function analyzeDerivative(fn: RationalFunction): DerivativeAnalysisResul
         direction = MONOTONE_CONSTANT;
       }
     }
-    segments.push(new MonotoneSegment(low, high, direction));
+    segments.push(new MonotoneSegment(low, high, direction, sample));
   }
+  result.range = buildRange(fn, segments, criticalPoints, domainPoints);
   const merged: MonotoneSegment[] = mergeMonotone(segments, domainPoints);
   for (let i = 0; i < merged.length && i < MAX_MONOTONE_INTERVALS; i++) {
     result.monotone.push(new MonotoneIntervalData(merged[i].low, merged[i].high, merged[i].direction));
   }
   result.monotoneStatus = result.monotone.length > 0 ? MONOTONE_STATUS_OK : MONOTONE_STATUS_UNKNOWN;
-
-  // 值域：仅对多项式给出精确结论（有理函数的分段值域仍由数值路径保留）
-  if (denominator.isConstant()) {
-    result.range = polynomialRange(fn.numerator, result.minima, result.maxima);
-  }
   return result;
-}
-
-/** 多项式值域：奇次为 ℝ；偶次由全局极值与两端趋势决定 */
-function polynomialRange(polynomial: Polynomial,
-  minima: AnalysisPoint[], maxima: AnalysisPoint[]): IntervalSet | null {
-  const degree: number = polynomial.degree();
-  if (degree <= 1) {
-    if (degree === 0) {
-      return IntervalSet.point(polynomial.coefficient(0).toNumber());
-    }
-    return IntervalSet.all();
-  }
-  if (degree % 2 === 1) {
-    return IntervalSet.all();
-  }
-  const lead = polynomial.leading();
-  if (lead === null) {
-    return null;
-  }
-  if (!lead.isNegative()) {
-    if (minima.length === 0) {
-      return null;
-    }
-    let minimum: number = minima[0].y;
-    for (let i = 1; i < minima.length; i++) {
-      minimum = Math.min(minimum, minima[i].y);
-    }
-    return new IntervalSet([new Interval(minimum, Number.POSITIVE_INFINITY, true, false)]);
-  }
-  if (maxima.length === 0) {
-    return null;
-  }
-  let maximum: number = maxima[0].y;
-  for (let i = 1; i < maxima.length; i++) {
-    maximum = Math.max(maximum, maxima[i].y);
-  }
-  return new IntervalSet([new Interval(Number.NEGATIVE_INFINITY, maximum, false, true)]);
 }

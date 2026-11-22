@@ -49,14 +49,49 @@ export default function casDerivativeAnalysisTest() {
       expect(data.range === null ? true : data.range.toString()).assertEqual('[-1, ∞)');
     });
 
-    it('reports decreasing branches and no extrema for 1/x', 0, () => {
+    it('reports decreasing branches and a split range for 1/x', 0, () => {
       const data = provider.analyze('1/x', new AnalysisOptions());
       expect(data.minima.length).assertEqual(0);
       expect(data.maxima.length).assertEqual(0);
       expect(data.monotone.length).assertEqual(2);
       expect(data.monotone[0].direction).assertEqual(MONOTONE_DECREASING);
       expect(data.monotone[1].direction).assertEqual(MONOTONE_DECREASING);
-      expect(data.range === null).assertTrue();
+      expect(data.range === null ? -1 : data.range.intervalCount()).assertEqual(2);
+      expect(data.range === null ? false : data.range.contains(-1)).assertTrue();
+      expect(data.range === null ? true : data.range.contains(0)).assertFalse();
+      expect(data.range === null ? false : data.range.contains(1)).assertTrue();
+    });
+
+    it('gives a half-open range for x^2/(x^2+1)', 0, () => {
+      const data = provider.analyze('x^2/(x^2 + 1)', new AnalysisOptions());
+      expect(data.range === null ? -1 : data.range.intervalCount()).assertEqual(1);
+      expect(data.range === null ? false : data.range.contains(0)).assertTrue();
+      expect(data.range === null ? false : data.range.contains(0.5)).assertTrue();
+      expect(data.range === null ? true : data.range.contains(1)).assertFalse();
+      expect(data.range === null ? true : data.range.contains(2)).assertFalse();
+    });
+
+    it('gives a bounded range for x/(x^2+1)', 0, () => {
+      const data = provider.analyze('x/(x^2 + 1)', new AnalysisOptions());
+      expect(data.range === null ? -1 : data.range.intervalCount()).assertEqual(1);
+      expect(data.range === null ? false : data.range.contains(-0.5)).assertTrue();
+      expect(data.range === null ? false : data.range.contains(0.5)).assertTrue();
+      expect(data.range === null ? true : data.range.contains(0.6)).assertFalse();
+    });
+
+    it('splits the range around a pole', 0, () => {
+      const data = provider.analyze('(x^2 - 1)/(x - 2)', new AnalysisOptions());
+      expect(data.range === null ? -1 : data.range.intervalCount()).assertEqual(2);
+      expect(data.range === null ? false : data.range.contains(0.5)).assertTrue();
+      expect(data.range === null ? true : data.range.contains(1)).assertFalse();
+      expect(data.range === null ? false : data.range.contains(8)).assertTrue();
+    });
+
+    it('gives a single-point range for a constant function', 0, () => {
+      const data = provider.analyze('5', new AnalysisOptions());
+      expect(data.range === null ? -1 : data.range.intervalCount()).assertEqual(1);
+      expect(data.range === null ? false : data.range.contains(5)).assertTrue();
+      expect(data.range === null ? true : data.range.contains(4)).assertFalse();
     });
 
     it('excludes poles from extrema candidates', 0, () => {
