@@ -512,7 +512,9 @@ export class ProgrammerEngine {
       if (b === 0n) return 0n;
       const signedA: bigint = this.toSigned(a);
       const signedB: bigint = this.toSigned(b);
-      result = BigInt(Math.trunc(Number(signedA) / Number(signedB)));
+      if (signedB === 0n) return 0n;
+      // BigInt 除法向零截断，与 Math.trunc 语义一致；经 Number 中转会把 >2^53 的操作数截断
+      result = signedA / signedB;
     }
     else if (op === 'mod') {
       if (b === 0n) return 0n;
