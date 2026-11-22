@@ -185,5 +185,72 @@ export default function casTrigAnalysisTest() {
         && overrides.yIntercepts.length === 0).assertTrue();
       expect(overrides === null ? '' : overrides.domain).assertEqual('x ≠ πn₁, n₁ ∈ ℤ');
     });
+
+    it('analyzes sec(x + π/6) with phase shift', 0, () => {
+      const data = provider.analyze('sec(x + π/6)', new AnalysisOptions());
+      expect(data.domain === null).assertTrue();
+      expect(data.parity).assertEqual('neither');
+      expect(data.range === null ? -1 : data.range.intervalCount()).assertEqual(2);
+      expect(data.yIntercept === null ? 0 : Math.abs(data.yIntercept - 1.1547005) < 1e-6).assertTrue();
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2π');
+      expect(overrides === null ? '' : overrides.domain).assertEqual('x ≠ π(3n₁ + 1)/3, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.verticalAsymptotes === null ? ''
+        : overrides.verticalAsymptotes[0]).assertEqual('x = π(3n₁ + 1)/3, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(π(12n₁ − 1)/6, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.yIntercepts === null ? '' : overrides.yIntercepts[0])
+        .assertEqual('y = 1.1547');
+    });
+
+    it('analyzes csc(2x) with a scaled period', 0, () => {
+      const data = provider.analyze('csc(2x)', new AnalysisOptions());
+      expect(data.parity).assertEqual('odd');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('π');
+      expect(overrides === null ? '' : overrides.domain).assertEqual('x ≠ πn₁/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.verticalAsymptotes === null ? ''
+        : overrides.verticalAsymptotes[0]).assertEqual('x = πn₁/2, n₁ ∈ ℤ');
+      expect(overrides === null || overrides.monotoneRows === null ? -1 : overrides.monotoneRows.length)
+        .assertEqual(4);
+      expect(overrides === null || overrides.monotoneRows === null ? ''
+        : overrides.monotoneRows[0].direction).assertEqual(MONOTONE_DECREASING);
+    });
+
+    it('analyzes cot(x + π/4) with phase shift', 0, () => {
+      const data = provider.analyze('cot(x + π/4)', new AnalysisOptions());
+      expect(data.range === null ? false : data.range.isAll()).assertTrue();
+      expect(data.parity).assertEqual('neither');
+      expect(data.yIntercept === null ? 0 : Math.abs(data.yIntercept - 1) < 1e-9).assertTrue();
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('π');
+      expect(overrides === null ? '' : overrides.domain).assertEqual('x ≠ π(4n₁ − 1)/4, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = π(4n₁ + 1)/4, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.yIntercepts === null ? '' : overrides.yIntercepts[0])
+        .assertEqual('y = 1');
+      expect(overrides === null || overrides.monotoneRows === null ? -1 : overrides.monotoneRows.length)
+        .assertEqual(1);
+      expect(overrides === null || overrides.monotoneRows === null ? ''
+        : overrides.monotoneRows[0].direction).assertEqual(MONOTONE_DECREASING);
+    });
+
+    it('detects parity for sec/csc after a π/2 phase shift', 0, () => {
+      const secant = provider.analyze('sec(x + π/2)', new AnalysisOptions());
+      expect(secant.parity).assertEqual('odd');
+      const secantOverrides = secant.overrides;
+      expect(secantOverrides === null ? '' : secantOverrides.domain)
+        .assertEqual('x ≠ πn₁, n₁ ∈ ℤ');
+      expect(secantOverrides === null ? false : secantOverrides.yIntercepts !== null
+        && secantOverrides.yIntercepts.length === 0).assertTrue();
+
+      const cosecant = provider.analyze('csc(x + π/2)', new AnalysisOptions());
+      expect(cosecant.parity).assertEqual('even');
+      expect(cosecant.yIntercept === null ? 0 : Math.abs(cosecant.yIntercept - 1) < 1e-9)
+        .assertTrue();
+      const cosecantOverrides = cosecant.overrides;
+      expect(cosecantOverrides === null ? '' : cosecantOverrides.domain)
+        .assertEqual('x ≠ π(2n₁ − 1)/2, n₁ ∈ ℤ');
+    });
   });
 }

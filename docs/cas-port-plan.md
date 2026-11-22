@@ -369,7 +369,7 @@ export class GraphAnalysisResult {
 | M1-2 求导/极值/值域（首条切片） | 完成（有理函数） | `DerivativeAnalysis.ets`：f′ 分子实根 → 极值/单调区间，f″ 分子变号 → 拐点；值域由各单调支端点极限取并（含极点侧 ±∞、无穷远水平极限与开闭端），`x^3` 单调区间合并为 `(−∞, ∞) 上升`，`1/x` 值域为 `(−∞, 0) ∪ (0, ∞)` |
 | M1-1 化简（首条切片） | 完成 | `Simplifier.ets`：精确常量折叠、中性元素、多项式同类项合并、sin²+cos²=1、ln(exp(g))=g、sqrt(g²)=\|g\|；只做保定义域改写，`x/x`、`(x²-1)/(x-1)` 仍保留孔洞 |
 | M1-3 定义域（根式/对数/反三角） | 完成（首条切片） | `DomainAnalysis.ets` 收集分母 ≠0、偶次根 ≥0、ln/log >0、asin/acos ∈[-1,1]、acosh ≥1、atanh \|x\|<1、csch/coth ≠0；`sqrt(x)` → `[0, ∞)`，`ln(x)` → `(0, ∞)`；sec/csc/cot/asec/acsc 仍回退数值 |
-| 三角分析（sin/cos/tan/sec/csc/cot） | 完成（整数倍/裸 x/相位平移） | `TrigAnalysis.ets` + `AnalysisTextOverrides`：`sin(kx)/cos(kx)/tan(kx)`（k=1..12）与裸 `sec/csc/cot`；`sin/cos/tan(kx + φ)` 支持 φ 为精确 π 分数，零点/极值/渐近线/单调区间按相位族平移；周期族文本（`x = πn₁/k`、`π(4n₁ + 1)/(2k)` 等）、周期条目与奇偶性 |
+| 三角分析（sin/cos/tan/sec/csc/cot） | 完成（整数倍/裸 x/相位平移） | `TrigAnalysis.ets` + `AnalysisTextOverrides`：六个三角函数支持 `kx + φ`（k=1..12，φ 为精确 π 分数）；`sin/cos/tan` 与 `sec/csc/cot` 的零点/极值/渐近线/单调区间按相位族平移，周期族文本（`x = πn₁/k`、`π(4n₁ + 1)/(2k)` 等）、周期条目与奇偶性 |
 | 初等函数分析（sqrt/ln/log/exp/abs） | 完成（裸 x 与 x+c） | `ElementaryAnalysis.ets`：`sqrt(x+1)` 定义域 `x ≥ -1`、值域 `y ≥ 0`、零点/极小值 `(-1,0)`；`ln(x-1)` 定义域 `x > 1`、垂直渐近线 `x = 1`；`exp(x+1)`、`abs(x-2)` 同样走符号路径 |
 | 二次根式分析 `sqrt(ax²+bx+c)` | 完成 | `RadicalAnalysis.ets` + `CasRadicalAnalysis.test.ets`：按判别式与顶点给出定义域、值域、零点、极小/极大、单调区间与奇偶性；`sqrt(x²+1)` → 定义域 ℝ、值域 `y ≥ 1`、极小 `(0,1)`；`sqrt(1-x²)` → 定义域 `[-1,1]`、值域 `[0,1]`、极大 `(0,1)` |
 | 原版式排版/渐近线 | 完成 | 定义域/值域有限点排除显示 `x ≠ 0` / `y ≠ 0`，单点值域 `{1}`，空截距 `∅`；有理函数按次数关系给出水平/斜渐近线（`x/x` → `y = 1`） |

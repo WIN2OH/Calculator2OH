@@ -202,6 +202,10 @@ function rawFamily(a: number, b: number, d: number): string {
     const head: string = numerator === 1 ? 'πn₁' : numerator.toString() + 'πn₁';
     return denominator === 1 ? head : head + '/' + denominator.toString();
   }
+  if (d === 1 && a === 1) {
+    const sign: string = b > 0 ? ' + ' : ' − ';
+    return 'πn₁' + sign + Math.abs(b).toString() + 'π';
+  }
   let expression: string = a === 1 ? 'n₁' : a.toString() + 'n₁';
   if (b > 0) {
     expression += ' + ' + b.toString();
@@ -422,6 +426,114 @@ function buildReciprocal(name: string, data: GraphAnalysisData, overrides: Analy
   overrides.periodicity = 'π';
 }
 
+/** sec/csc/cot 的 k·x + φ 周期族数据 */
+function buildReciprocalScaled(name: string, slope: number, phase: Rational,
+  data: GraphAnalysisData, overrides: AnalysisTextOverrides): void {
+  const r: Rational = phaseModuloOne(phase);
+  const half: Rational = new Rational(1n, 2n);
+  const one: Rational = Rational.one();
+  const cot: boolean = name === 'cot';
+  data.domain = null;
+  data.monotoneStatus = MONOTONE_STATUS_OK;
+  overrides.horizontalAsymptotes = [];
+  overrides.obliqueAsymptotes = [];
+  overrides.periodicity = periodText(slope, cot);
+
+  if (cot) {
+    data.range = IntervalSet.all();
+    data.parity = phaseIsMultipleOfPi(phase) || phaseIsHalfPiOdd(phase)
+      ? PARITY_ODD : PARITY_NEITHER;
+    overrides.range = 'y ∈ ℝ';
+  } else {
+    data.range = new IntervalSet([
+      new Interval(Number.NEGATIVE_INFINITY, -1, false, true),
+      new Interval(1, Number.POSITIVE_INFINITY, true, false),
+    ]);
+    if (name === 'sec') {
+      data.parity = phaseIsMultipleOfPi(phase) ? PARITY_EVEN
+        : phaseIsHalfPiOdd(phase) ? PARITY_ODD : PARITY_NEITHER;
+    } else {
+      data.parity = phaseIsMultipleOfPi(phase) ? PARITY_ODD
+        : phaseIsHalfPiOdd(phase) ? PARITY_EVEN : PARITY_NEITHER;
+    }
+    overrides.range = 'y ∈ (-∞, -1] ∪ [1, ∞)';
+  }
+
+  const asymptotePhase: Rational = name === 'sec' ? half.subtract(r) : r.negate();
+  const asymptoteText: string = shiftedFamily(asymptotePhase, 1, slope);
+  overrides.domain = 'x ≠ ' + asymptoteText + ', n₁ ∈ ℤ';
+  overrides.verticalAsymptotes = ['x = ' + asymptoteText + ', n₁ ∈ ℤ'];
+
+  if (cot) {
+    overrides.xIntercepts = ['x = ' + shiftedFamily(half.subtract(r), 1, slope) + ', n₁ ∈ ℤ'];
+    overrides.inflections = [pointText(shiftedFamily(half.subtract(r), 1, slope), '0')];
+    overrides.minima = [];
+    overrides.maxima = [];
+    overrides.monotoneRows = [
+      new AnalysisGridRow(shiftedIntervalText(r.negate(), one.subtract(r), 1, slope),
+        MONOTONE_DECREASING),
+    ];
+    const sine: number = Math.sin(Math.PI * phase.toNumber());
+    data.yIntercept = Math.abs(sine) < 1e-12 ? null : Math.cos(Math.PI * phase.toNumber()) / sine;
+    if (data.yIntercept === null) {
+      overrides.yIntercepts = [];
+    } else {
+      overrides.yIntercepts = ['y = ' + formatTrigValue(data.yIntercept)];
+    }
+    return;
+  }
+
+  overrides.xIntercepts = [];
+  overrides.inflections = [];
+  overrides.minima = [];
+  overrides.maxima = [];
+  const rows: AnalysisGridRow[] = [];
+  if (name === 'sec') {
+    overrides.minima = [pointText(shiftedFamily(r.negate(), 2, slope), '1')];
+    overrides.maxima = [pointText(shiftedFamily(one.subtract(r), 2, slope), '−1')];
+    rows.push(new AnalysisGridRow(shiftedIntervalText(r.negate(), half.subtract(r), 2, slope),
+      MONOTONE_INCREASING));
+    rows.push(new AnalysisGridRow(shiftedIntervalText(half.subtract(r), one.subtract(r), 2, slope),
+      MONOTONE_INCREASING));
+    rows.push(new AnalysisGridRow(shiftedIntervalText(one.subtract(r),
+      new Rational(3n, 2n).subtract(r), 2, slope), MONOTONE_DECREASING));
+    rows.push(new AnalysisGridRow(shiftedIntervalText(new Rational(3n, 2n).subtract(r),
+      new Rational(2n).subtract(r), 2, slope), MONOTONE_DECREASING));
+  } else {
+    overrides.minima = [pointText(shiftedFamily(half.subtract(r), 2, slope), '1')];
+    overrides.maxima = [pointText(shiftedFamily(new Rational(3n, 2n).subtract(r), 2, slope), '−1')];
+    rows.push(new AnalysisGridRow(shiftedIntervalText(r.negate(), half.subtract(r), 2, slope),
+      MONOTONE_DECREASING));
+    rows.push(new AnalysisGridRow(shiftedIntervalText(half.subtract(r), one.subtract(r), 2, slope),
+      MONOTONE_INCREASING));
+    rows.push(new AnalysisGridRow(shiftedIntervalText(one.subtract(r),
+      new Rational(3n, 2n).subtract(r), 2, slope), MONOTONE_INCREASING));
+    rows.push(new AnalysisGridRow(shiftedIntervalText(new Rational(3n, 2n).subtract(r),
+      new Rational(2n).subtract(r), 2, slope), MONOTONE_DECREASING));
+  }
+  overrides.monotoneRows = rows;
+
+  if (name === 'sec') {
+    const cosine: number = Math.cos(Math.PI * phase.toNumber());
+    if (Math.abs(cosine) < 1e-12) {
+      data.yIntercept = null;
+      overrides.yIntercepts = [];
+    } else {
+      data.yIntercept = 1 / cosine;
+      overrides.yIntercepts = ['y = ' + formatTrigValue(data.yIntercept)];
+    }
+  } else {
+    const sine: number = Math.sin(Math.PI * phase.toNumber());
+    if (Math.abs(sine) < 1e-12) {
+      data.yIntercept = null;
+      overrides.yIntercepts = [];
+    } else {
+      data.yIntercept = 1 / sine;
+      overrides.yIntercepts = ['y = ' + formatTrigValue(data.yIntercept)];
+    }
+  }
+}
+
 /** k·x + φ（φ ≠ 0）的周期族数据 */
 function buildPhaseShifted(name: string, slope: number, phase: Rational,
   data: GraphAnalysisData, overrides: AnalysisTextOverrides): void {
@@ -528,23 +640,29 @@ export function analyzeSimpleTrig(node: ExprNode): GraphAnalysisData | null {
   const overrides: AnalysisTextOverrides = new AnalysisTextOverrides();
   data.overrides = overrides;
 
-  if (!linear.phase.isZero()) {
-    if (name === 'sec' || name === 'csc' || name === 'cot') {
-      return null;
+  if (name === 'sec' || name === 'csc' || name === 'cot') {
+    if (!linear.phase.isZero()) {
+      if (phaseDenominator(linear.phase) === 0
+        || Math.abs(phaseNumerator(linear.phase)) > 1000000) {
+        return null;
+      }
+      buildReciprocalScaled(name, slope, linear.phase, data, overrides);
+      return data;
     }
+    if (slope !== 1) {
+      buildReciprocalScaled(name, slope, Rational.zero(), data, overrides);
+      return data;
+    }
+    buildReciprocal(name, data, overrides);
+    return data;
+  }
+
+  if (!linear.phase.isZero()) {
     if (phaseDenominator(linear.phase) === 0
       || Math.abs(phaseNumerator(linear.phase)) > 1000000) {
       return null;
     }
     buildPhaseShifted(name, slope, linear.phase, data, overrides);
-    return data;
-  }
-
-  if (name === 'sec' || name === 'csc' || name === 'cot') {
-    if (slope !== 1) {
-      return null;
-    }
-    buildReciprocal(name, data, overrides);
     return data;
   }
 
