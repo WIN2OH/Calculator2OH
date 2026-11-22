@@ -369,7 +369,7 @@ export class GraphAnalysisResult {
 | M1-2 求导/极值/值域（首条切片） | 完成（有理函数） | `DerivativeAnalysis.ets`：f′ 分子实根 → 极值/单调区间，f″ 分子变号 → 拐点；值域由各单调支端点极限取并（含极点侧 ±∞、无穷远水平极限与开闭端），`x^3` 单调区间合并为 `(−∞, ∞) 上升`，`1/x` 值域为 `(−∞, 0) ∪ (0, ∞)` |
 | M1-1 化简（首条切片） | 完成 | `Simplifier.ets`：精确常量折叠、中性元素、多项式同类项合并、sin²+cos²=1、ln(exp(g))=g、sqrt(g²)=\|g\|；只做保定义域改写，`x/x`、`(x²-1)/(x-1)` 仍保留孔洞 |
 | M1-3 定义域（根式/对数/反三角） | 完成（首条切片） | `DomainAnalysis.ets` 收集分母 ≠0、偶次根 ≥0、ln/log >0、asin/acos ∈[-1,1]、acosh ≥1、atanh \|x\|<1、csch/coth ≠0；`sqrt(x)` → `[0, ∞)`，`ln(x)` → `(0, ∞)`；sec/csc/cot/asec/acsc 仍回退数值 |
-| 三角分析（sin/cos/tan） | 完成（整数倍参数） | `TrigAnalysis.ets` + `AnalysisTextOverrides`：支持 `sin(kx)/cos(kx)/tan(kx)`（k=1..12），周期族文本（`x = πn₁/k`、`π(4n₁ + 1)/(2k)` 等）、周期条目、单调区间与奇偶性；`tan` 定义域显示 `x ≠ π(2n₁ + 1)/(2k), n₁ ∈ ℤ` |
+| 三角分析（sin/cos/tan/sec/csc/cot） | 完成（整数倍/裸 x） | `TrigAnalysis.ets` + `AnalysisTextOverrides`：`sin(kx)/cos(kx)/tan(kx)`（k=1..12）与裸 `sec/csc/cot`；周期族文本（`x = πn₁/k`、`π(4n₁ + 1)/(2k)` 等）、周期条目、单调区间、奇偶性与渐近线 |
 | 初等函数分析（sqrt/ln/log/exp/abs） | 完成（裸 x 首条切片） | `ElementaryAnalysis.ets`：`sqrt(x)` 定义域 `x ≥ 0`、值域 `y ≥ 0`、极小值 `(0,0)`；`ln(x)` 定义域 `x > 0`、垂直渐近线 `x = 0`、零点 `x = 1`；`exp(x)` 水平渐近线 `y = 0`；`abs(x)` 偶函数、双段单调 |
 | 原版式排版/渐近线 | 完成 | 定义域/值域有限点排除显示 `x ≠ 0` / `y ≠ 0`，单点值域 `{1}`，空截距 `∅`；有理函数按次数关系给出水平/斜渐近线（`x/x` → `y = 1`） |
 
@@ -435,7 +435,7 @@ export class GraphAnalysisResult {
 3. ✅ 已完成 provider 抽象：`AnalysisProvider.ets` + `NumericAnalysisProvider.ets` + `pages/AnalysisPresenter.ets`，`GraphingView` 已切换到统一接口且面板输出不变（M0-6）。
 4. ✅ 已完成格式化复用（M0-7）：`model/cas/Format.ets` 统一数值文本规则，`CalculatorEngine` 与 `AnalysisPresenter` 复用 `Decimal` 的 15 位显示策略；面板采样值用 6 位有效数字并保留近零吸附。
 5. ✅ 已完成 M1 第一条符号切片：`Polynomial.ets`、`PolynomialRoots.ets`、`RationalFunction.ets`、`SymbolicAnalysisProvider.ets`；有理函数的定义域、零点/截距、垂直渐近线与奇偶性走精确路径，其余表达式回退数值 provider。
-6. 下一步：相位平移（`sin(x+π/6)`）、`sec/csc/cot` 周期族，以及初等函数的参数形式（`sqrt(x+1)`、`ln(x²−1)` 等）。
+6. 下一步：相位平移 `sin(x+π/6)` 的周期族，以及初等函数的参数形式（`sqrt(x+1)`、`ln(x²−1)` 等）。
 7. 每完成一个里程碑，更新 README「已知差异」与本文档状态列，保持文档与实现同步。
 
 ---

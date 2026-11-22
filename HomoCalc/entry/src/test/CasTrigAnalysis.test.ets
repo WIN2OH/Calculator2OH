@@ -89,6 +89,37 @@ export default function casTrigAnalysisTest() {
         : tangentOverrides.verticalAsymptotes[0]).assertEqual('x = π(2n₁ + 1)/4, n₁ ∈ ℤ');
     });
 
+    it('analyzes sec(x), csc(x) and cot(x)', 0, () => {
+      const secant = provider.analyze('sec(x)', new AnalysisOptions());
+      const secantOverrides = secant.overrides;
+      expect(secant.parity).assertEqual('even');
+      expect(secantOverrides === null ? '' : secantOverrides.domain)
+        .assertEqual('x ≠ π/2 + πn₁, n₁ ∈ ℤ');
+      expect(secant.range === null ? -1 : secant.range.intervalCount()).assertEqual(2);
+      expect(secant.range === null ? false : secant.range.contains(2)).assertTrue();
+      expect(secant.range === null ? true : secant.range.contains(0)).assertFalse();
+      expect(secantOverrides === null ? '' : secantOverrides.periodicity).assertEqual('2π');
+
+      const cosecant = provider.analyze('csc(x)', new AnalysisOptions());
+      const cosecantOverrides = cosecant.overrides;
+      expect(cosecant.parity).assertEqual('odd');
+      expect(cosecantOverrides === null ? '' : cosecantOverrides.domain)
+        .assertEqual('x ≠ πn₁, n₁ ∈ ℤ');
+      expect(cosecantOverrides === null ? null : cosecantOverrides.yIntercepts === null ? null
+        : cosecantOverrides.yIntercepts.length).assertEqual(0);
+      expect(cosecantOverrides === null ? '' : cosecantOverrides.maxima === null ? ''
+        : cosecantOverrides.maxima[0]).assertEqual('(2πn₁ + π/2, 1), n₁ ∈ ℤ');
+
+      const cotangent = provider.analyze('cot(x)', new AnalysisOptions());
+      const cotangentOverrides = cotangent.overrides;
+      expect(cotangentOverrides === null ? '' : cotangentOverrides.periodicity).assertEqual('π');
+      expect(cotangent.range === null ? false : cotangent.range.isAll()).assertTrue();
+      expect(cotangentOverrides === null ? '' : cotangentOverrides.xIntercepts === null ? ''
+        : cotangentOverrides.xIntercepts[0]).assertEqual('x = π/2 + πn₁, n₁ ∈ ℤ');
+      expect(cotangentOverrides === null ? '' : cotangentOverrides.verticalAsymptotes === null ? ''
+        : cotangentOverrides.verticalAsymptotes[0]).assertEqual('x = πn₁, n₁ ∈ ℤ');
+    });
+
     it('does not apply trig analysis in degree mode', 0, () => {
       const options = new AnalysisOptions();
       options.trigUnit = 'deg';

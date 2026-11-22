@@ -8,7 +8,7 @@
  */
 
 import { ExprNode, BinaryNode, FunctionNode, NumberNode, VariableNode } from './Ast';
-import { IntervalSet } from './IntervalSet';
+import { Interval, IntervalSet } from './IntervalSet';
 import {
   AnalysisGridRow,
   AnalysisTextOverrides,
@@ -171,13 +171,85 @@ function buildScaled(name: string, slope: number, data: GraphAnalysisData,
   overrides.monotoneRows = rows;
 }
 
+/** sec/csc/cot 的周期族数据（裸 x） */
+function buildReciprocal(name: string, data: GraphAnalysisData, overrides: AnalysisTextOverrides): void {
+  data.domain = null;
+  data.monotoneStatus = MONOTONE_STATUS_OK;
+  overrides.horizontalAsymptotes = [];
+  overrides.obliqueAsymptotes = [];
+  overrides.verticalAsymptotes = [];
+  if (name === 'sec') {
+    data.range = new IntervalSet([
+      new Interval(Number.NEGATIVE_INFINITY, -1, false, true),
+      new Interval(1, Number.POSITIVE_INFINITY, true, false),
+    ]);
+    data.yIntercept = 1;
+    data.parity = PARITY_EVEN;
+    overrides.domain = 'x ≠ π/2 + πn₁, n₁ ∈ ℤ';
+    overrides.range = 'y ∈ (-∞, -1] ∪ [1, ∞)';
+    overrides.xIntercepts = [];
+    overrides.yIntercepts = ['y = 1'];
+    overrides.minima = ['(2πn₁, 1), n₁ ∈ ℤ'];
+    overrides.maxima = ['(2πn₁ + π, −1), n₁ ∈ ℤ'];
+    overrides.inflections = [];
+    overrides.verticalAsymptotes = ['x = π/2 + πn₁, n₁ ∈ ℤ'];
+    const rows: AnalysisGridRow[] = [];
+    rows.push(new AnalysisGridRow('(2πn₁, 2πn₁ + π/2), n₁ ∈ ℤ', MONOTONE_INCREASING));
+    rows.push(new AnalysisGridRow('(2πn₁ + π/2, 2πn₁ + π), n₁ ∈ ℤ', MONOTONE_INCREASING));
+    rows.push(new AnalysisGridRow('(2πn₁ + π, 2πn₁ + 3π/2), n₁ ∈ ℤ', MONOTONE_DECREASING));
+    rows.push(new AnalysisGridRow('(2πn₁ + 3π/2, 2πn₁ + 2π), n₁ ∈ ℤ', MONOTONE_DECREASING));
+    overrides.monotoneRows = rows;
+    overrides.periodicity = '2π';
+    return;
+  }
+  if (name === 'csc') {
+    data.range = new IntervalSet([
+      new Interval(Number.NEGATIVE_INFINITY, -1, false, true),
+      new Interval(1, Number.POSITIVE_INFINITY, true, false),
+    ]);
+    data.parity = PARITY_ODD;
+    overrides.domain = 'x ≠ πn₁, n₁ ∈ ℤ';
+    overrides.range = 'y ∈ (-∞, -1] ∪ [1, ∞)';
+    overrides.xIntercepts = [];
+    overrides.yIntercepts = [];
+    overrides.minima = ['(2πn₁ + 3π/2, −1), n₁ ∈ ℤ'];
+    overrides.maxima = ['(2πn₁ + π/2, 1), n₁ ∈ ℤ'];
+    overrides.inflections = [];
+    overrides.verticalAsymptotes = ['x = πn₁, n₁ ∈ ℤ'];
+    const rows: AnalysisGridRow[] = [];
+    rows.push(new AnalysisGridRow('(2πn₁, 2πn₁ + π/2), n₁ ∈ ℤ', MONOTONE_DECREASING));
+    rows.push(new AnalysisGridRow('(2πn₁ + π/2, 2πn₁ + π), n₁ ∈ ℤ', MONOTONE_INCREASING));
+    rows.push(new AnalysisGridRow('(2πn₁ + π, 2πn₁ + 3π/2), n₁ ∈ ℤ', MONOTONE_INCREASING));
+    rows.push(new AnalysisGridRow('(2πn₁ + 3π/2, 2πn₁ + 2π), n₁ ∈ ℤ', MONOTONE_DECREASING));
+    overrides.monotoneRows = rows;
+    overrides.periodicity = '2π';
+    return;
+  }
+  // cot
+  data.range = IntervalSet.all();
+  data.parity = PARITY_ODD;
+  overrides.domain = 'x ≠ πn₁, n₁ ∈ ℤ';
+  overrides.range = 'y ∈ ℝ';
+  overrides.xIntercepts = ['x = π/2 + πn₁, n₁ ∈ ℤ'];
+  overrides.yIntercepts = [];
+  overrides.minima = [];
+  overrides.maxima = [];
+  overrides.inflections = ['(π/2 + πn₁, 0), n₁ ∈ ℤ'];
+  overrides.verticalAsymptotes = ['x = πn₁, n₁ ∈ ℤ'];
+  const rows: AnalysisGridRow[] = [];
+  rows.push(new AnalysisGridRow('(πn₁, πn₁ + π), n₁ ∈ ℤ', MONOTONE_DECREASING));
+  overrides.monotoneRows = rows;
+  overrides.periodicity = 'π';
+}
+
 /** 三角函数解析式分析；不匹配返回 null */
 export function analyzeSimpleTrig(node: ExprNode): GraphAnalysisData | null {
   if (!(node instanceof FunctionNode)) {
     return null;
   }
   const name: string = node.name;
-  if (name !== 'sin' && name !== 'cos' && name !== 'tan') {
+  if (name !== 'sin' && name !== 'cos' && name !== 'tan'
+    && name !== 'sec' && name !== 'csc' && name !== 'cot') {
     return null;
   }
   const slope: number | null = linearSlope(node.argument);
@@ -188,6 +260,15 @@ export function analyzeSimpleTrig(node: ExprNode): GraphAnalysisData | null {
   const data: GraphAnalysisData = new GraphAnalysisData();
   const overrides: AnalysisTextOverrides = new AnalysisTextOverrides();
   data.overrides = overrides;
+
+  if (name === 'sec' || name === 'csc' || name === 'cot') {
+    if (slope !== 1) {
+      return null;
+    }
+    buildReciprocal(name, data, overrides);
+    return data;
+  }
+
   data.parity = name === 'cos' ? PARITY_EVEN : PARITY_ODD;
   data.yIntercept = name === 'cos' ? 1 : 0;
   data.monotoneStatus = MONOTONE_STATUS_OK;
