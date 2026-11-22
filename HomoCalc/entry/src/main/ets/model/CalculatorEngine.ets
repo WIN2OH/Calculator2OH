@@ -1,4 +1,5 @@
 import { Decimal, decimalApply } from './Decimal';
+import { formatExact } from './cas/Format';
 
 export interface CalculatorSnapshot {
   display: string;
@@ -17,7 +18,6 @@ type UnaryOp = (value: number) => number;
 type BinaryOp = (left: number, right: number) => number;
 
 // 显示层精度：double 保证约 15~17 位十进制有效数字，取 15 位以消除 IEEE754 尾数
-const DISPLAY_SIG_DIGITS: number = 15;
 const MAX_INPUT_SIGNIFICANT_DIGITS: number = 16;
 const MAX_INPUT_LENGTH: number = 64;
 
@@ -919,11 +919,7 @@ export class CalculatorEngine {
 
   /** 十进制值的显示表示；F-E 模式下强制科学计数法 */
   private formatDecimal(value: Decimal): string {
-    if (value.isZero()) return '0';
-    if (this.scientificNotationValue) {
-      return Decimal.roundTo(value, DISPLAY_SIG_DIGITS).toExponentialString();
-    }
-    return value.toDisplayString(DISPLAY_SIG_DIGITS);
+    return formatExact(value, this.scientificNotationValue);
   }
 
   /** 用十进制结果更新状态（四则运算、可精确完成的一元运算） */

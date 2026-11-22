@@ -27,6 +27,7 @@ import {
   MONOTONE_STATUS_UNKNOWN,
 } from '../model/cas/Types';
 import { Interval, IntervalSet } from '../model/cas/IntervalSet';
+import { formatApproximate } from '../model/cas/Format';
 
 function text(mgr: resourceManager.ResourceManager, res: Resource): string {
   try {
@@ -50,7 +51,7 @@ export function presentAnalysisError(mgr: resourceManager.ResourceManager, error
   return text(mgr, $r('app.string.graph_analysis_error_could_not_perform'));
 }
 
-/** 最多 4 位小数并去掉尾零（与旧面板一致） */
+/** 采样值 → 6 位有效数字；小于 5e-5 的网格噪声吸附为 0（沿用旧面板行为） */
 function formatNumber(value: number): string {
   if (!isFinite(value)) {
     return '';
@@ -58,11 +59,7 @@ function formatNumber(value: number): string {
   if (Math.abs(value) < 0.00005) {
     return '0';
   }
-  let fixed: string = value.toFixed(4);
-  if (fixed.indexOf('.') >= 0) {
-    fixed = fixed.replace(/0+$/, '').replace(/\.$/, '');
-  }
-  return fixed === '-0' ? '0' : fixed;
+  return formatApproximate(value);
 }
 
 function formatPoint(point: AnalysisPoint): string {

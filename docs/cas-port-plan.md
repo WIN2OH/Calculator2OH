@@ -362,7 +362,7 @@ export class GraphAnalysisResult {
 | M0-2 解析器 | 完成 | `model/cas/Ast.ets` + `Parser.ets`；绘图引擎同步补齐 sec/csc/cot/反三角/双曲（修复画不出线） |
 | M0-3 求值器 | 完成 | `model/cas/Evaluator.ets`；DEG/RAD/GRAD 与绘图引擎一致 |
 | M0-6 Provider 适配 | 完成 | `AnalysisProvider.ets` + `NumericAnalysisProvider.ets` + `pages/AnalysisPresenter.ets`；面板行为不变 |
-| M0-7 格式化复用 | 下一步 | 复用 `Decimal` 的 15 位显示策略 |
+| M0-7 格式化复用 | 完成 | `model/cas/Format.ets`：精确值 15 位、采样近似 6 位、抹零与科学计数阈值；`CalculatorEngine` 与 `AnalysisPresenter` 已复用 |
 
 ---
 
@@ -424,8 +424,9 @@ export class GraphAnalysisResult {
 1. ✅ 已完成 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets`，`node HomoCalc/tools/run-tests.mjs` 全量 173/173。
 2. ✅ 已完成解析器与求值器：`Ast.ets`、`Parser.ets`、`Evaluator.ets`；`FunctionPlotterEngine` 同步支持 sec/csc/cot、反三角、双曲，图形键盘不再插入无法解析的表达式。
 3. ✅ 已完成 provider 抽象：`AnalysisProvider.ets` + `NumericAnalysisProvider.ets` + `pages/AnalysisPresenter.ets`，`GraphingView` 已切换到统一接口且面板输出不变（M0-6）。
-4. 以 `x^2`、`1/x`、`sin(x)` 三条为端到端样板，在 provider 后接入第一条符号分析（M1 的第一条垂直切片）。
-5. 每完成一个里程碑，更新 README「已知差异」与本文档状态列，保持文档与实现同步。
+4. ✅ 已完成格式化复用（M0-7）：`model/cas/Format.ets` 统一数值文本规则，`CalculatorEngine` 与 `AnalysisPresenter` 复用 `Decimal` 的 15 位显示策略；面板采样值用 6 位有效数字并保留近零吸附。
+5. 以 `x^2`、`1/x`、`sin(x)` 三条为端到端样板，在 provider 后接入第一条符号分析（M1 的第一条垂直切片，建议从零点的多项式精确求解开始）。
+6. 每完成一个里程碑，更新 README「已知差异」与本文档状态列，保持文档与实现同步。
 
 ---
 

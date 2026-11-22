@@ -9,6 +9,7 @@ import casRationalTest from './CasRational.test';
 import casIntervalSetTest from './CasIntervalSet.test';
 import casParserTest from './CasParser.test';
 import casNumericProviderTest from './CasNumericProvider.test';
+import casFormatTest from './CasFormat.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -22,4 +23,5 @@ export default function testsuite() {
   casIntervalSetTest();
   casParserTest();
   casNumericProviderTest();
+  casFormatTest();
 }
