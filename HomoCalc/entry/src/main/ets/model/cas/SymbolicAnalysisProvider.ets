@@ -23,6 +23,7 @@ import { DerivativeAnalysisResult, analyzeDerivative } from './DerivativeAnalysi
 import { analyzeDomain } from './DomainAnalysis';
 import { simplify } from './Simplifier';
 import { analyzeSimpleTrig } from './TrigAnalysis';
+import { analyzeElementary } from './ElementaryAnalysis';
 import { FunctionAnalysisProvider } from './AnalysisProvider';
 import { NumericAnalysisProvider } from './NumericAnalysisProvider';
 import { IntervalSet } from './IntervalSet';
@@ -127,6 +128,12 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
       const trig: GraphAnalysisData | null = analyzeSimpleTrig(node);
       if (trig !== null) {
         return trig;
+      }
+    }
+    if (node !== null) {
+      const elementary: GraphAnalysisData | null = analyzeElementary(node);
+      if (elementary !== null) {
+        return elementary;
       }
     }
     let rational: RationalFunction | null = null;

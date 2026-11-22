@@ -91,10 +91,29 @@ function formatIntervalSet(set: IntervalSet): string {
   return parts.join(' ∪ ');
 }
 
-/** 定义域文本：全体实数、有限点排除（x ≠ …）或区间并集 */
+/** 单条半直线 → 不等式文本；其它形状返回 null */
+function formatHalfLine(variable: string, intervals: Interval[]): string | null {
+  if (intervals.length !== 1) {
+    return null;
+  }
+  const interval: Interval = intervals[0];
+  if (interval.low === Number.NEGATIVE_INFINITY && interval.high !== Number.POSITIVE_INFINITY) {
+    return variable + (interval.highClosed ? ' ≤ ' : ' < ') + formatNumber(interval.high);
+  }
+  if (interval.high === Number.POSITIVE_INFINITY && interval.low !== Number.NEGATIVE_INFINITY) {
+    return variable + (interval.lowClosed ? ' ≥ ' : ' > ') + formatNumber(interval.low);
+  }
+  return null;
+}
+
+/** 定义域文本：全体实数、有限点排除（x ≠ …）、半直线不等式或区间并集 */
 function formatDomain(set: IntervalSet): string {
   if (set.isAll()) {
     return 'x ∈ ℝ';
+  }
+  const halfLine: string | null = formatHalfLine('x', set.getIntervals());
+  if (halfLine !== null) {
+    return halfLine;
   }
   const excluded = set.complement();
   const intervals: Interval[] = excluded.getIntervals();
@@ -115,10 +134,14 @@ function formatDomain(set: IntervalSet): string {
   return 'x ∈ ' + formatIntervalSet(set);
 }
 
-/** 值域文本：全体实数、有限点排除（y ≠ …）或区间并集 */
+/** 值域文本：全体实数、有限点排除（y ≠ …）、半直线不等式或区间并集 */
 function formatRange(set: IntervalSet): string {
   if (set.isAll()) {
     return 'y ∈ ℝ';
+  }
+  const halfLine: string | null = formatHalfLine('y', set.getIntervals());
+  if (halfLine !== null) {
+    return halfLine;
   }
   const excluded = set.complement();
   const intervals: Interval[] = excluded.getIntervals();
