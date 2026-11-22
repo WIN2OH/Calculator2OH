@@ -1,6 +1,8 @@
 # HomoCalc
 
-HarmonyOS 上的 Windows 计算器复刻。视觉与行为以 [Microsoft Calculator](https://github.com/microsoft/calculator) 为基准，用 ArkTS / ArkUI 重写界面层，用纯 TypeScript 重写计算引擎，运行在 HarmonyOS 手机、平板与 2-in-1 设备上。
+**鸿蒙计算器 · Windows Calculator 复刻 for HarmonyOS / A Windows Calculator port for HarmonyOS**
+
+HarmonyOS 上的 Windows 计算器复刻。视觉与行为以 [Microsoft Calculator](https://github.com/microsoft/calculator) 为基准，用 ArkTS / ArkUI 重写界面层，用纯 TypeScript 重写计算引擎，运行在 HarmonyOS 手机、平板与 2-in-1 设备上。支持标准 / 科学 / 绘图 / 程序员 / 日期计算 / 单位转换 / 货币共 7 种模式，内置深色主题、中英双语、键盘快捷键与响应式布局。
 
 | | |
 |---|---|
@@ -47,8 +49,8 @@ homocalc/
 │       │   ├── pages/             # 视图层：Index（导航与状态）+ 各模式页面
 │       │   ├── model/             # 引擎层：纯 TS 计算逻辑，不含 ArkUI 依赖
 │       │   └── utils/             # LanguageManager 等工具
-│       ├── main/resources/        # base / dark / zh_CN / en_US
-│       └── test/                  # hypium 本地单元测试（引擎层，152 个用例）
+│       ├── main/resources/        # base（中文默认）/ dark / en_US / de_DE / es_ES / fr_FR / ja_JP / ko_KR
+│       └── test/                  # hypium 本地单元测试（引擎层，225 个用例）
 ├── calculator/                    # Windows Calculator 参考实现（只读）
 ├── docs/                          # 移植规格文档
 │   ├── date-calculator-spec.md
@@ -100,9 +102,15 @@ devecocli ui layout --device <device-serial-or-name>
 
 ## 测试
 
-引擎层单元测试位于 `HomoCalc/entry/src/test/`，使用 hypium（`@ohos/hypium`），`List.test.ets` 汇总 6 个套件、152 个 `it()` 用例，覆盖表达式求值与优先级、连续运算、除零、进制与位运算、单位换算、日期算法、函数解析与显示格式化。
+引擎层单元测试位于 `HomoCalc/entry/src/test/`，使用 hypium（`@ohos/hypium`），`List.test.ets` 汇总 17 个套件、225 个 `it()` 用例，覆盖表达式求值与优先级、连续运算、除零、进制与位运算、单位换算、日期算法、函数解析与显示格式化。
 
-`devecocli` 没有 `test` 子命令，在 DevEco Studio 里运行是最完整的方式。日常快速回归可以用 Node 直接跑引擎：把无 ArkUI 依赖的 `model/*.ets` 复制成临时 `.ts`，用 `.mts` 脚本 import 并断言（Node 24 默认开启类型剥离），几秒内可跑几十条端到端用例；跑完删除临时文件，不要把副本提交进仓库。UI 行为仍以真机/模拟器验证为准——点击坐标取 `devecocli ui layout` 输出的设备坐标，不要用截图换算。
+`devecocli` 没有 `test` 子命令。在 DevEco Studio 里运行是最完整的方式（UI 交互相关的用例必须在这里跑）；日常快速回归可以在仓库根目录用 Node 直接跑同一批套件，无需 DevEco：
+
+```bash
+node HomoCalc/tools/run-tests.mjs
+```
+
+该脚本把 `entry/src/test/` 的 `.ets` 复制为 `.ts` 到临时目录并注入最小 hypium 桩，需要 Node 25+。另外也可以手工把无 ArkUI 依赖的 `model/*.ets` 复制成临时 `.ts`，用 `.mts` 脚本 import 并断言（Node 24 默认开启类型剥离），几秒内可跑几十条端到端用例；跑完删除临时文件，不要把副本提交进仓库。UI 行为仍以真机/模拟器验证为准——点击坐标取 `devecocli ui layout` 输出的设备坐标，不要用截图换算。
 
 ## Windows → HarmonyOS 映射
 
@@ -117,7 +125,7 @@ devecocli ui layout --device <device-serial-or-name>
 | `Views/DateCalculator.xaml`、`ViewModels/Common/DateCalculator.cs` | `pages/DateCalcView.ets` + `model/DateCalcEngine.ets`（见 `docs/date-calculator-spec.md`） |
 | `Views/GraphingCalculator/*`、`src/GraphControl` | `pages/GraphingView.ets` + `model/FunctionPlotterEngine.ets` |
 | `src/CalcManager/CEngine`（`scicomm.cpp` 的 `NPrecedenceOfOp` 等） | `model/CalculatorEngine.ets`（优先级表 `EXPR_PRECEDENCE_LEVELS`） |
-| `Resources/{en-US,zh-CN}/Resources.resw` | `resources/zh_CN`、`resources/en_US`、`pages/A11yLabels.ets` |
+| `Resources/{en-US,zh-CN}/Resources.resw` | `resources/base`（中文默认）、`resources/en_US`、`pages/A11yLabels.ets` |
 
 移植时以 `calculator/` 源码为语义权威：遇到行为分歧，先读 Windows 实现再决定，并在提交说明里写明有意的偏离。
 
@@ -144,8 +152,8 @@ bump app.json5 → devecocli check lint + devecocli build → commit & push main
 ## 已知差异与限制
 
 - 货币模式内置静态汇率快照，支持在线更新：汇率信息行有刷新按钮（`ohos.permission.INTERNET`），默认源 `https://open.er-api.com/v6/latest/USD`，可在设置的「汇率更新源」中自定义返回 USD 基准汇率 JSON 的地址；上次结果会缓存并在重启后恢复，未更新前界面标注数据时效。
-- 绘图模式覆盖常用函数与不等式，尚未达到 Windows 版 GraphControl 的全部交互（如逐点追踪、完整参数化方程）。
-- 函数分析面板的文案与版式对齐 Windows 原版 `KeyGraphFeaturesPanel.xaml`（返回按钮 + 公式、20 号标题、12 号次要标题 + 14 号结果值、单调区间网格）；但定义域/值域/单调区间/渐近线等结果仍由数值采样估算（无符号求解），水平与倾斜渐近线尚未检测，结果不保证与 Windows 完全一致。符号化改造路线见 [`docs/cas-port-plan.md`](docs/cas-port-plan.md)。
+- 绘图模式覆盖常用函数与不等式、最近点追踪，尚未达到 Windows 版 GraphControl 的全部交互（如完整参数化方程）。
+- 函数分析面板的文案与版式对齐 Windows 原版 `KeyGraphFeaturesPanel.xaml`（返回按钮 + 公式、20 号标题、12 号次要标题 + 14 号结果值、单调区间网格）；有理函数（多项式、分式、整数次幂）的定义域/零点/奇偶性/渐近线/极值/拐点/单调区间已符号化精确求解，多项式值域与根式/对数/反三角的定义域约束也为精确结果，周期性三角函数等其余表达式仍由数值采样估算，不保证与 Windows 完全一致。符号化改造路线见 [`docs/cas-port-plan.md`](docs/cas-port-plan.md)。
 - 历史记录的记录时机是有意偏离 Windows 的实现：二元运算只在 `=` 入历史，一元运算记录完整算式（`sin(30) = 0.5`），`C` 仅在一元运算后提交。表达式（括号）模式仍记录原始 token。
 - 页面恢复对齐原版：正常退出后重新打开回到上次所在页面（上次模式 + 转换器类别 + 货币币种对，存于 Preferences）；输入、历史、记忆等会话内容仍不做跨重启持久化。用户可见文案已全部迁移到本地化资源（base 中文默认 + en_US 英文等），切换语言需重启应用完全生效。
 
