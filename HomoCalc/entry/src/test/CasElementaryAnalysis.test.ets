@@ -58,5 +58,38 @@ export default function casElementaryAnalysisTest() {
       expect(data.monotone[0].direction).assertEqual(MONOTONE_DECREASING);
       expect(data.monotone[1].direction).assertEqual(MONOTONE_INCREASING);
     });
+
+    it('analyzes shifted arguments', 0, () => {
+      const root = provider.analyze('sqrt(x + 1)', new AnalysisOptions());
+      expect(root.domain === null ? true : root.domain.contains(-1)).assertTrue();
+      expect(root.domain === null ? false : root.domain.contains(0)).assertTrue();
+      expect(root.xIntercepts.length).assertEqual(1);
+      expect(root.xIntercepts[0]).assertEqual(-1);
+      expect(root.yIntercept === null ? 0 : root.yIntercept).assertEqual(1);
+      expect(root.minima.length).assertEqual(1);
+      expect(root.minima[0].x).assertEqual(-1);
+
+      const logarithm = provider.analyze('ln(x - 1)', new AnalysisOptions());
+      expect(logarithm.domain === null ? true : logarithm.domain.contains(1)).assertFalse();
+      expect(logarithm.domain === null ? false : logarithm.domain.contains(2)).assertTrue();
+      expect(logarithm.xIntercepts.length).assertEqual(1);
+      expect(logarithm.xIntercepts[0]).assertEqual(2);
+      expect(logarithm.verticalAsymptotes.length).assertEqual(1);
+      expect(logarithm.verticalAsymptotes[0]).assertEqual(1);
+      expect(logarithm.yIntercept === null).assertTrue();
+
+      const absolute = provider.analyze('abs(x - 2)', new AnalysisOptions());
+      expect(absolute.xIntercepts.length).assertEqual(1);
+      expect(absolute.xIntercepts[0]).assertEqual(2);
+      expect(absolute.yIntercept === null ? 0 : absolute.yIntercept).assertEqual(2);
+      expect(absolute.parity).assertEqual('neither');
+      expect(absolute.monotone.length).assertEqual(2);
+      expect(absolute.monotone[0].high).assertEqual(2);
+
+      const exponential = provider.analyze('exp(x + 1)', new AnalysisOptions());
+      expect(exponential.yIntercept === null ? 0 : exponential.yIntercept > 2.7).assertTrue();
+      expect(exponential.range === null ? true : exponential.range.contains(0)).assertFalse();
+      expect(exponential.range === null ? false : exponential.range.contains(1)).assertTrue();
+    });
   });
 }

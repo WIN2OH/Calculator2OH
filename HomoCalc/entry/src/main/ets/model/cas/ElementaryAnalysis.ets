@@ -1,11 +1,12 @@
 /**
- * 初等函数解析式分析（sqrt / ln / log / exp / abs，裸 x 形式）。
+ * 初等函数解析式分析（sqrt / ln / log / exp / abs）。
  *
- * 给出精确的定义域、值域、零点、极值、渐近线、奇偶性与单调区间；
- * 更一般的参数形式仍回退数值分析。
+ * 支持参数形式 x、x + c（c 为有理常数），给出精确的定义域、值域、零点、
+ * 极值、渐近线、奇偶性与单调区间；更一般的参数形式仍回退数值分析。
  */
 
-import { ExprNode, FunctionNode, VariableNode } from './Ast';
+import { ExprNode, BinaryNode, FunctionNode, NumberNode, VariableNode } from './Ast';
+import { Rational } from './Rational';
 import { Interval, IntervalSet } from './IntervalSet';
 import {
   AnalysisPoint,
@@ -19,30 +20,52 @@ import {
   MONOTONE_STATUS_OK,
 } from './Types';
 
-function bareFunction(node: ExprNode): FunctionNode | null {
-  if (!(node instanceof FunctionNode)) {
+/** 识别 x + c 中的常数 c；裸 x 返回 0，其它形式返回 null */
+function affineShift(node: ExprNode): Rational | null {
+  if (node instanceof VariableNode) {
+    return node.name === 'x' ? Rational.zero() : null;
+  }
+  if (!(node instanceof BinaryNode)) {
     return null;
   }
-  if (!(node.argument instanceof VariableNode) || node.argument.name !== 'x') {
+  const leftVariable: boolean = node.left instanceof VariableNode
+    && node.left.name === 'x';
+  const rightVariable: boolean = node.right instanceof VariableNode
+    && node.right.name === 'x';
+  if (leftVariable && node.right instanceof NumberNode) {
+    if (node.operator === '+') {
+      return node.right.value;
+    }
+    if (node.operator === '-') {
+      return node.right.value.negate();
+    }
     return null;
   }
-  return node;
+  if (rightVariable && node.left instanceof NumberNode && node.operator === '+') {
+    return node.left.value;
+  }
+  return null;
 }
 
 function positiveHalfLine(closedAtZero: boolean): IntervalSet {
   return new IntervalSet([new Interval(0, Number.POSITIVE_INFINITY, closedAtZero, false)]);
 }
 
-/** 裸初等函数分析；不匹配返回 null */
+/** sqrt/ln/log/exp/abs 的参数形式分析；不匹配返回 null */
 export function analyzeElementary(node: ExprNode): GraphAnalysisData | null {
-  const functionNode: FunctionNode | null = bareFunction(node);
-  if (functionNode === null) {
+  if (!(node instanceof FunctionNode)) {
     return null;
   }
-  const name: string = functionNode.name;
+  const name: string = node.name;
   if (name !== 'sqrt' && name !== 'ln' && name !== 'log' && name !== 'exp' && name !== 'abs') {
     return null;
   }
+  const shift: Rational | null = affineShift(node.argument);
+  if (shift === null) {
+    return null;
+  }
+  const offset: number = shift.toNumber();
+  const lower: number = offset === 0 ? 0 : -offset;
 
   const data: GraphAnalysisData = new GraphAnalysisData();
   const overrides: AnalysisTextOverrides = new AnalysisTextOverrides();
@@ -50,27 +73,35 @@ export function analyzeElementary(node: ExprNode): GraphAnalysisData | null {
   data.monotoneStatus = MONOTONE_STATUS_OK;
 
   if (name === 'sqrt') {
-    data.domain = positiveHalfLine(true);
+    data.domain = new IntervalSet([new Interval(lower, Number.POSITIVE_INFINITY, true, false)]);
     data.range = positiveHalfLine(true);
-    data.xIntercepts = [0];
-    data.yIntercept = 0;
-    data.minima = [new AnalysisPoint(0, 0)];
+    data.xIntercepts = [lower];
+    data.minima = [new AnalysisPoint(lower, 0)];
     data.parity = PARITY_NEITHER;
+    if (offset >= 0) {
+      data.yIntercept = Math.sqrt(offset);
+    } else {
+      overrides.yIntercepts = [];
+    }
     const rows: MonotoneIntervalData[] = [];
-    rows.push(new MonotoneIntervalData(0, Number.POSITIVE_INFINITY, MONOTONE_INCREASING));
+    rows.push(new MonotoneIntervalData(lower, Number.POSITIVE_INFINITY, MONOTONE_INCREASING));
     data.monotone = rows;
     return data;
   }
 
   if (name === 'ln' || name === 'log') {
-    data.domain = positiveHalfLine(false);
+    data.domain = new IntervalSet([new Interval(lower, Number.POSITIVE_INFINITY, false, false)]);
     data.range = IntervalSet.all();
-    data.xIntercepts = [1];
-    data.verticalAsymptotes = [0];
+    data.xIntercepts = [1 - offset];
+    data.verticalAsymptotes = [lower];
     data.parity = PARITY_NEITHER;
-    overrides.yIntercepts = [];
+    if (offset > 0) {
+      data.yIntercept = Math.log(offset);
+    } else {
+      overrides.yIntercepts = [];
+    }
     const rows: MonotoneIntervalData[] = [];
-    rows.push(new MonotoneIntervalData(0, Number.POSITIVE_INFINITY, MONOTONE_INCREASING));
+    rows.push(new MonotoneIntervalData(lower, Number.POSITIVE_INFINITY, MONOTONE_INCREASING));
     data.monotone = rows;
     return data;
   }
@@ -78,7 +109,7 @@ export function analyzeElementary(node: ExprNode): GraphAnalysisData | null {
   if (name === 'exp') {
     data.domain = IntervalSet.all();
     data.range = positiveHalfLine(false);
-    data.yIntercept = 1;
+    data.yIntercept = Math.exp(offset);
     data.horizontalAsymptotes = [0];
     data.parity = PARITY_NEITHER;
     overrides.xIntercepts = [];
@@ -92,13 +123,13 @@ export function analyzeElementary(node: ExprNode): GraphAnalysisData | null {
   // abs
   data.domain = IntervalSet.all();
   data.range = positiveHalfLine(true);
-  data.xIntercepts = [0];
-  data.yIntercept = 0;
-  data.minima = [new AnalysisPoint(0, 0)];
-  data.parity = PARITY_EVEN;
+  data.xIntercepts = [lower];
+  data.yIntercept = Math.abs(offset);
+  data.minima = [new AnalysisPoint(lower, 0)];
+  data.parity = offset === 0 ? PARITY_EVEN : PARITY_NEITHER;
   const rows: MonotoneIntervalData[] = [];
-  rows.push(new MonotoneIntervalData(Number.NEGATIVE_INFINITY, 0, MONOTONE_DECREASING));
-  rows.push(new MonotoneIntervalData(0, Number.POSITIVE_INFINITY, MONOTONE_INCREASING));
+  rows.push(new MonotoneIntervalData(Number.NEGATIVE_INFINITY, lower, MONOTONE_DECREASING));
+  rows.push(new MonotoneIntervalData(lower, Number.POSITIVE_INFINITY, MONOTONE_INCREASING));
   data.monotone = rows;
   return data;
 }

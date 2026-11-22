@@ -73,13 +73,13 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 20 suites, 248 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 20 suites, 249 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic only
 for rational functions, bare radical/log/exp/abs, sin/cos/tan(kx) with integer k, and bare
-sec/csc/cot; phase-shifted trig, non-linear elementary arguments (sqrt(x+1) etc.), general parity
-algebra, budget enforcement and limits for elementary functions still come from numeric sampling.
+sec/csc/cot, elementary x+c; phase-shifted trig, non-linear elementary arguments (sqrt(x²+1) etc.),
+general parity algebra, budget enforcement and limits for elementary functions still come from numeric sampling.
 Page restore across restart
 is done (`Index.ets` restoreLastPage/persistUiState: last mode + converter category + currency
 pair in Preferences `app_settings`); per-mode engine session state (inputs/history/memory)

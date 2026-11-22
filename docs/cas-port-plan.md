@@ -370,7 +370,7 @@ export class GraphAnalysisResult {
 | M1-1 化简（首条切片） | 完成 | `Simplifier.ets`：精确常量折叠、中性元素、多项式同类项合并、sin²+cos²=1、ln(exp(g))=g、sqrt(g²)=\|g\|；只做保定义域改写，`x/x`、`(x²-1)/(x-1)` 仍保留孔洞 |
 | M1-3 定义域（根式/对数/反三角） | 完成（首条切片） | `DomainAnalysis.ets` 收集分母 ≠0、偶次根 ≥0、ln/log >0、asin/acos ∈[-1,1]、acosh ≥1、atanh \|x\|<1、csch/coth ≠0；`sqrt(x)` → `[0, ∞)`，`ln(x)` → `(0, ∞)`；sec/csc/cot/asec/acsc 仍回退数值 |
 | 三角分析（sin/cos/tan/sec/csc/cot） | 完成（整数倍/裸 x） | `TrigAnalysis.ets` + `AnalysisTextOverrides`：`sin(kx)/cos(kx)/tan(kx)`（k=1..12）与裸 `sec/csc/cot`；周期族文本（`x = πn₁/k`、`π(4n₁ + 1)/(2k)` 等）、周期条目、单调区间、奇偶性与渐近线 |
-| 初等函数分析（sqrt/ln/log/exp/abs） | 完成（裸 x 首条切片） | `ElementaryAnalysis.ets`：`sqrt(x)` 定义域 `x ≥ 0`、值域 `y ≥ 0`、极小值 `(0,0)`；`ln(x)` 定义域 `x > 0`、垂直渐近线 `x = 0`、零点 `x = 1`；`exp(x)` 水平渐近线 `y = 0`；`abs(x)` 偶函数、双段单调 |
+| 初等函数分析（sqrt/ln/log/exp/abs） | 完成（裸 x 与 x+c） | `ElementaryAnalysis.ets`：`sqrt(x+1)` 定义域 `x ≥ -1`、值域 `y ≥ 0`、零点/极小值 `(-1,0)`；`ln(x-1)` 定义域 `x > 1`、垂直渐近线 `x = 1`；`exp(x+1)`、`abs(x-2)` 同样走符号路径 |
 | 原版式排版/渐近线 | 完成 | 定义域/值域有限点排除显示 `x ≠ 0` / `y ≠ 0`，单点值域 `{1}`，空截距 `∅`；有理函数按次数关系给出水平/斜渐近线（`x/x` → `y = 1`） |
 
 ---
