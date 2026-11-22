@@ -18,6 +18,24 @@ type BinaryOp = (left: number, right: number) => number;
 
 // 显示层精度：double 保证约 15~17 位十进制有效数字，取 15 位以消除 IEEE754 尾数
 const DISPLAY_SIG_DIGITS: number = 15;
+const MAX_INPUT_SIGNIFICANT_DIGITS: number = 16;
+const MAX_INPUT_LENGTH: number = 64;
+
+function canAppendNumericText(text: string): boolean {
+  if (text.length > MAX_INPUT_LENGTH) return false;
+  const exponentIndex: number = text.search(/[eE]/);
+  const mantissa: string = exponentIndex >= 0 ? text.substring(0, exponentIndex) : text;
+  let firstSignificant: number = -1;
+  let digitIndex: number = 0;
+  for (let i = 0; i < mantissa.length; i++) {
+    const ch: string = mantissa.charAt(i);
+    if (ch >= '0' && ch <= '9') {
+      if (ch !== '0' && firstSignificant < 0) firstSignificant = digitIndex;
+      digitIndex++;
+    }
+  }
+  return firstSignificant < 0 || digitIndex - firstSignificant <= MAX_INPUT_SIGNIFICANT_DIGITS;
+}
 
 // 表达式模式二元运算符优先级，由低到高，对齐 Windows Calculator 的 NPrecedenceOfOp
 const EXPR_PRECEDENCE_LEVELS: string[][] = [
@@ -48,9 +66,8 @@ export class CalculatorEngine {
   private readonly binaryOps: Map<string, BinaryOp> = new Map<string, BinaryOp>();
   private displayValue: string = '0';
   private currentNumber: number = 0;
-  // 精确值：高精度十进制字符串，运算之间传递，避免 double 误差累积
-  private exactValue: string = '0';
-  private storedExactValue: string = '0';
+  private exactValue: Decimal = Decimal.zero();
+  private storedExactValue: Decimal = Decimal.zero();
   private expressionValue: string = '';
   private historyValues: string[] = [];
   private memoryValues: number[] = [];
@@ -215,7 +232,7 @@ export class CalculatorEngine {
     }
     // 按过运算符后，把之前的操作数和运算符都带入括号表达式
     if (this.pendingOperatorValue !== '') {
-      const firstOperand: string = this.displayValue;
+      const firstOperand: string = this.exactValue.toInternalString();
       const operator: string = this.pendingOperatorValue;
       this.exprTokens = [firstOperand, operator, '('];
       this.expressionValue = firstOperand + ' ' + operator + ' (';
@@ -223,14 +240,17 @@ export class CalculatorEngine {
       this.exprMode = true;
       this.pendingOperatorValue = '';
       this.storedValueValue = 0;
+      this.storedExactValue = Decimal.zero();
+      this.exactValue = Decimal.zero();
       this.currentNumber = 0;
       this.waitingForOperandValue = true;
       this.displayValue = '0';
       return;
     }
-    if (this.displayValue !== '0' && this.displayValue !== '' && !this.waitingForOperandValue) {
-      this.exprTokens = [this.displayValue, '×', '('];
-      this.expressionValue = this.displayValue + ' × (';
+    if (!this.exactValue.isZero() && !this.waitingForOperandValue) {
+      const operand: string = this.exactValue.toInternalString();
+      this.exprTokens = [operand, '×', '('];
+      this.expressionValue = operand + ' × (';
     } else {
       this.exprTokens = ['('];
       this.expressionValue = '(';
@@ -265,6 +285,9 @@ export class CalculatorEngine {
       this.expressionValue = '';
       this.pendingOperatorValue = '';
       this.storedValueValue = 0;
+      this.storedExactValue = Decimal.zero();
+      this.exactValue = Decimal.zero();
+      this.currentNumber = 0;
       this.waitingForOperandValue = true;
       return;
     }
@@ -317,8 +340,11 @@ export class CalculatorEngine {
       const last: string = this.exprTokens[this.exprTokens.length - 1];
       if (this.isNumberToken(last)) {
         if (ch === '.' && last.includes('.')) return;
-        this.exprTokens[this.exprTokens.length - 1] = last + ch;
+        const candidate: string = last + ch;
+        if (!canAppendNumericText(candidate)) return;
+        this.exprTokens[this.exprTokens.length - 1] = candidate;
       } else {
+        if (!canAppendNumericText(ch)) return;
         this.exprTokens.push(ch);
       }
     }
@@ -383,17 +409,17 @@ export class CalculatorEngine {
     const expressionText: string = tokens.join(' ');
     this.displayValue = formatted;
     if (result !== null) {
-      this.exactValue = result.toInternalString();
+      this.exactValue = result;
       this.currentNumber = result.toNumber();
     } else {
-      this.exactValue = '0';
+      this.exactValue = Decimal.zero();
       this.currentNumber = NaN;
     }
     this.historyValues = [expressionText + ' = ' + this.localized(formatted), ...this.historyValues].slice(0, 20);
     this.expressionValue = '';
     this.pendingOperatorValue = '';
     this.storedValueValue = 0;
-    this.storedExactValue = '0';
+    this.storedExactValue = Decimal.zero();
     this.waitingForOperandValue = true;
   }
 
@@ -480,7 +506,9 @@ export class CalculatorEngine {
       this.commitExpEntry();
     }
     if (label.length === 1 && label >= '0' && label <= '9') {
-      this.displayValue = this.waitingForOperandValue || this.displayValue === '0' ? label : this.displayValue + label;
+      const nextDisplay: string = this.waitingForOperandValue || this.displayValue === '0' ? label : this.displayValue + label;
+      if (!canAppendNumericText(nextDisplay)) return;
+      this.displayValue = nextDisplay;
       this.currentNumber = Number(this.displayValue);
       this.syncExactFromDisplay();
       this.waitingForOperandValue = false;
@@ -491,10 +519,11 @@ export class CalculatorEngine {
     if (label === '.') {
       if (this.expEnteringValue) return;
       if (this.waitingForOperandValue) {
+        if (!canAppendNumericText('0.')) return;
         this.displayValue = '0.';
         this.currentNumber = 0;
         this.waitingForOperandValue = false;
-      } else if (!this.displayValue.includes('.')) {
+      } else if (!this.displayValue.includes('.') && canAppendNumericText(this.displayValue + '.')) {
         this.displayValue += '.';
       }
       this.syncExactFromDisplay();
@@ -508,11 +537,11 @@ export class CalculatorEngine {
       this.expEnteringValue = false;
       this.displayValue = '0';
       this.currentNumber = 0;
-      this.exactValue = '0';
+      this.exactValue = Decimal.zero();
       this.expressionValue = '';
       this.pendingOperatorValue = '';
       this.storedValueValue = 0;
-      this.storedExactValue = '0';
+      this.storedExactValue = Decimal.zero();
       this.waitingForOperandValue = true;
       this.lastPressWasOperatorValue = false;
       this.clearUnaryRecord();
@@ -522,7 +551,7 @@ export class CalculatorEngine {
       this.exitExpEntry();
       this.displayValue = '0';
       this.currentNumber = 0;
-      this.exactValue = '0';
+      this.exactValue = Decimal.zero();
       this.waitingForOperandValue = true;
       this.lastPressWasOperatorValue = false;
       this.clearUnaryRecord();
@@ -562,9 +591,8 @@ export class CalculatorEngine {
       return;
     }
     if (label === '%') {
-      const operand: Decimal | null = Decimal.fromString(this.exactValue);
       const hundred: Decimal | null = Decimal.fromString('100');
-      const percent: Decimal | null = operand === null || hundred === null ? null : Decimal.divide(operand, hundred);
+      const percent: Decimal | null = hundred === null ? null : Decimal.divide(this.exactValue, hundred);
       if (percent !== null) {
         this.setDecimalResult(percent);
       } else {
@@ -597,13 +625,12 @@ export class CalculatorEngine {
 
   toggleScientificNotation(): void {
     this.scientificNotationValue = !this.scientificNotationValue;
-    this.displayValue = this.format(this.currentNumber);
+    this.displayValue = this.formatDecimal(this.exactValue);
   }
 
   private beginExpEntry(): void {
     this.commitExpEntry();
-    const base: number = Number(this.displayValue);
-    this.expMantissaValue = isNaN(base) ? '0' : String(base);
+    this.expMantissaValue = this.exactValue.toPlainString();
     if (!this.expMantissaValue.includes('.')) {
       this.expMantissaValue += '.';
     }
@@ -717,8 +744,7 @@ export class CalculatorEngine {
     if (this.hasMemoryValue && this.memoryValues.length > 0) {
       this.commitExpEntry();
       const value: number = this.memoryValues[this.memoryValues.length - 1];
-      this.currentNumber = value;
-      this.displayValue = this.format(value);
+      this.setNumberResult(value);
       this.waitingForOperandValue = true;
       this.lastPressWasOperatorValue = false;
       this.clearUnaryRecord();
@@ -765,10 +791,9 @@ export class CalculatorEngine {
    * 一元运算：记录完整算式（如 sin(30)），供等号或清零时写入历史。
    */
   private applyUnary(label: string, unary: UnaryOp): void {
-    const operand: string = this.operandExprText() !== '' ? this.operandExprText() : this.format(this.currentNumber);
+    const operand: string = this.operandExprText() !== '' ? this.operandExprText() : this.displayValue;
     // 平方、立方、倒数可在十进制下精确完成，避免 double 尾数
-    const input: Decimal | null = Decimal.fromString(this.exactValue);
-    const exactResult: Decimal | null = input === null ? null : this.exactUnary(label, input);
+    const exactResult: Decimal | null = this.exactUnary(label, this.exactValue);
     if (exactResult !== null) {
       this.setDecimalResult(exactResult);
       this.unaryExprValue = label + '(' + operand + ')';
@@ -781,7 +806,7 @@ export class CalculatorEngine {
     const valid: boolean = isFinite(this.currentNumber) && !isNaN(this.currentNumber);
     this.displayValue = isNaN(this.currentNumber) ? 'ERR_DIV_BY_ZERO' : this.format(this.currentNumber);
     const exact: Decimal | null = Decimal.fromNumber(this.currentNumber);
-    this.exactValue = exact === null ? '0' : exact.toInternalString();
+    this.exactValue = exact === null ? Decimal.zero() : exact;
     this.unaryExprValue = valid ? label + '(' + operand + ')' : '';
     this.lastPressWasUnaryValue = valid;
     this.waitingForOperandValue = true;
@@ -837,7 +862,7 @@ export class CalculatorEngine {
       const head: string = this.expressionValue.substring(0, this.expressionValue.length - pending.length).trim();
       this.expressionValue = head + ' ' + label;
     } else {
-      const operand: string = this.operandExprText() !== '' ? this.operandExprText() : this.format(this.currentNumber);
+      const operand: string = this.operandExprText() !== '' ? this.operandExprText() : this.displayValue;
       this.applyPending();
       this.expressionValue = this.expressionValue + ' ' + operand + ' ' + label;
     }
@@ -851,23 +876,22 @@ export class CalculatorEngine {
 
   private applyPending(): void {
     const operator: string = this.pendingOperatorValue;
-    const left: Decimal | null = Decimal.fromString(this.storedExactValue);
-    const right: Decimal | null = Decimal.fromString(this.exactValue);
-    if (left !== null && right !== null) {
-      const exact: Decimal | null = decimalApply(operator, left, right);
-      if (exact !== null) {
-        this.setDecimalResult(exact);
-        this.pendingOperatorValue = '';
-        this.waitingForOperandValue = true;
-        return;
-      }
-      if (operator === '÷' && right.isZero()) {
-        this.currentNumber = NaN;
-        this.displayValue = 'ERR_DIV_BY_ZERO';
-        this.pendingOperatorValue = '';
-        this.waitingForOperandValue = true;
-        return;
-      }
+    const left: Decimal = this.storedExactValue;
+    const right: Decimal = this.exactValue;
+    const exact: Decimal | null = decimalApply(operator, left, right);
+    if (exact !== null) {
+      this.setDecimalResult(exact);
+      this.pendingOperatorValue = '';
+      this.waitingForOperandValue = true;
+      return;
+    }
+    if (operator === '÷' && right.isZero()) {
+      this.currentNumber = NaN;
+      this.displayValue = 'ERR_DIV_BY_ZERO';
+      this.exactValue = Decimal.zero();
+      this.pendingOperatorValue = '';
+      this.waitingForOperandValue = true;
+      return;
     }
     const op = this.binaryOps.get(operator);
     if (op === undefined) return;
@@ -878,7 +902,7 @@ export class CalculatorEngine {
 
   private calculate(): void {
     if (this.pendingOperatorValue === '') return;
-    const operand: string = this.operandExprText() !== '' ? this.operandExprText() : this.format(this.currentNumber);
+    const operand: string = this.operandExprText() !== '' ? this.operandExprText() : this.displayValue;
     this.applyPending();
     const expression: string = (this.expressionValue + ' ' + operand).trim();
     this.recordHistory(expression, this.displayValue);
@@ -904,7 +928,7 @@ export class CalculatorEngine {
 
   /** 用十进制结果更新状态（四则运算、可精确完成的一元运算） */
   private setDecimalResult(value: Decimal): void {
-    this.exactValue = value.toInternalString();
+    this.exactValue = value;
     this.currentNumber = value.toNumber();
     this.displayValue = this.formatDecimal(value);
   }
@@ -914,13 +938,13 @@ export class CalculatorEngine {
     this.currentNumber = value;
     this.displayValue = isNaN(value) ? 'ERR_DIV_BY_ZERO' : this.format(value);
     const exact: Decimal | null = Decimal.fromNumber(value);
-    this.exactValue = exact === null ? '0' : exact.toInternalString();
+    this.exactValue = exact === null ? Decimal.zero() : exact;
   }
 
   /** 手工输入、退格、正负号后，用当前显示文本重建精确值 */
   private syncExactFromDisplay(): void {
     const parsed: Decimal | null = Decimal.fromString(this.displayValue);
-    this.exactValue = parsed === null ? '0' : parsed.toInternalString();
+    this.exactValue = parsed === null ? Decimal.zero() : parsed;
   }
 
   /** 可在十进制下精确完成的一元运算；不属于此类时返回 null */

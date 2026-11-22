@@ -693,6 +693,41 @@ export default function calculatorEngineTest() {
       expect(engine.getSnapshot().display).assertEqual('2.68');
     });
 
+    it('limits manual input to 16 significant digits', 0, () => {
+      const engine = new CalculatorEngine();
+      for (const digit of '1234567890123456') engine.press(digit);
+      expect(engine.getSnapshot().display).assertEqual('1234567890123456');
+      engine.press('7');
+      expect(engine.getSnapshot().display).assertEqual('1234567890123456');
+    });
+
+    it('limits expression-mode input to 16 significant digits', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressParenthesis(true);
+      for (const digit of '12345678901234567') engine.press(digit);
+      expect(engine.getSnapshot().display).assertEqual('1234567890123456');
+      engine.pressParenthesis(false);
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('1.23456789012346e+15');
+    });
+
+    it('allows leading fractional zeros but caps the input buffer', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('.');
+      for (let i = 0; i < 20; i++) engine.press('0');
+      engine.press('1');
+      expect(engine.getSnapshot().display).assertEqual('0.000000000000000000001');
+    });
+
+    it('caps a long leading-zero input buffer at 64 characters', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('.');
+      for (let i = 0; i < 62; i++) engine.press('0');
+      expect(engine.getSnapshot().display.length).assertEqual(64);
+      engine.press('0');
+      expect(engine.getSnapshot().display.length).assertEqual(64);
+    });
+
     it('evaluates parenthesised decimals exactly', 0, () => {
       const engine = new CalculatorEngine();
       engine.pressParenthesis(true);

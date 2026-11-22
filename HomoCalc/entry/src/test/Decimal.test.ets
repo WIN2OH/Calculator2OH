@@ -41,6 +41,7 @@ export default function decimalTest() {
     it('divides with 34 significant digits', 0, () => {
       const third: Decimal | null = Decimal.divide(literal('1'), literal('3'));
       expect(third === null ? '' : third.toDisplayString(15)).assertEqual('0.333333333333333');
+      expect(third === null ? 0 : third.toInternalString().length).assertEqual(36);
       const quarter: Decimal | null = Decimal.divide(literal('1'), literal('4'));
       expect(quarter === null ? '' : quarter.toDisplayString(15)).assertEqual('0.25');
       const seventh: Decimal | null = Decimal.divide(literal('22'), literal('7'));
