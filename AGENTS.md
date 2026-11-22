@@ -52,8 +52,9 @@ Implemented:
   And/Or/Xor/Not/Nand/Nor, Rol/Ror/Lsh/Rsh.
 - Graphing: multiple equations with per-equation color/visibility/delete, inequalities and
   `y`-bearing equations, graph/expression view toggle, grid range and zoom controls; the analysis
-  panel uses `SymbolicAnalysisProvider` (exact domain/zeros/parity/asymptotes for rational functions)
-  with `NumericAnalysisProvider` as fallback for trig/radical/log functions.
+  panel uses `SymbolicAnalysisProvider` (exact domain/zeros/parity/asymptotes and derivative-based
+  extrema/inflections/monotonicity for rational functions, exact polynomial range) with
+  `NumericAnalysisProvider` as fallback for trig/radical/log functions.
 - Unit converter: 12 categories (volume, length, weight, temperature, energy, area, speed,
   time, power, data, pressure, angle) with bidirectional pickers and supplementary results.
 - Date calculator (difference and add/subtract) and currency converter (bundled rate snapshot
@@ -68,11 +69,11 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 15 suites, 206 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 16 suites, 211 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic only
-for rational functions (polynomials, quotients, integer powers); range, extrema, monotonicity and
+for rational functions; domain constraints for radicals/logarithms, rational-function range, and
 trig/radical/log expressions still come from numeric sampling. Page restore across restart
 is done (`Index.ets` restoreLastPage/persistUiState: last mode + converter category + currency
 pair in Preferences `app_settings`); per-mode engine session state (inputs/history/memory)

@@ -19,6 +19,7 @@ import { Rational } from './Rational';
 import { Polynomial } from './Polynomial';
 import { RationalFunction } from './RationalFunction';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
+import { DerivativeAnalysisResult, analyzeDerivative } from './DerivativeAnalysis';
 import { FunctionAnalysisProvider } from './AnalysisProvider';
 import { NumericAnalysisProvider } from './NumericAnalysisProvider';
 import { IntervalSet } from './IntervalSet';
@@ -154,6 +155,18 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
       data.yIntercept = fn.numerator.evaluate(zero).divide(denominatorAtZero).toNumber();
     }
     data.parity = rationalParity(fn);
+
+    const derivative: DerivativeAnalysisResult | null = analyzeDerivative(fn);
+    if (derivative !== null) {
+      data.minima = derivative.minima;
+      data.maxima = derivative.maxima;
+      data.inflections = derivative.inflections;
+      data.monotone = derivative.monotone;
+      data.monotoneStatus = derivative.monotoneStatus;
+      if (derivative.range !== null) {
+        data.range = derivative.range;
+      }
+    }
   }
 
   /** 实数集去掉有限个点：(-∞, r1) ∪ (r1, r2) ∪ … ∪ (rn, ∞) */

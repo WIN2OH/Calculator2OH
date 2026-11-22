@@ -13,6 +13,7 @@ import casFormatTest from './CasFormat.test';
 import casPolynomialTest from './CasPolynomial.test';
 import casPolynomialRootsTest from './CasPolynomialRoots.test';
 import casSymbolicProviderTest from './CasSymbolicProvider.test';
+import casDerivativeAnalysisTest from './CasDerivativeAnalysis.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -30,4 +31,5 @@ export default function testsuite() {
   casPolynomialTest();
   casPolynomialRootsTest();
   casSymbolicProviderTest();
+  casDerivativeAnalysisTest();
 }
