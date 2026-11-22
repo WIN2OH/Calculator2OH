@@ -2428,7 +2428,7 @@ export struct GraphingView {
     if (!this.secondActive) return this.tokenFor(label);
     switch (label) {
       case 'x²': return '^3';
-      case '√': return '^(1/3';
+      case '√': return '^(1/3)';
       case 'xʸ': return '^(1/';
       case '10ˣ': return '2^';
       case 'log': return 'log(';

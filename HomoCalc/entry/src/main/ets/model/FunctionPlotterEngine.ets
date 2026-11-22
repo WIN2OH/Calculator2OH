@@ -1,9 +1,14 @@
 /**
  * FunctionPlotterEngine - 函数绘图引擎
- * 支持解析和求值含 x 变量的数学表达式，用于 y=f(x) 形式的函数绘图
+ * 支持解析和求值含 x 变量的数学表达式，用于 y=f(x) 形式的函数绘图。
+ *
+ * 函数覆盖：+ - * / ^ ( )、sin/cos/tan/sec/csc/cot、反三角（sin⁻¹/asin/arcsin）、
+ * 双曲与反双曲（sinh…/asinh…）、ln/log/sqrt/abs/exp/floor/ceil/round/sign。
+ * 三角与反三角受 DEG/RAD/GRAD 影响，双曲函数不受影响（对齐 Windows 计算器）。
  */
 
 export class Token {
+
   type: string = '';
   value: string = '';
 
@@ -22,6 +27,19 @@ class EvalResult {
     this.end = end;
   }
 }
+
+/**
+ * 支持的函数规范名（token 化后）。
+ * 三角/反三角/双曲/反双曲名称与绘图键盘的「三角学」菜单一致；
+ * 反函数用 asin/acos/... 表示，输入里的 `sin⁻¹`、`arcsin` 都会归一到规范名。
+ */
+const SUPPORTED_FUNCTIONS: string[] = [
+  'sin', 'cos', 'tan', 'sec', 'csc', 'cot',
+  'asin', 'acos', 'atan', 'asec', 'acsc', 'acot',
+  'sinh', 'cosh', 'tanh', 'sech', 'csch', 'coth',
+  'asinh', 'acosh', 'atanh', 'asech', 'acsch', 'acoth',
+  'ln', 'log', 'sqrt', 'abs', 'exp', 'floor', 'ceil', 'round', 'sign',
+];
 
 export class FunctionPlotterEngine {
   private expression: string = '';
@@ -152,20 +170,33 @@ export class FunctionPlotterEngine {
         continue;
       }
 
-      // 函数名（字母序列）
+      // 函数名（字母序列，可带 ⁻¹ 后缀）
       if (/[a-zA-Z]/.test(char)) {
         let func = '';
         while (i < expr.length && /[a-zA-Z]/.test(expr[i])) {
           func += expr[i];
           i++;
         }
-        const lowerFunc = func.toLowerCase();
-        const validFunctions: string[] = ['sin', 'cos', 'tan', 'ln', 'log', 'sqrt', 'abs', 'exp', 'floor', 'ceil', 'round', 'sign'];
-        if (validFunctions.includes(lowerFunc)) {
-          tokens.push(new Token('function', lowerFunc));
-        } else {
+        let name = func.toLowerCase();
+        // 兼容 arcsin/arsinh 等别名（先处理 arsinh 系列，避免被 arc* 规则误截断）
+        if (name === 'arsinh') {
+          name = 'asinh';
+        } else if (name === 'arcosh') {
+          name = 'acosh';
+        } else if (name === 'artanh') {
+          name = 'atanh';
+        } else if (name.startsWith('arc') && name.length > 3) {
+          name = 'a' + name.substring(3);
+        }
+        // 兼容 sin⁻¹ / sinh⁻¹ 这类带 Unicode 上标的反函数写法
+        if (expr.substring(i, i + 2) === '⁻¹') {
+          i += 2;
+          name = 'a' + name;
+        }
+        if (!SUPPORTED_FUNCTIONS.includes(name)) {
           throw new Error(`Unknown function: ${func}`);
         }
+        tokens.push(new Token('function', name));
         continue;
       }
 
@@ -394,14 +425,44 @@ export class FunctionPlotterEngine {
     return x;
   }
 
+  /** 反三角函数的结果按当前角度单位输出（与计算器 DEG/RAD/GRAD 行为一致） */
+  private fromRadians(radians: number): number {
+    if (!isFinite(radians)) return NaN;
+    if (this.trigUnitMode === 2) return radians * 180 / Math.PI;
+    if (this.trigUnitMode === 3) return radians * 200 / Math.PI;
+    return radians;
+  }
+
   /**
-   * 应用数学函数
+   * 应用数学函数。
+   * 三角/反三角受 trigUnitMode 影响；双曲与反双曲与单位无关（对齐 Windows 计算器）。
    */
   private applyFunction(func: string, x: number): number {
     switch (func) {
       case 'sin': return Math.sin(this.toRadians(x));
       case 'cos': return Math.cos(this.toRadians(x));
       case 'tan': return Math.tan(this.toRadians(x));
+      case 'sec': return 1 / Math.cos(this.toRadians(x));
+      case 'csc': return 1 / Math.sin(this.toRadians(x));
+      case 'cot': return 1 / Math.tan(this.toRadians(x));
+      case 'asin': return this.fromRadians(Math.asin(x));
+      case 'acos': return this.fromRadians(Math.acos(x));
+      case 'atan': return this.fromRadians(Math.atan(x));
+      case 'asec': return this.fromRadians(Math.acos(1 / x));
+      case 'acsc': return this.fromRadians(Math.asin(1 / x));
+      case 'acot': return this.fromRadians(Math.atan2(1, x));
+      case 'sinh': return Math.sinh(x);
+      case 'cosh': return Math.cosh(x);
+      case 'tanh': return Math.tanh(x);
+      case 'sech': return 1 / Math.cosh(x);
+      case 'csch': return 1 / Math.sinh(x);
+      case 'coth': return 1 / Math.tanh(x);
+      case 'asinh': return Math.asinh(x);
+      case 'acosh': return Math.acosh(x);
+      case 'atanh': return Math.atanh(x);
+      case 'asech': return x > 0 ? Math.acosh(1 / x) : NaN;
+      case 'acsch': return x !== 0 ? Math.asinh(1 / x) : NaN;
+      case 'acoth': return Math.abs(x) > 1 ? Math.atanh(1 / x) : NaN;
       case 'ln': return x > 0 ? Math.log(x) : NaN;
       case 'log': return x > 0 ? Math.log10(x) : NaN;
       case 'sqrt': return x >= 0 ? Math.sqrt(x) : NaN;

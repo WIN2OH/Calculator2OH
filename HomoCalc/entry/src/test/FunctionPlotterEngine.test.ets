@@ -191,5 +191,70 @@ export default function functionPlotterEngineTest() {
       expect(engine.evaluateAt(-5)).assertEqual(-1);
       expect(engine.evaluateAt(0)).assertEqual(0);
     });
+
+    it('supports reciprocal trigonometric functions', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('sec(x)')).assertTrue();
+      expect(Math.abs(engine.evaluateAt(Math.PI / 3) - 2) < 1e-9).assertTrue();
+      expect(engine.parseExpression('csc(x)')).assertTrue();
+      expect(Math.abs(engine.evaluateAt(Math.PI / 2) - 1) < 1e-9).assertTrue();
+      expect(engine.parseExpression('cot(x)')).assertTrue();
+      expect(Math.abs(engine.evaluateAt(Math.PI / 4) - 1) < 1e-9).assertTrue();
+    });
+
+    it('parses inverse trig labels with superscript minus one', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('sin⁻¹(x)')).assertTrue();
+      expect(Math.abs(engine.evaluateAt(1) - Math.PI / 2) < 1e-9).assertTrue();
+      expect(engine.parseExpression('cosh⁻¹(x)')).assertTrue();
+      expect(Math.abs(engine.evaluateAt(1)) < 1e-9).assertTrue();
+    });
+
+    it('converts inverse trig results to the active angle unit', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('asin(x)')).assertTrue();
+      engine.setTrigUnitMode(2);
+      expect(Math.abs(engine.evaluateAt(1) - 90) < 1e-9).assertTrue();
+      engine.setTrigUnitMode(3);
+      expect(Math.abs(engine.evaluateAt(1) - 100) < 1e-9).assertTrue();
+      engine.setTrigUnitMode(1);
+    });
+
+    it('supports hyperbolic and inverse hyperbolic functions', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('sinh(x)')).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(0);
+      expect(engine.parseExpression('cosh(x)')).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(1);
+      expect(engine.parseExpression('tanh(x)')).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(0);
+      expect(engine.parseExpression('sech(x)')).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(1);
+      expect(engine.parseExpression('asinh(x)')).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(0);
+      expect(engine.parseExpression('acosh(x)')).assertTrue();
+      expect(engine.evaluateAt(1)).assertEqual(0);
+      expect(engine.parseExpression('atanh(x)')).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(0);
+    });
+
+    it('respects inverse function domains', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('asin(x)')).assertTrue();
+      expect(Number.isNaN(engine.evaluateAt(2))).assertTrue();
+      expect(engine.parseExpression('acosh(x)')).assertTrue();
+      expect(Number.isNaN(engine.evaluateAt(0.5))).assertTrue();
+      expect(engine.parseExpression('atanh(x)')).assertTrue();
+      expect(Number.isNaN(engine.evaluateAt(2))).assertTrue();
+      expect(engine.parseExpression('asech(x)')).assertTrue();
+      expect(Number.isNaN(engine.evaluateAt(0))).assertTrue();
+    });
+
+    it('accepts ascii inverse aliases and rejects unknown inverses', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('arcsin(x)')).assertTrue();
+      expect(Math.abs(engine.evaluateAt(0)) < 1e-9).assertTrue();
+      expect(engine.parseExpression('ln⁻¹(x)')).assertFalse();
+    });
   });
 }
