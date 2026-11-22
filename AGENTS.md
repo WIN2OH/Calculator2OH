@@ -66,7 +66,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 6 suites, 152 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 9 suites, 157 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Page restore across restart
@@ -115,7 +115,10 @@ Two complementary loops — prefer the cheap one first, then confirm on device:
    `--all-windows`, so dump layout after opening a popup before clicking its items, and re-check
    layout after critical clicks (`C`, `=`, mode switch) because emulator clicks can be dropped.
 
-`devecocli` has no `test` subcommand; the hypium tests in `entry/src/test/` run inside DevEco Studio.
+`devecocli` has no `test` subcommand. Run the hypium engine tests in `entry/src/test/` with
+`node HomoCalc/tools/run-tests.mjs` (Node 25, no DevEco needed; it copies `.ets` → `.ts` into a
+temp dir and injects a minimal hypium stub). The same suites still run in DevEco Studio when UI
+interaction is involved.
 
 ## Versioning
 

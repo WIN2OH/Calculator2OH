@@ -8,6 +8,7 @@ import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { KeyCode } from '@kit.InputKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { systemShare } from '@kit.ShareKit';
+import { AnalysisItem, AnalysisGridRow } from '../model/cas/Types';
 
 /**
  * 函数绘图页 - 按原版 Windows Calculator「绘图」模式重构
@@ -3199,35 +3200,6 @@ export class AnalysisSegment {
     this.low = low;
     this.high = high;
     this.direction = direction;
-  }
-}
-
-/**
- * 函数分析条目中的单调区间行（区间 + 上升/下降/恒定），对应原版 KGFGridDataTemplate
- */
-export class AnalysisGridRow {
-  interval: string;
-  direction: string;
-
-  constructor(interval: string, direction: string) {
-    this.interval = interval;
-    this.direction = direction;
-  }
-}
-
-/**
- * 函数分析的一个特征条目，对应原版 KeyGraphFeaturesItem：
- * values 对应 DisplayItems（文本行），gridRows 对应 GridItems（单调区间）
- */
-export class AnalysisItem {
-  title: string;
-  values: string[];
-  gridRows: AnalysisGridRow[];
-
-  constructor(title: string, values: string[], gridRows: AnalysisGridRow[]) {
-    this.title = title;
-    this.values = values;
-    this.gridRows = gridRows;
   }
 }
 

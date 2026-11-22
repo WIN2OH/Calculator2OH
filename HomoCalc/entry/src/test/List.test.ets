@@ -5,6 +5,8 @@ import dateCalcEngineTest from './DateCalcEngine.test';
 import programmerEngineTest from './ProgrammerEngine.test';
 import numberDisplayTest from './NumberDisplay.test';
 import functionPlotterEngineTest from './FunctionPlotterEngine.test';
+import casRationalTest from './CasRational.test';
+import casIntervalSetTest from './CasIntervalSet.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -14,4 +16,6 @@ export default function testsuite() {
   programmerEngineTest();
   numberDisplayTest();
   functionPlotterEngineTest();
+  casRationalTest();
+  casIntervalSetTest();
 }

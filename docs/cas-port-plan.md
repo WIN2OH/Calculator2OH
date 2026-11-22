@@ -352,6 +352,20 @@ export class GraphAnalysisResult {
 
 ---
 
+### 实施进度（滚动更新）
+
+| 任务 | 状态 | 落地 |
+|------|------|------|
+| M0-1 精确有理数 | 完成 | `model/cas/Rational.ets`、`CasRational.test.ets`（BigInt 既约分数） |
+| M0-4 区间集合 | 完成 | `model/cas/IntervalSet.ets`、`CasIntervalSet.test.ets`（并/交/补、开闭边界） |
+| M0-5 Node 测试入口 | 完成 | `HomoCalc/tools/run-tests.mjs`，当前全量 157/157 通过 |
+| M0-2 解析器 | 下一步 | 先补 `sec/csc/cot`、反三角、双曲，修当前画不出的缺口 |
+| M0-3 求值器 | 待开始 | AST → 数值，DEG/RAD/GRAD |
+| M0-6 Provider 适配 | 待开始 | 现有采样实现包成 `NumericAnalysisProvider` |
+| M0-7 格式化复用 | 待开始 | 复用 `Decimal` 的 15 位显示策略 |
+
+---
+
 ## 7. 测试与验收
 
 ### 7.1 语料设计（约 120 条）
@@ -372,7 +386,7 @@ export class GraphAnalysisResult {
 
 ### 7.2 测试手段
 
-1. **Node 直跑**（主）：`model/cas` 纯 TS，按 AGENTS 的方式复制为 `.ts` 运行；单元测试 + 语料回归 + 属性测试。
+1. **Node 直跑**（主）：`model/cas` 纯 TS，运行 `node HomoCalc/tools/run-tests.mjs` 即可在 Node 25 下执行全部 hypium 用例（脚本自动复制 `.ets` → `.ts`、擦除类型导入、注入最小 hypium 桩）；单元测试 + 语料回归 + 属性测试。
 2. **性质测试**：AST 求值与数值引擎在随机点一致；求导结果与中心差分一致；化简前后随机点等价；解析/格式化 round-trip。
 3. **hypium**：面板状态（正常/空结果/错误/too complex/周期）、语言切换、版式截图。
 4. **设备验证**：模拟器 + 手机；性能采样（p50/p90），内存峰值；长表达式与病态函数不卡 UI。
@@ -407,7 +421,7 @@ export class GraphAnalysisResult {
 ## 10. 建议的下一步（可直接开工）
 
 0. 基线已合入精度对齐分支（`cf21124`）：`Decimal.ets`、15 位显示策略与 `ProgrammerEngine` 的 BigInt 可直接复用；先跑 `lint + build` 锁住基线。
-1. 建 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets` + Node 测试脚本（M0-1/M0-4/M0-5）。
+1. ✅ 已完成 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets`，`node HomoCalc/tools/run-tests.mjs` 全量 157/157。
 2. 把 `FunctionPlotterEngine` 的函数表与语法整理成语料，先补 `sec/csc/cot`、反三角、双曲的解析（M0-2，同时修复绘图不出线的问题）。
 3. 引入 `FunctionAnalysisProvider`，把现有采样实现包成 `NumericAnalysisProvider`，`GraphingView` 零行为变化（M0-6）。
 4. 以 `x^2`、`1/x`、`sin(x)` 三条为端到端样板，打通“CAS 定义域/奇偶/零点”到面板（M1 的第一条垂直切片）。
