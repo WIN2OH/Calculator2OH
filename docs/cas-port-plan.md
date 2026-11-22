@@ -42,6 +42,7 @@
 - `GraphingView.calculateAnalysis()`：在 x ∈ [-100, 100] 上等距采样 2000 点，用差分/变号判断截距、极值、拐点、奇偶性、单调区间；定义域只在“全部采样有定义”时给 `x ∈ ℝ`；值域用采样上下界并向 ±∞ 外推；垂直渐近线用“无定义点两侧异号”或“大幅跳变”启发式；水平/倾斜渐近线固定为“没有”。
 - 面板条目、文案、版式已按 `KeyGraphFeaturesPanel.xaml` 对齐（词条取自各语言 `Resources.resw`）。
 - `FunctionPlotterEngine` 仅支持 12 个函数：`sin cos tan ln log sqrt abs exp floor ceil round sign`，且 `sec/csc/cot、反三角、双曲、反双曲` 在图形键盘上可插入但解析会报 `Unknown function`——绘图本身也画不出，这是当前更基础的缺口。
+- 数值基础设施（已随精度分支合入 `main`）：`model/Decimal.ets` 提供 34 位有效数字的十进制精确四则运算，显示层统一 15 位有效数字、量级 `< 1e-6` 或 `≥ 1e15` 转科学计数法；`ProgrammerEngine` 的 64 位除法已改用 `BigInt`。CAS 的精确有理数与结果格式化应复用这套约定，避免第二套数值口径。
 - 三角函数单位（DEG/RAD/GRAD）只影响数值求值，分析逻辑未感知单位差异（如 `sin(x)` 的零点、周期）。
 
 ### 1.3 差距清单
@@ -204,7 +205,9 @@ export class GraphAnalysisResult {
 
 ### 4.5 数值与精确表示
 
-- 有理数用 `BigInt`（项目已在 `fix/programmer-bigint` 分支验证可用）；除法零与非有限值有显式错误。
+- 有理数用 `BigInt`（`main` 已合入 `ProgrammerEngine` 的 BigInt 用法与 `Decimal.ets` 十进制内核，ArkTS 侧已验证可用）；除法零与非有限值有显式错误。
+- 显示层复用 `model/Decimal.ets` 与 `CalculatorEngine` 的格式化策略（15 位有效数字、抹零、科学计数法阈值）；CAS 的代数证明仍用有理数 `p/q`，因为十进制定点无法精确表示 `1/3`、`√2`。
+- CAS 与 `Decimal` 内核解耦：只依赖其公开构造与格式化 API，内核实现（数字数组或 BigInt 系数）变化不影响 CAS。
 - 精确形式优先：有理数、`π` 的有理倍数、`√n` 的化简；无法精确时保留带容差的数值，并在 `Format` 层按有效数字输出（默认 6 位，沿用 Windows 数学文本习惯）。
 - 区间集合 `IntervalSet` 区分开/闭边界（定义域用开区间、值域用闭/开按可达性），支持并、交、补与空集/全集。
 
@@ -290,7 +293,7 @@ export class GraphAnalysisResult {
 
 > 估算单位：人日（1 人日 = 熟悉项目的工程师一个专注工作日）；已含单元测试，不含评审与发布流程。范围 P0 为 M0–M4。
 
-### M0 基础设施（4–5 人日）
+### M0 基础设施（5–6 人日）
 
 | ID | 任务 | 产出/文件 | 验收 |
 |----|------|-----------|------|
@@ -300,6 +303,7 @@ export class GraphAnalysisResult {
 | M0-4 | `IntervalSet` | `IntervalSet.ets` | 并/交/补/规范化性质测试 |
 | M0-5 | Node 测试骨架 + 语料表 | `Reference` 之外的 `HomoCalc/test-cas/`（Node 直跑，参照 AGENTS 的临时拷贝方式） | `npm` 脚本可一键跑 |
 | M0-6 | `FunctionAnalysisProvider` 接口 + 现有数值实现适配器（行为不变） | `model/cas/Provider.ets`、`GraphingView` 接线 | 面板输出与当前完全一致 |
+| M0-7 | 复用 `Decimal`/显示格式化策略，建立 `CasFormatter` 的数值文本规则 | `model/cas/Format.ets` | 与计算器显示一致：15 位有效数字、抹零、科学计数法阈值 |
 
 ### M1 分析与代数核心（8–10 人日）
 
@@ -338,7 +342,7 @@ export class GraphAnalysisResult {
 | M4-3 | 回归 + 截图比对（中/英/日） | 面板版式不回退 |
 | M4-4 | 文档更新（README 已知差异、AGENTS 工作指引） | 与实现同步 |
 
-**P0 合计约 30–40 人日**；加评审、集成缓冲（20%）≈ 36–48 人日。若走 B（SymEngine），M0 的 AST/求值可省，但需额外 8–12 人日做 NDK 构建与 NAPI 桥接，且定义域/渐近线/值域仍需自研。
+**P0 合计约 31–41 人日**；加评审、集成缓冲（20%）≈ 37–49 人日。若走 B（SymEngine），M0 的 AST/求值可省，但需额外 8–12 人日做 NDK 构建与 NAPI 桥接，且定义域/渐近线/值域仍需自研。
 
 ### P1（可选，10–15 人日）
 
@@ -402,6 +406,7 @@ export class GraphAnalysisResult {
 
 ## 10. 建议的下一步（可直接开工）
 
+0. 基线已合入精度对齐分支（`cf21124`）：`Decimal.ets`、15 位显示策略与 `ProgrammerEngine` 的 BigInt 可直接复用；先跑 `lint + build` 锁住基线。
 1. 建 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets` + Node 测试脚本（M0-1/M0-4/M0-5）。
 2. 把 `FunctionPlotterEngine` 的函数表与语法整理成语料，先补 `sec/csc/cot`、反三角、双曲的解析（M0-2，同时修复绘图不出线的问题）。
 3. 引入 `FunctionAnalysisProvider`，把现有采样实现包成 `NumericAnalysisProvider`，`GraphingView` 零行为变化（M0-6）。
