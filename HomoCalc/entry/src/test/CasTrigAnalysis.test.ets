@@ -57,6 +57,38 @@ export default function casTrigAnalysisTest() {
         .assertEqual(1);
     });
 
+    it('analyzes sin(2x) with a scaled period', 0, () => {
+      const data = provider.analyze('sin(2x)', new AnalysisOptions());
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('π');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = πn₁/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(π(4n₁ + 3)/4, −1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π(4n₁ + 1)/4, 1), n₁ ∈ ℤ');
+      expect(overrides === null || overrides.monotoneRows === null ? -1 : overrides.monotoneRows.length)
+        .assertEqual(2);
+    });
+
+    it('analyzes cos(2x) and tan(2x)', 0, () => {
+      const cosine = provider.analyze('cos(2x)', new AnalysisOptions());
+      const cosineOverrides = cosine.overrides;
+      expect(cosineOverrides === null ? '' : cosineOverrides.periodicity).assertEqual('π');
+      expect(cosineOverrides === null ? '' : cosineOverrides.maxima === null ? ''
+        : cosineOverrides.maxima[0]).assertEqual('(πn₁, 1), n₁ ∈ ℤ');
+      expect(cosineOverrides === null ? '' : cosineOverrides.xIntercepts === null ? ''
+        : cosineOverrides.xIntercepts[0]).assertEqual('x = π(2n₁ + 1)/4, n₁ ∈ ℤ');
+
+      const tangent = provider.analyze('tan(2x)', new AnalysisOptions());
+      const tangentOverrides = tangent.overrides;
+      expect(tangentOverrides === null ? '' : tangentOverrides.periodicity).assertEqual('π/2');
+      expect(tangentOverrides === null ? '' : tangentOverrides.domain)
+        .assertEqual('x ≠ π(2n₁ + 1)/4, n₁ ∈ ℤ');
+      expect(tangentOverrides === null ? '' : tangentOverrides.verticalAsymptotes === null ? ''
+        : tangentOverrides.verticalAsymptotes[0]).assertEqual('x = π(2n₁ + 1)/4, n₁ ∈ ℤ');
+    });
+
     it('does not apply trig analysis in degree mode', 0, () => {
       const options = new AnalysisOptions();
       options.trigUnit = 'deg';
