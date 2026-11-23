@@ -131,3 +131,11 @@ export function resolveShortcut(event: KeyEvent): string | null {
 export function isDigitAction(action: string): boolean {
   return action.length === 1 && action >= '0' && action <= '9';
 }
+
+/**
+ * 标准/科学模式可直接下发的按键动作表（数字以外的运算与编辑键）。
+ * 快捷键分发器按表判断后调用 handleKey，新增可分发动作只需在此加一项。
+ */
+export const CALC_KEY_ACTIONS: Set<string> = new Set<string>([
+  '.', '+', '−', '×', '÷', '=', '⌫', 'C', 'CE', '%', '±', 'x²'
+]);

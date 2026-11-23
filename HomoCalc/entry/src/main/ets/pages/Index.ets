@@ -19,7 +19,7 @@ import { findCurrencyByCode } from '../model/CurrencyData';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { resStr } from '../utils/ResourceText';
 import { DEFAULT_RATE_SOURCE_URL, fetchRatesFrom } from '../utils/CurrencyRateService';
-import { resolveShortcut, isDigitAction } from '../utils/KeyboardShortcuts';
+import { resolveShortcut, isDigitAction, CALC_KEY_ACTIONS } from '../utils/KeyboardShortcuts';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import {
@@ -400,10 +400,7 @@ struct Index {
         }
         return true;
       default:
-        if (isDigitAction(action) ||
-          action === '.' || action === '+' || action === '−' || action === '×' ||
-          action === '÷' || action === '=' || action === '⌫' || action === 'C' ||
-          action === 'CE' || action === '%' || action === '±' || action === 'x²') {
+        if (isDigitAction(action) || CALC_KEY_ACTIONS.has(action)) {
           this.handleKey(action);
           return true;
         }
