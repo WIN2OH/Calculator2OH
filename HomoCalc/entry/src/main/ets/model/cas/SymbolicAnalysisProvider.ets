@@ -26,7 +26,7 @@ import { analyzeSimpleTrig } from './TrigAnalysis';
 import { analyzeElementary } from './ElementaryAnalysis';
 import { analyzeInverse } from './InverseAnalysis';
 import { analyzeQuadraticRadical } from './RadicalAnalysis';
-import { analyzeCubicRadical } from './CubicRadicalAnalysis';
+import { analyzeHigherRadical } from './HigherRadicalAnalysis';
 import { analyzeQuadraticLogExp } from './LogExpAnalysis';
 import { FunctionAnalysisProvider } from './AnalysisProvider';
 import { NumericAnalysisProvider } from './NumericAnalysisProvider';
@@ -175,7 +175,7 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
       if (radical !== null) {
         return radical;
       }
-      const cubic: GraphAnalysisData | null = analyzeCubicRadical(node);
+      const cubic: GraphAnalysisData | null = analyzeHigherRadical(node);
       if (cubic !== null) {
         return cubic;
       }

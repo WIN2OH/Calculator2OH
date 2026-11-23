@@ -1,9 +1,9 @@
 /**
- * 三次多项式根式 sqrt(g) 的解析式分析（g 为三次多项式）。
+ * 三次及以上多项式根式 sqrt(g) 的解析式分析。
  *
- * 高斯消元式的精确域分析：实根给出定义域边界与零点，导函数实根给出极值；
- * 由于三次多项式在定义域的无界分支上必趋于 +∞，值域恒为 [0, ∞)。
- * 更高次或带参数形式仍回退数值分析。
+ * 实根给出定义域边界与零点，导函数实根给出极值；值域由临界值与
+ * 无穷远方向共同确定（无零点的偶次多项式可能得到 [k, ∞) 或 [0, k]）。
+ * 带参数形式或次数超过 8 仍回退数值分析。
  */
 
 import { ExprNode, FunctionNode } from './Ast';
@@ -17,6 +17,7 @@ import {
   AnalysisTextOverrides,
   GraphAnalysisData,
   MonotoneIntervalData,
+  PARITY_EVEN,
   PARITY_NEITHER,
   MONOTONE_INCREASING,
   MONOTONE_DECREASING,
@@ -25,15 +26,19 @@ import {
 } from './Types';
 
 const ROOT_TOLERANCE: number = 1e-9;
+const MAX_RADICAL_DEGREE: number = 8;
 
 function polynomialOf(node: ExprNode): Polynomial | null {
   try {
     const rational: RationalFunction | null = RationalFunction.fromExpr(node);
-    if (rational === null || !rational.denominator.isConstant()
-      || rational.numerator.degree() !== 3) {
+    if (rational === null || !rational.denominator.isConstant()) {
       return null;
     }
-    return rational.numerator;
+    const polynomial: Polynomial = rational.numerator;
+    if (polynomial.degree() < 3 || polynomial.degree() > MAX_RADICAL_DEGREE) {
+      return null;
+    }
+    return polynomial;
   } catch (error) {
     return null;
   }
@@ -45,6 +50,16 @@ function evaluate(polynomial: Polynomial, x: number): number {
     value = value * x + polynomial.coefficients[i].toNumber();
   }
   return value;
+}
+
+/** 多项式是否只含偶次项（此时定义域对称，sqrt(g) 为偶函数） */
+function isEvenPolynomial(polynomial: Polynomial): boolean {
+  for (let i = 1; i < polynomial.coefficients.length; i += 2) {
+    if (!polynomial.coefficients[i].isZero()) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function uniqueSorted(values: number[]): number[] {
@@ -91,8 +106,8 @@ function buildDomain(polynomial: Polynomial, roots: number[]): IntervalSet {
   return domain;
 }
 
-/** sqrt(三次多项式) 的符号分析；不匹配返回 null */
-export function analyzeCubicRadical(node: ExprNode): GraphAnalysisData | null {
+/** sqrt(三次及以上多项式) 的符号分析；不匹配返回 null */
+export function analyzeHigherRadical(node: ExprNode): GraphAnalysisData | null {
   if (!(node instanceof FunctionNode) || node.name !== 'sqrt') {
     return null;
   }
@@ -106,7 +121,6 @@ export function analyzeCubicRadical(node: ExprNode): GraphAnalysisData | null {
   }
   const roots: number[] = uniqueSorted(rootResult.roots);
   const derivative: Polynomial = polynomial.derivative();
-  const secondDerivative: Polynomial = derivative.derivative();
   const criticalResult: RealRootResult = findRealRoots(derivative);
   if (!criticalResult.complete) {
     return null;
@@ -130,11 +144,9 @@ export function analyzeCubicRadical(node: ExprNode): GraphAnalysisData | null {
     return data;
   }
 
-  data.range = new IntervalSet([
-    new Interval(0, Number.POSITIVE_INFINITY, true, false),
-  ]);
+  data.range = IntervalSet.empty();
   data.xIntercepts = roots;
-  data.parity = PARITY_NEITHER;
+  data.parity = isEvenPolynomial(polynomial) ? PARITY_EVEN : PARITY_NEITHER;
   if (roots.length === 0) {
     overrides.xIntercepts = [];
   }
@@ -147,10 +159,12 @@ export function analyzeCubicRadical(node: ExprNode): GraphAnalysisData | null {
 
   // 根处的极小值
   const minima: AnalysisPoint[] = [];
+  const values: number[] = [];
   for (let i = 0; i < roots.length; i++) {
     minima.push(new AnalysisPoint(roots[i], 0));
+    values.push(0);
   }
-  // 内部临界点处的极值
+  // 内部临界点处的极值：用导函数左右符号变化判定，兼容 g″=0 的平缓极值
   for (let i = 0; i < critical.length; i++) {
     const x: number = critical[i];
     if (!data.domain.contains(x)) {
@@ -160,10 +174,13 @@ export function analyzeCubicRadical(node: ExprNode): GraphAnalysisData | null {
     if (value <= ROOT_TOLERANCE) {
       continue;
     }
-    const curvature: number = evaluate(secondDerivative, x);
-    if (curvature > ROOT_TOLERANCE) {
+    values.push(Math.sqrt(value));
+    const delta: number = 1e-5 * (1 + Math.abs(x));
+    const before: number = evaluate(derivative, x - delta);
+    const after: number = evaluate(derivative, x + delta);
+    if (before < 0 && after > 0) {
       minima.push(new AnalysisPoint(x, Math.sqrt(value)));
-    } else if (curvature < -ROOT_TOLERANCE) {
+    } else if (before > 0 && after < 0) {
       data.maxima.push(new AnalysisPoint(x, Math.sqrt(value)));
     }
   }
@@ -174,6 +191,46 @@ export function analyzeCubicRadical(node: ExprNode): GraphAnalysisData | null {
   if (data.maxima.length === 0) {
     overrides.maxima = [];
   }
+
+  // 值域：根值 0 与临界值共同决定；无界分支上 g → +∞ 时上界为 ∞
+  const leading = polynomial.leading();
+  const lead: number = leading === null ? 0 : leading.toNumber();
+  const degree: number = polynomial.degree();
+  let upperInfinite: boolean = false;
+  const domainIntervals: Interval[] = data.domain.getIntervals();
+  for (let i = 0; i < domainIntervals.length; i++) {
+    const interval: Interval = domainIntervals[i];
+    if (interval.high === Number.POSITIVE_INFINITY && lead > 0) {
+      upperInfinite = true;
+    }
+    if (interval.low === Number.NEGATIVE_INFINITY) {
+      const positiveAtMinusInfinity: boolean = degree % 2 === 0 ? lead > 0 : lead < 0;
+      if (positiveAtMinusInfinity) {
+        upperInfinite = true;
+      }
+    }
+  }
+  let lower: number = 0;
+  if (roots.length === 0) {
+    lower = values.length > 0 ? values[0] : Math.sqrt(Math.max(0, evaluate(polynomial, 0)));
+    for (let i = 1; i < values.length; i++) {
+      if (values[i] < lower) {
+        lower = values[i];
+      }
+    }
+  }
+  let upper: number = Number.POSITIVE_INFINITY;
+  if (!upperInfinite) {
+    upper = 0;
+    for (let i = 0; i < values.length; i++) {
+      if (values[i] > upper) {
+        upper = values[i];
+      }
+    }
+  }
+  data.range = new IntervalSet([
+    new Interval(lower, upper, true, upper !== Number.POSITIVE_INFINITY),
+  ]);
 
   // 单调性：在每个定义域分支内按临界点切分并采样导函数符号
   const rows: MonotoneIntervalData[] = [];

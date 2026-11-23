@@ -59,8 +59,8 @@ Implemented:
   families for sin/cos/tan and sec/csc/cot, including kx+φ phase shifts with exact π-fraction families;
   `ElementaryAnalysis` covers sqrt/ln/log/exp/abs for bare x or x+c, `LogExpAnalysis` handles
   quadratic arguments of ln/log/exp, `InverseAnalysis` covers bare-x inverse trig, hyperbolic and
-  inverse-hyperbolic functions, `RadicalAnalysis` covers sqrt(ax²+bx+c), and `CubicRadicalAnalysis`
-  covers sqrt(三次多项式) with
+  inverse-hyperbolic functions, `RadicalAnalysis` covers sqrt(ax²+bx+c), and `HigherRadicalAnalysis`
+  covers sqrt of degree 3–8 polynomials with
   `NumericAnalysisProvider` as fallback for parameterized/remaining expressions. Panel text follows the original formatting (`x ≠ 0`,
   `y ∈ {1}`, `∅` intercepts, horizontal/oblique asymptotes).
 - Unit converter: 12 categories (volume, length, weight, temperature, energy, area, speed,
@@ -77,13 +77,13 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 24 suites, 278 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 24 suites, 280 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
-for rational functions, sqrt of degree ≤3, elementary sqrt/log/exp/abs with bare x or x+c, quadratic
+for rational functions, sqrt of degree ≤8, elementary sqrt/log/exp/abs with bare x or x+c, quadratic
 ln/log/exp, bare-x inverse trig/hyperbolic functions, and sin/cos/tan plus sec/csc/cot with kx+φ
-(integer k, exact π-fraction φ); sqrt of degree ≥4, shifted inverse functions, general parity algebra,
+(integer k, exact π-fraction φ); sqrt of degree ≥9, shifted inverse functions, general parity algebra,
 and limits for elementary functions still come from numeric sampling. Provider entry also enforces
 the `AnalysisOptions` AST-node and wall-clock budgets (`too_complex`).
 Page restore across restart

@@ -62,5 +62,34 @@ export default function casCubicRadicalTest() {
       expect(data.monotone.length).assertEqual(1);
       expect(data.monotone[0].direction).assertEqual(MONOTONE_DECREASING);
     });
+
+    it('analyzes sqrt(x^4 + 1)', 0, () => {
+      const data = provider.analyze('sqrt(x^4 + 1)', new AnalysisOptions());
+      expect(data.domain === null ? false : data.domain.isAll()).assertTrue();
+      expect(data.range === null ? false : data.range.contains(1)).assertTrue();
+      expect(data.range === null ? true : data.range.contains(0)).assertFalse();
+      expect(data.parity).assertEqual('even');
+      expect(data.minima.length).assertEqual(1);
+      expect(data.minima[0].x).assertEqual(0);
+      expect(data.minima[0].y).assertEqual(1);
+      expect(data.monotone.length).assertEqual(2);
+      expect(data.monotone[0].direction).assertEqual(MONOTONE_DECREASING);
+      expect(data.monotone[1].direction).assertEqual(MONOTONE_INCREASING);
+    });
+
+    it('analyzes sqrt(1 - x^4)', 0, () => {
+      const data = provider.analyze('sqrt(1 - x^4)', new AnalysisOptions());
+      expect(data.domain === null ? -1 : data.domain.intervalCount()).assertEqual(1);
+      expect(data.domain === null ? false : data.domain.contains(0)).assertTrue();
+      expect(data.domain === null ? true : data.domain.contains(2)).assertFalse();
+      expect(data.range === null ? false : data.range.contains(1)).assertTrue();
+      expect(data.range === null ? true : data.range.contains(-1)).assertFalse();
+      expect(data.xIntercepts.length).assertEqual(2);
+      expect(data.parity).assertEqual('even');
+      expect(data.maxima.length).assertEqual(1);
+      expect(data.maxima[0].x).assertEqual(0);
+      expect(data.maxima[0].y).assertEqual(1);
+      expect(data.monotone.length).assertEqual(2);
+    });
   });
 }
