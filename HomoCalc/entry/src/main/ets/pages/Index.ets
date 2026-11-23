@@ -1,6 +1,7 @@
 import { TIPS_NO_ARROW } from '../utils/Tips';
 import { CalculatorEngine } from '../model/CalculatorEngine';
 import { ProgrammerEngine } from '../model/ProgrammerEngine';
+import { HistoryMemoryCapable } from '../model/HistoryMemoryCapable';
 import { UnitConverterEngine, UNIT_CATEGORIES, UnitCategory, UnitSuggestion } from '../model/UnitConverterEngine';
 import { UNIT_CATEGORY_RES, UNIT_NAME_RES } from './UnitResources';
 import { DateCalcEngine } from '../model/DateCalcEngine';
@@ -169,6 +170,15 @@ struct Index {
   /** 当前活跃的计算器引擎：标准与科学各自维护独立的历史与记忆 */
   private activeEngine(): CalculatorEngine {
     return this.currentMode === MODE_SCIENTIFIC ? this.scientificEngine : this.standardEngine;
+  }
+
+  /** 当前模式承载历史/记忆的引擎：程序员模式用 ProgrammerEngine，其余计算器模式用 activeEngine。
+   *  经 HistoryMemoryCapable 接口多态分发，免去调用处的模式特判。 */
+  private activeHistoryEngine(): HistoryMemoryCapable {
+    if (this.currentMode === MODE_PROGRAMMER) {
+      return this.programmerEngine;
+    }
+    return this.activeEngine();
   }
   private programmerEngine: ProgrammerEngine = new ProgrammerEngine();
   private unitEngine: UnitConverterEngine = new UnitConverterEngine();
@@ -1109,35 +1119,28 @@ struct Index {
   }
 
   private clearHistory(): void {
-    if (this.currentMode === MODE_PROGRAMMER) {
-      this.programmerEngine.clearHistory();
-      this.syncProgrammerState();
-      return;
-    }
-    this.activeEngine().clearHistory();
-    this.syncEngineState();
+    this.activeHistoryEngine().clearHistory();
+    this.syncActiveHistoryState();
   }
 
   private restoreHistoryItem(index: number): void {
-    if (this.currentMode === MODE_PROGRAMMER) {
-      this.programmerEngine.restoreHistoryItem(index);
-      this.syncProgrammerState();
-      this.showHistoryPanel = false;
-      return;
-    }
-    this.activeEngine().restoreHistoryItem(index);
-    this.syncEngineState();
+    this.activeHistoryEngine().restoreHistoryItem(index);
+    this.syncActiveHistoryState();
     this.showHistoryPanel = false;
   }
 
   private clearMemory(): void {
+    this.activeHistoryEngine().memoryClear();
+    this.syncActiveHistoryState();
+  }
+
+  /** 按 当前模式 同步对应引擎快照到 @State（历史/记忆操作后刷新面板数据） */
+  private syncActiveHistoryState(): void {
     if (this.currentMode === MODE_PROGRAMMER) {
-      this.programmerEngine.memoryClear();
       this.syncProgrammerState();
-      return;
+    } else {
+      this.syncEngineState();
     }
-    this.activeEngine().memoryClear();
-    this.syncEngineState();
   }
 
   private progMemoryStore(): void {
