@@ -8,10 +8,11 @@ import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { KeyCode } from '@kit.InputKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { systemShare } from '@kit.ShareKit';
-import { AnalysisItem, AnalysisGridRow, AnalysisOptions } from '../model/cas/Types';
+import { AnalysisItem, AnalysisGridRow, AnalysisOptions, ANALYSIS_ERROR_TOO_COMPLEX } from '../model/cas/Types';
 import { FunctionAnalysisProvider } from '../model/cas/AnalysisProvider';
 import { SymbolicAnalysisProvider } from '../model/cas/SymbolicAnalysisProvider';
 import { presentAnalysis, presentAnalysisError } from './AnalysisPresenter';
+import { initializeInputMode, markTouchInput, shouldPersistRowActions } from '../utils/InputMode';
 
 /**
  * 函数绘图页 - 按原版 Windows Calculator「绘图」模式重构
@@ -112,6 +113,10 @@ struct EquationRow {
   @Prop isActive: boolean = false;
   /** 是否为列表末行：原版仅末行的空行（预留新方程行）置灰去编号 */
   @Prop isLast: boolean = false;
+  /** 触摸/无鼠标设备：方程行操作按钮常驻，不依赖 hover */
+  @Prop persistentActions: boolean = false;
+  /** 外部触摸画布时递增，通知当前行退出编辑态 */
+  @Prop @Watch('onForceExitEditing') exitEditingToken: number = 0;
   @State iconHovered: boolean = false;
   @State rowHovered: boolean = false;
   @State isEditing: boolean = false;
@@ -134,8 +139,17 @@ struct EquationRow {
 
   private showRowActions(): boolean {
     if (this.isReservedRow()) return false;
-    if (deviceInfo.deviceType === '2in1') return this.rowHovered || this.showStylePopup;
+    if (deviceInfo.deviceType === '2in1') {
+      if (this.persistentActions) return !this.isEditing;
+      return this.rowHovered || this.showStylePopup;
+    }
     return !this.isEditing;
+  }
+
+  private onForceExitEditing(): void {
+    this.isEditing = false;
+    this.showStylePopup = false;
+    this.showStyleChoices = false;
   }
 
   private enterEditing(): void {
@@ -460,6 +474,10 @@ export struct GraphingView {
   @State analysisEquationId: number = -1;
   @State analysisItems: AnalysisItem[] = [];
   @State analysisError: string = '';
+  /** 方程行操作按钮是否常驻（无鼠标，或本次会话已使用触摸） */
+  @State persistentRowActions: boolean = true;
+  /** 触摸画布时递增，驱动方程行退出编辑态 */
+  @State exitEditingToken: number = 0;
   /** 分析引擎：有理函数走符号路径，其余表达式回退数值采样 */
   private analysisProvider: FunctionAnalysisProvider = new SymbolicAnalysisProvider();
   @State secondActive: boolean = false; // 2nd 功能键（预留）
@@ -519,6 +537,11 @@ export struct GraphingView {
     // 初始一行：供输入
     this.addEquation('');
     this.activeEquationId = this.equations[0].id;
+    // 先按安全策略常驻，查询到鼠标后（且未发生过触摸）再恢复 hover
+    this.persistentRowActions = shouldPersistRowActions();
+    initializeInputMode().then(() => {
+      this.persistentRowActions = shouldPersistRowActions();
+    });
   }
 
   aboutToDisappear(): void {
@@ -904,6 +927,9 @@ export struct GraphingView {
     if (event.touches.length === 0) return;
     const touch = event.touches[0];
     if (event.type === TouchType.Down) {
+      // 触摸画布表示结束输入：收起软键盘并让方程行退出编辑态，操作按钮恢复常驻
+      this.getUIContext().getFocusController().clearFocus();
+      this.exitEditingToken += 1;
       this.tracePointerX = this.screenToWorldX(touch.x);
       this.tracePointerY = this.screenToWorldY(touch.y);
       this.hasTracePointer = true;
@@ -1755,9 +1781,16 @@ export struct GraphingView {
     }
     try {
       const mgr = getContext(this).resourceManager;
-      const data = this.analysisProvider.analyze(item.text, new AnalysisOptions());
+      const options = new AnalysisOptions();
+      const startedAt = Date.now();
+      const data = this.analysisProvider.analyze(item.text, options);
       if (data.error.length > 0) {
         this.analysisError = presentAnalysisError(mgr, data.error);
+        return;
+      }
+      // 兜底：符号路径内部只在入口检查预算，异常复杂的表达式可能事后才超时
+      if (Date.now() - startedAt > options.maxMillis) {
+        this.analysisError = presentAnalysisError(mgr, ANALYSIS_ERROR_TOO_COMPLEX);
         return;
       }
       this.analysisItems = presentAnalysis(mgr, data);
@@ -1891,6 +1924,8 @@ export struct GraphingView {
           item: item,
           isActive: item.id === this.activeEquationId,
           isLast: this.equations.length > 0 && item.id === this.equations[this.equations.length - 1].id,
+          persistentActions: this.persistentRowActions,
+          exitEditingToken: this.exitEditingToken,
           onEdited: (id: number) => { this.onEquationEdited(id); },
           onCaretChange: (id: number, caret: number) => { this.onEquationCaret(id, caret); },
           onToggleVisible: (id: number) => { this.onEquationToggleVisible(id); },
@@ -2251,6 +2286,15 @@ export struct GraphingView {
     .accessibilityText(label);
   }
 
+  private handleTouchInput(event: TouchEvent): void {
+    if (event.type === TouchType.Down && event.source === SourceType.TouchScreen) {
+      markTouchInput();
+      this.persistentRowActions = true;
+      // 点击输入框外的触摸区域时退出编辑态；点击输入框会随后重新进入编辑
+      this.exitEditingToken += 1;
+    }
+  }
+
   // ============ 主 build ============
 
   build() {
@@ -2366,7 +2410,10 @@ export struct GraphingView {
       }
     }
     .width('100%')
-    .height('100%');
+    .height('100%')
+    .onTouch((event: TouchEvent) => {
+      this.handleTouchInput(event);
+    });
   }
 
   // ============ 绘图逻辑 ============

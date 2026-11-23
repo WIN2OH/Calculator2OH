@@ -182,6 +182,7 @@
     {"name": "graph_analysis_monotonicity_error", "value": "No se puede determinar la monotonía de la función."},
     {"name": "graph_analysis_error_could_not_perform", "value": "No se pudo realizar el análisis de la función."},
     {"name": "graph_analysis_error_not_supported", "value": "Los análisis no son compatibles en esta función."},
+    {"name": "graph_analysis_error_too_complex", "value": "La función es demasiado compleja para analizarla dentro del presupuesto."},
     {"name": "graph_a11y_analysis_back", "value": "Volver a la lista de funciones"},
     {"name": "graph_analysis_equation_a11y", "value": "Cuadro de ecuación de análisis de funciones"},
     {"name": "graph_analysis_title", "value": "Análisis de función"},

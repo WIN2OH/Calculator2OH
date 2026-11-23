@@ -18,6 +18,7 @@ import {
   ANALYSIS_ERROR_COULD_NOT_PERFORM,
   ANALYSIS_ERROR_NOT_SUPPORTED,
   ANALYSIS_ERROR_VARIABLE_NOT_X,
+  ANALYSIS_ERROR_TOO_COMPLEX,
   PARITY_EVEN,
   PARITY_ODD,
   PARITY_NEITHER,
@@ -44,6 +45,9 @@ export function presentAnalysisError(mgr: resourceManager.ResourceManager, error
   }
   if (errorCode === ANALYSIS_ERROR_NOT_SUPPORTED) {
     return text(mgr, $r('app.string.graph_analysis_error_not_supported'));
+  }
+  if (errorCode === ANALYSIS_ERROR_TOO_COMPLEX) {
+    return text(mgr, $r('app.string.graph_analysis_error_too_complex'));
   }
   if (errorCode === ANALYSIS_ERROR_VARIABLE_NOT_X) {
     return text(mgr, $r('app.string.graph_analysis_error_could_not_perform'));
