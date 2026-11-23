@@ -1,5 +1,6 @@
 import { Decimal, decimalApply } from './Decimal';
 import { formatExact } from './cas/Format';
+import { HistoryMemoryCapable } from './HistoryMemoryCapable';
 
 export interface CalculatorSnapshot {
   display: string;
@@ -61,7 +62,7 @@ const HYPERBOLIC_LABELS: string[] = [
   'sinh⁻¹', 'cosh⁻¹', 'tanh⁻¹', 'sech⁻¹', 'csch⁻¹', 'coth⁻¹'
 ];
 
-export class CalculatorEngine {
+export class CalculatorEngine implements HistoryMemoryCapable {
   private readonly unaryOps: Map<string, UnaryOp> = new Map<string, UnaryOp>();
   private readonly binaryOps: Map<string, BinaryOp> = new Map<string, BinaryOp>();
   private displayValue: string = '0';

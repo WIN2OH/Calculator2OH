@@ -1,6 +1,7 @@
 import { TIPS_NO_ARROW } from '../utils/Tips';
 import { CalculatorEngine } from '../model/CalculatorEngine';
 import { ProgrammerEngine } from '../model/ProgrammerEngine';
+import { HistoryMemoryCapable } from '../model/HistoryMemoryCapable';
 import { UnitConverterEngine, UNIT_CATEGORIES, UnitCategory, UnitSuggestion } from '../model/UnitConverterEngine';
 import { UNIT_CATEGORY_RES, UNIT_NAME_RES } from './UnitResources';
 import { DateCalcEngine } from '../model/DateCalcEngine';
@@ -20,23 +21,16 @@ import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { resStr } from '../utils/ResourceText';
 import { markTouchInput } from '../utils/InputMode';
 import { DEFAULT_RATE_SOURCE_URL, fetchRatesFrom } from '../utils/CurrencyRateService';
-import { resolveShortcut, isDigitAction } from '../utils/KeyboardShortcuts';
+import { resolveShortcut, isDigitAction, CALC_KEY_ACTIONS } from '../utils/KeyboardShortcuts';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
-import { preferences } from '@kit.ArkData';
 import { deviceInfo } from '@kit.BasicServicesKit';
-import { display, window } from '@kit.ArkUI';
-
-const THEME_PREFS_NAME = 'app_settings';
-const KEY_THEME = 'app_theme';
-// 货币汇率：自定义更新源 URL 与上次在线结果的缓存
-const KEY_RATE_SOURCE = 'currency_rate_source';
-const KEY_RATE_CACHE = 'currency_rates_cache';
-const KEY_RATE_UPDATED = 'currency_rates_updated';
-// 页面恢复：上次所在模式 + 转换器类别 + 货币币种对（对齐原版退出重开回到上次页面）
-const KEY_LAST_MODE = 'last_mode';
-const KEY_LAST_UNIT_CATEGORY = 'last_unit_category';
-const KEY_LAST_CURRENCY_FROM = 'last_currency_from';
-const KEY_LAST_CURRENCY_TO = 'last_currency_to';
+import {
+  AppPreferences,
+  AppSettingsData,
+  PersistedUiState,
+  SavedPage
+} from './AppPreferences';
+import { WindowTopMostController } from './WindowTopMostController';
 
 const MODE_STANDARD = 'standard';
 const MODE_SCIENTIFIC = 'scientific';
@@ -96,7 +90,7 @@ struct Index {
   @State isDocked: boolean = false;
   @State isUltraWide: boolean = false;
   @State keepOnTop: boolean = false;
-  private savedWindowRect: number[] | null = null;
+  private windowController: WindowTopMostController = new WindowTopMostController();
   @State sidePaneTab: string = 'history';
   @State currentMode: string = MODE_STANDARD;
   @State showSettings: boolean = false;
@@ -178,11 +172,21 @@ struct Index {
   private activeEngine(): CalculatorEngine {
     return this.currentMode === MODE_SCIENTIFIC ? this.scientificEngine : this.standardEngine;
   }
+
+  /** 当前模式承载历史/记忆的引擎：程序员模式用 ProgrammerEngine，其余计算器模式用 activeEngine。
+   *  经 HistoryMemoryCapable 接口多态分发，免去调用处的模式特判。 */
+  private activeHistoryEngine(): HistoryMemoryCapable {
+    if (this.currentMode === MODE_PROGRAMMER) {
+      return this.programmerEngine;
+    }
+    return this.activeEngine();
+  }
   private programmerEngine: ProgrammerEngine = new ProgrammerEngine();
   private unitEngine: UnitConverterEngine = new UnitConverterEngine();
   private dateEngine: DateCalcEngine = new DateCalcEngine();
   private currencyEngine: CurrencyConverterEngine = new CurrencyConverterEngine();
 
+  /** 旧版本主题迁移映射已下沉 AppPreferences.normalizeThemeValue，此处仅应用稳定 key */
   private applyColorMode(theme: string): void {
     const appCtx = this.getUIContext().getHostContext()?.getApplicationContext();
     if (!appCtx) return;
@@ -199,34 +203,19 @@ struct Index {
     }
   }
 
-  /** 旧版本 Preferences 以本地化中文文本存储主题，迁移映射为稳定 key（'system' | 'light' | 'dark'） */
-  private normalizeThemeValue(value: string): string {
-    if (value === '深色') return 'dark';
-    if (value === '浅色') return 'light';
-    if (value === '系统') return 'system';
-    return value;
-  }
+  /** 旧版本 Preferences 的主题迁移逻辑见 AppPreferences.normalizeThemeValue */
 
   private async loadThemeSetting(): Promise<void> {
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      const prefs = await preferences.getPreferences(ctx, THEME_PREFS_NAME);
-      const rawTheme = await prefs.get(KEY_THEME, 'system') as string;
-      const theme = this.normalizeThemeValue(rawTheme);
-      if (theme !== rawTheme) {
-        // 旧值迁移后回写，避免下次启动重复迁移
-        await prefs.put(KEY_THEME, theme);
-        await prefs.flush();
-      }
-      this.appTheme = theme;
-      this.applyColorMode(theme);
+      const settings: AppSettingsData = await AppPreferences.loadSettings(ctx);
+      this.appTheme = settings.theme;
+      this.applyColorMode(settings.theme);
 
       // 货币汇率：读取自定义更新源与上次在线缓存
-      this.currencyRateSource = await prefs.get(KEY_RATE_SOURCE, DEFAULT_RATE_SOURCE_URL) as string;
-      const cachedJson = await prefs.get(KEY_RATE_CACHE, '') as string;
-      const cachedUpdated = await prefs.get(KEY_RATE_UPDATED, '') as string;
-      if (cachedJson.length > 0 && cachedUpdated.length > 0) {
-        this.currencyEngine.applyRatesFromJson(cachedJson, cachedUpdated);
+      this.currencyRateSource = settings.rateSource;
+      if (settings.rateCacheJson.length > 0 && settings.rateCacheUpdatedAt.length > 0) {
+        this.currencyEngine.applyRatesFromJson(settings.rateCacheJson, settings.rateCacheUpdatedAt);
         this.syncCurrencyState();
       }
     } catch (err) {
@@ -237,9 +226,7 @@ struct Index {
   private async saveThemeSetting(theme: string): Promise<void> {
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      const prefs = await preferences.getPreferences(ctx, THEME_PREFS_NAME);
-      await prefs.put(KEY_THEME, theme);
-      await prefs.flush();
+      await AppPreferences.saveTheme(ctx, theme);
     } catch (err) {
       console.error(`Failed to save theme setting: ${err}`);
     }
@@ -278,31 +265,27 @@ struct Index {
   private restoreLastPage(): void {
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      const prefs = preferences.getPreferencesSync(ctx, { name: THEME_PREFS_NAME });
-      const savedMode = prefs.getSync(KEY_LAST_MODE, '') as string;
-      const savedCategory = prefs.getSync(KEY_LAST_UNIT_CATEGORY, '') as string;
-      const savedFrom = prefs.getSync(KEY_LAST_CURRENCY_FROM, '') as string;
-      const savedTo = prefs.getSync(KEY_LAST_CURRENCY_TO, '') as string;
+      const saved: SavedPage = AppPreferences.restoreLastPage(ctx);
       // 全部读出后再应用：enterMode 内部会持久化，必须先取值防止自覆盖
       this.restoringPage = true;
       try {
-        const isMainMode = MODE_DESCRIPTORS.some((m: ModeDescriptor): boolean => m.key === savedMode)
-          || savedMode === MODE_CONVERTER || savedMode === MODE_CURRENCY;
+        const isMainMode = MODE_DESCRIPTORS.some((m: ModeDescriptor): boolean => m.key === saved.mode)
+          || saved.mode === MODE_CONVERTER || saved.mode === MODE_CURRENCY;
         if (isMainMode) {
           // enterMode 会做对应模式的引擎状态同步；设置页是临时覆盖层，不持久化
-          this.enterMode(savedMode);
+          this.enterMode(saved.mode);
         }
-        if (savedCategory.length > 0 && UNIT_CATEGORIES.some((c: UnitCategory): boolean => c.key === savedCategory)) {
-          this.unitEngine.selectCategory(savedCategory);
+        if (saved.unitCategory.length > 0 && UNIT_CATEGORIES.some((c: UnitCategory): boolean => c.key === saved.unitCategory)) {
+          this.unitEngine.selectCategory(saved.unitCategory);
           this.syncUnitState();
         }
         let currencyChanged = false;
-        if (findCurrencyByCode(savedFrom) !== undefined) {
-          this.currencyEngine.selectFromCurrency(savedFrom);
+        if (findCurrencyByCode(saved.currencyFrom) !== undefined) {
+          this.currencyEngine.selectFromCurrency(saved.currencyFrom);
           currencyChanged = true;
         }
-        if (findCurrencyByCode(savedTo) !== undefined) {
-          this.currencyEngine.selectToCurrency(savedTo);
+        if (findCurrencyByCode(saved.currencyTo) !== undefined) {
+          this.currencyEngine.selectToCurrency(saved.currencyTo);
           currencyChanged = true;
         }
         if (currencyChanged) {
@@ -324,12 +307,12 @@ struct Index {
     }
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      const prefs = preferences.getPreferencesSync(ctx, { name: THEME_PREFS_NAME });
-      prefs.putSync(KEY_LAST_MODE, this.currentMode);
-      prefs.putSync(KEY_LAST_UNIT_CATEGORY, this.unitCategory);
-      prefs.putSync(KEY_LAST_CURRENCY_FROM, this.fromCurrencyCode);
-      prefs.putSync(KEY_LAST_CURRENCY_TO, this.toCurrencyCode);
-      prefs.flush();
+      const state = new PersistedUiState();
+      state.mode = this.currentMode;
+      state.unitCategory = this.unitCategory;
+      state.currencyFrom = this.fromCurrencyCode;
+      state.currencyTo = this.toCurrencyCode;
+      AppPreferences.persistUiState(ctx, state);
     } catch (err) {
       console.error(`Failed to persist page state: ${err}`);
     }
@@ -428,10 +411,7 @@ struct Index {
         }
         return true;
       default:
-        if (isDigitAction(action) ||
-          action === '.' || action === '+' || action === '−' || action === '×' ||
-          action === '÷' || action === '=' || action === '⌫' || action === 'C' ||
-          action === 'CE' || action === '%' || action === '±' || action === 'x²') {
+        if (isDigitAction(action) || CALC_KEY_ACTIONS.has(action)) {
           this.handleKey(action);
           return true;
         }
@@ -1138,67 +1118,35 @@ struct Index {
     this.graphZoomRequest = direction + '-' + this.graphZoomSeq.toString();
   }
 
-  // 置顶简洁模式：窗口缩为屏幕最长边 1/5 的正方形并移至右上角，且窗口置顶；退出时恢复原尺寸、位置和层级
+  /** 置顶窗口的 resize/move/topmost/标题栏控制见 WindowTopMostController.apply */
   private applyKeepOnTopWindow(): void {
-    window.getLastWindow(this.getUIContext().getHostContext()).then(async (win: window.Window) => {
-      if (this.keepOnTop) {
-        const props = win.getWindowProperties();
-        this.savedWindowRect = [props.windowRect.left, props.windowRect.top, props.windowRect.width, props.windowRect.height];
-        const disp = display.getDefaultDisplaySync();
-        const size = Math.floor(Math.max(disp.width, disp.height) / 5);
-        await win.resize(size, size);
-        // resize 可能被系统最小窗口限制钳制，按实际尺寸计算右上角位置，避免溢出屏幕
-        const rect = win.getWindowProperties().windowRect;
-        const margin = Math.floor(rect.width * 0.06);
-        await win.moveWindowTo(disp.width - rect.width - margin, margin);
-        await win.setWindowTopmost(true).catch((_err: Error) => {
-          // 无 WINDOW_TOPMOST 权限或不支持置顶的设备上忽略，保持窗口操作其余效果
-        });
-        // 简洁模式标题栏系统按钮只保留关闭（对齐 Windows 简洁窗口）
-        win.setWindowTitleButtonVisible(false, false, true);
-      } else if (this.savedWindowRect !== null) {
-        const rect = this.savedWindowRect;
-        this.savedWindowRect = null;
-        await win.setWindowTopmost(false).catch((_err: Error) => {});
-        win.setWindowTitleButtonVisible(true, true, true);
-        await win.resize(rect[2], rect[3]);
-        await win.moveWindowTo(rect[0], rect[1]);
-      }
-    }).catch((_err: Error) => {
-      // 窗口操作不可用（如全屏设备）时仅保留应用内简洁布局
-    });
+    const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    this.windowController.apply(ctx, this.keepOnTop);
   }
 
   private clearHistory(): void {
-    if (this.currentMode === MODE_PROGRAMMER) {
-      this.programmerEngine.clearHistory();
-      this.syncProgrammerState();
-      return;
-    }
-    this.activeEngine().clearHistory();
-    this.syncEngineState();
+    this.activeHistoryEngine().clearHistory();
+    this.syncActiveHistoryState();
   }
 
   private restoreHistoryItem(index: number): void {
-    if (this.currentMode === MODE_PROGRAMMER) {
-      this.programmerEngine.restoreHistoryItem(index);
-      this.syncProgrammerState();
-      this.showHistoryPanel = false;
-      return;
-    }
-    this.activeEngine().restoreHistoryItem(index);
-    this.syncEngineState();
+    this.activeHistoryEngine().restoreHistoryItem(index);
+    this.syncActiveHistoryState();
     this.showHistoryPanel = false;
   }
 
   private clearMemory(): void {
+    this.activeHistoryEngine().memoryClear();
+    this.syncActiveHistoryState();
+  }
+
+  /** 按 当前模式 同步对应引擎快照到 @State（历史/记忆操作后刷新面板数据） */
+  private syncActiveHistoryState(): void {
     if (this.currentMode === MODE_PROGRAMMER) {
-      this.programmerEngine.memoryClear();
       this.syncProgrammerState();
-      return;
+    } else {
+      this.syncEngineState();
     }
-    this.activeEngine().memoryClear();
-    this.syncEngineState();
   }
 
   private progMemoryStore(): void {
@@ -1558,10 +1506,7 @@ struct Index {
     this.currencyRateSource = trimmed;
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      preferences.getPreferences(ctx, THEME_PREFS_NAME).then((prefs) => {
-        prefs.put(KEY_RATE_SOURCE, trimmed);
-        prefs.flush();
-      });
+      AppPreferences.saveRateSource(ctx, trimmed);
     } catch (err) {
       console.error(`Failed to save rate source: ${err}`);
     }
@@ -1579,11 +1524,7 @@ struct Index {
         this.syncCurrencyState();
         try {
           const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-          preferences.getPreferences(ctx, THEME_PREFS_NAME).then((prefs) => {
-            prefs.put(KEY_RATE_CACHE, this.currencyEngine.exportRatesJson());
-            prefs.put(KEY_RATE_UPDATED, result.updatedAt);
-            prefs.flush();
-          });
+          AppPreferences.saveRateCache(ctx, this.currencyEngine.exportRatesJson(), result.updatedAt);
         } catch (cacheErr) {
           console.error(`Failed to cache rates: ${cacheErr}`);
         }

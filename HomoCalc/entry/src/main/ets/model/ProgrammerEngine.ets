@@ -1,3 +1,5 @@
+import { HistoryMemoryCapable } from './HistoryMemoryCapable';
+
 export interface ProgrammerSnapshot {
   display: string;
   expression: string;
@@ -20,7 +22,7 @@ interface ProgToken {
   op: string;
 }
 
-export class ProgrammerEngine {
+export class ProgrammerEngine implements HistoryMemoryCapable {
   private currentValue: bigint = 0n;
   private storedValue: bigint = 0n;
   private pendingOperatorValue: string = '';
