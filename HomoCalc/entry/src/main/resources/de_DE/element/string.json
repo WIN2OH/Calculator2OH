@@ -183,6 +183,8 @@
     {"name": "graph_analysis_error_could_not_perform", "value": "Für die Funktion konnte keine Analyse durchgeführt werden."},
     {"name": "graph_analysis_error_not_supported", "value": "Für diese Funktion wird keine Analyse unterstützt."},
     {"name": "graph_analysis_error_too_complex", "value": "Die Funktion ist zu komplex, um sie innerhalb des Budgets zu analysieren."},
+    {"name": "graph_analysis_error_variable_not_x", "value": "Es können nur Funktionen von x analysiert werden."},
+    {"name": "graph_analysis_too_complex_features", "value": "Diese Funktionen sind zu komplex, um berechnet zu werden"},
     {"name": "graph_a11y_analysis_back", "value": "Zurück zur Funktionsliste"},
     {"name": "graph_analysis_equation_a11y", "value": "Funktionsanalyse-Gleichungsfeld"},
     {"name": "graph_analysis_title", "value": "Funktionsanalyse"},

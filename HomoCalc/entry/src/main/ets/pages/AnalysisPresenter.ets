@@ -19,6 +19,19 @@ import {
   ANALYSIS_ERROR_NOT_SUPPORTED,
   ANALYSIS_ERROR_VARIABLE_NOT_X,
   ANALYSIS_ERROR_TOO_COMPLEX,
+  FEATURE_DOMAIN,
+  FEATURE_RANGE,
+  FEATURE_PARITY,
+  FEATURE_PERIODICITY,
+  FEATURE_ZEROS,
+  FEATURE_Y_INTERCEPT,
+  FEATURE_MINIMA,
+  FEATURE_MAXIMA,
+  FEATURE_INFLECTIONS,
+  FEATURE_VERTICAL_ASYMPTOTES,
+  FEATURE_HORIZONTAL_ASYMPTOTES,
+  FEATURE_OBLIQUE_ASYMPTOTES,
+  FEATURE_MONOTONE,
   PARITY_EVEN,
   PARITY_ODD,
   PARITY_NEITHER,
@@ -50,9 +63,57 @@ export function presentAnalysisError(mgr: resourceManager.ResourceManager, error
     return text(mgr, $r('app.string.graph_analysis_error_too_complex'));
   }
   if (errorCode === ANALYSIS_ERROR_VARIABLE_NOT_X) {
-    return text(mgr, $r('app.string.graph_analysis_error_could_not_perform'));
+    return text(mgr, $r('app.string.graph_analysis_error_variable_not_x'));
   }
   return text(mgr, $r('app.string.graph_analysis_error_could_not_perform'));
+}
+
+/** 位掩码 → 本地化特性名列表；无降级时返回空串 */
+export function presentTooComplexNotice(mgr: resourceManager.ResourceManager, bits: number): string {
+  if (bits === 0) {
+    return '';
+  }
+  const names: string[] = [];
+  if ((bits & FEATURE_DOMAIN) !== 0) {
+    names.push(text(mgr, $r('app.string.graph_analysis_domain')));
+  }
+  if ((bits & FEATURE_RANGE) !== 0) {
+    names.push(text(mgr, $r('app.string.graph_analysis_range')));
+  }
+  if ((bits & FEATURE_PARITY) !== 0) {
+    names.push(text(mgr, $r('app.string.graph_analysis_parity')));
+  }
+  if ((bits & FEATURE_PERIODICITY) !== 0) {
+    names.push(text(mgr, $r('app.string.graph_analysis_periodicity')));
+  }
+  if ((bits & FEATURE_ZEROS) !== 0) {
+    names.push(text(mgr, $r('app.string.graph_analysis_x_intercept')));
+  }
+  if ((bits & FEATURE_Y_INTERCEPT) !== 0) {
+    names.push(text(mgr, $r('app.string.graph_analysis_y_intercept')));
+  }
+  if ((bits & FEATURE_MINIMA) !== 0) {
+    names.push(text(mgr, $r('app.string.graph_analysis_minimum')));
+  }
+  if ((bits & FEATURE_MAXIMA) !== 0) {
+    names.push(text(mgr, $r('app.string.graph_analysis_maximum')));
+  }
+  if ((bits & FEATURE_INFLECTIONS) !== 0) {
+    names.push(text(mgr, $r('app.string.graph_analysis_inflection')));
+  }
+  if ((bits & FEATURE_VERTICAL_ASYMPTOTES) !== 0) {
+    names.push(text(mgr, $r('app.string.graph_analysis_vertical_asymptote')));
+  }
+  if ((bits & FEATURE_HORIZONTAL_ASYMPTOTES) !== 0) {
+    names.push(text(mgr, $r('app.string.graph_analysis_horizontal_asymptote')));
+  }
+  if ((bits & FEATURE_OBLIQUE_ASYMPTOTES) !== 0) {
+    names.push(text(mgr, $r('app.string.graph_analysis_oblique_asymptote')));
+  }
+  if ((bits & FEATURE_MONOTONE) !== 0) {
+    names.push(text(mgr, $r('app.string.graph_analysis_monotonicity')));
+  }
+  return names.join(', ');
 }
 
 /** 采样值 → 6 位有效数字；小于 5e-5 的网格噪声吸附为 0（沿用旧面板行为） */

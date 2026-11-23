@@ -21,6 +21,22 @@ export const ANALYSIS_ERROR_VARIABLE_NOT_X: string = 'variable_not_x';
 /** 超出节点/时间预算 */
 export const ANALYSIS_ERROR_TOO_COMPLEX: string = 'too_complex';
 
+/** 与上游 KeyGraphFeaturesFlag 对齐的特性位掩码 */
+export const FEATURE_DOMAIN: number = 1;
+export const FEATURE_RANGE: number = 2;
+export const FEATURE_PARITY: number = 4;
+export const FEATURE_PERIODICITY: number = 8;
+export const FEATURE_ZEROS: number = 16;
+export const FEATURE_Y_INTERCEPT: number = 32;
+export const FEATURE_MINIMA: number = 64;
+export const FEATURE_MAXIMA: number = 128;
+export const FEATURE_INFLECTIONS: number = 256;
+export const FEATURE_VERTICAL_ASYMPTOTES: number = 512;
+export const FEATURE_HORIZONTAL_ASYMPTOTES: number = 1024;
+export const FEATURE_OBLIQUE_ASYMPTOTES: number = 2048;
+export const FEATURE_MONOTONE: number = 4096;
+export const FEATURE_ALL: number = 8191;
+
 /** 分析请求选项（预算与角度单位） */
 export class AnalysisOptions {
   /** rad | deg | grad，与绘图键盘的角度单位保持一致 */

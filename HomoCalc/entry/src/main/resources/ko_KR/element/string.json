@@ -183,6 +183,8 @@
     {"name": "graph_analysis_error_could_not_perform", "value": "이 함수에 대한 분석을 수행할 수 없습니다."},
     {"name": "graph_analysis_error_not_supported", "value": "이 함수는 분석을 지원하지 않습니다."},
     {"name": "graph_analysis_error_too_complex", "value": "함수가 너무 복잡하여 예산 내에 분석할 수 없습니다."},
+    {"name": "graph_analysis_error_variable_not_x", "value": "x를 변수로 하는 함수만 분석할 수 있습니다."},
+    {"name": "graph_analysis_too_complex_features", "value": "이 기능은 너무 복잡하여 계산할 수 없습니다"},
     {"name": "graph_a11y_analysis_back", "value": "함수 목록으로 돌아가기"},
     {"name": "graph_analysis_equation_a11y", "value": "함수 분석 수식 상자"},
     {"name": "graph_analysis_title", "value": "함수 분석"},

@@ -25,6 +25,8 @@ import casLogExpAnalysisTest from './CasLogExpAnalysis.test';
 import casLimitTest from './CasLimit.test';
 import casDerivativeTest from './CasDerivative.test';
 import casCompositeAnalysisTest from './CasCompositeAnalysis.test';
+import casPeriodicityAnalysisTest from './CasPeriodicityAnalysis.test';
+import casErrorClassificationTest from './CasErrorClassification.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -54,4 +56,6 @@ export default function testsuite() {
   casLimitTest();
   casDerivativeTest();
   casCompositeAnalysisTest();
+  casPeriodicityAnalysisTest();
+  casErrorClassificationTest();
 }

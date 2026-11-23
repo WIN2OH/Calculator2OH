@@ -183,6 +183,8 @@
     {"name": "graph_analysis_error_could_not_perform", "value": "この関数の分析を実行できませんでした。"},
     {"name": "graph_analysis_error_not_supported", "value": "この関数は分析に対応していません。"},
     {"name": "graph_analysis_error_too_complex", "value": "関数が複雑すぎるため、予算内で分析できません。"},
+    {"name": "graph_analysis_error_variable_not_x", "value": "分析できるのは x を変数とする関数のみです。"},
+    {"name": "graph_analysis_too_complex_features", "value": "これらの機能は複雑すぎて計算できません"},
     {"name": "graph_a11y_analysis_back", "value": "関数一覧に戻る"},
     {"name": "graph_analysis_equation_a11y", "value": "関数分析の数式ボックス"},
     {"name": "graph_analysis_title", "value": "関数分析"},

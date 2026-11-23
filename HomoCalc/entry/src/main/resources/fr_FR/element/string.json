@@ -183,6 +183,8 @@
     {"name": "graph_analysis_error_could_not_perform", "value": "Impossible d’effectuer l’analyse pour la fonction."},
     {"name": "graph_analysis_error_not_supported", "value": "L’analyse n’est pas prise en charge pour cette fonction."},
     {"name": "graph_analysis_error_too_complex", "value": "La fonction est trop complexe pour être analysée dans le budget imparti."},
+    {"name": "graph_analysis_error_variable_not_x", "value": "Seules les fonctions de x peuvent être analysées."},
+    {"name": "graph_analysis_too_complex_features", "value": "Ces fonctions sont trop complexes à calculer"},
     {"name": "graph_a11y_analysis_back", "value": "Revenir à la liste de fonctions"},
     {"name": "graph_analysis_equation_a11y", "value": "Zone équation de l’analyse de fonctions"},
     {"name": "graph_analysis_title", "value": "Analyse de fonction"},

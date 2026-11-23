@@ -206,6 +206,8 @@
     {"name": "graph_analysis_error_could_not_perform", "value": "无法对此函数执行分析。"},
     {"name": "graph_analysis_error_not_supported", "value": "此函数不支持分析。"},
     {"name": "graph_analysis_error_too_complex", "value": "函数过于复杂，无法在预算内完成分析。"},
+    {"name": "graph_analysis_error_variable_not_x", "value": "只能分析以 x 为自变量的函数。"},
+    {"name": "graph_analysis_too_complex_features", "value": "以下特性过于复杂，无法计算"},
     {"name": "graph_a11y_analysis_back", "value": "返回至函数列表"},
     {"name": "graph_analysis_equation_a11y", "value": "函数分析公式框"},
     {"name": "sci_a11y_2nd_on", "value": "2nd 已开启"},

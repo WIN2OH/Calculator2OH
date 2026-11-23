@@ -206,6 +206,8 @@
     {"name": "graph_analysis_error_could_not_perform", "value": "Analysis could not be performed for the function."},
     {"name": "graph_analysis_error_not_supported", "value": "Analysis is not supported for this function."},
     {"name": "graph_analysis_error_too_complex", "value": "The function is too complex to analyze within the budget."},
+    {"name": "graph_analysis_error_variable_not_x", "value": "Only functions of x can be analyzed."},
+    {"name": "graph_analysis_too_complex_features", "value": "These features are too complex to calculate"},
     {"name": "graph_a11y_analysis_back", "value": "Back to function list"},
     {"name": "graph_analysis_equation_a11y", "value": "Function analysis equation box"},
     {"name": "sci_a11y_2nd_on", "value": "2nd is on"},

@@ -377,6 +377,8 @@ export class GraphAnalysisResult {
 | 预算错误提示链 | 完成 | `AnalysisPresenter` 映射 `ANALYSIS_ERROR_TOO_COMPLEX`，7 语言新增 `graph_analysis_error_too_complex`；`GraphingView` 在分析返回后再次按 `maxMillis` 兜底，避免超时结果直接上屏 |
 | 通用极限引擎（M2-1 首条切片） | 完成（常见函数/复合） | `Limit.ets`：有理函数按次数/首项精确判定；exp/ln/log/sqrt/abs、三角/反三角、双曲/反双曲与常见乘积/商（指数衰减×多项式、对数/多项式、指数增长/多项式等）；未覆盖形式返回 `LIMIT_UNKNOWN`，不做数值猜测；水平渐近线统一由极限引擎给出，`x*exp(-x)`、`sin(x)/x`、`1/(1+exp(-x))` 等非有理表达式可得到 y=0/1 |
 | 一般符号求导/复合极值（M2-2 首条切片） | 完成（常见复合） | `Derivative.ets` 覆盖四则/幂/链式/乘积/商与 sin/cos/tan、反三角、双曲/反双曲、ln/log/sqrt/exp/abs；`CompositeAnalysis.ets` 用 f′ 符号隔离临界点并在 [-100,100] 内给出极值与单调区间；`sin(x^2)`、`ln(cos x)`、`sqrt(1+sin x)`、`x*sin(x)` 不再依赖有限差分定位极值；分段函数无统一导数时返回 null 并保留数值结果 |
+| 组合周期 | 完成（简单组合） | `PeriodicityAnalysis.ets`：sin/cos 和差按频率 gcd、sin/cos 乘积按和差化积频率、tan/cot 与混合组合按 π 周期；`sin(x)+cos(x)` → 2π，`sin(2x)+cos(4x)` → π，`sin(x)cos(x)` → π，`tan(2x)+tan(4x)` → π/2；无法识别返回 null |
+| 错误分类/TooComplex 位掩码 | 完成（首条切片） | `symbolic` provider 对非 x 变量返回 `variable_not_x`、不等式/非前缀方程返回 `not_supported`；`GraphAnalysisData.tooComplex` 使用 KeyGraphFeaturesFlag 位掩码，预算失败置全量位，`AnalysisPresenter` 生成特性名单并由面板展示；7 语言补 `graph_analysis_error_variable_not_x` 与 `graph_analysis_too_complex_features` |
 | 二次根式分析 `sqrt(ax²+bx+c)` | 完成 | `RadicalAnalysis.ets` + `CasRadicalAnalysis.test.ets`：按判别式与顶点给出定义域、值域、零点、极小/极大、单调区间与奇偶性；`sqrt(x²+1)` → 定义域 ℝ、值域 `y ≥ 1`、极小 `(0,1)`；`sqrt(1-x²)` → 定义域 `[-1,1]`、值域 `[0,1]`、极大 `(0,1)` |
 | 三次至四十次根式分析 `sqrt(高次多项式)` | 完成（3–40 次） | `HigherRadicalAnalysis.ets` + `CasCubicRadical.test.ets`：实根构造定义域，导函数实根给出极值，临界值与无穷远方向共同确定值域；`sqrt(x³)`、`sqrt(x³-x)`、`sqrt(x⁴+1)`、`sqrt(1-x⁴)`、`sqrt(x⁹)`、`sqrt(x¹⁰+1)` 均覆盖 |
 | 一般表达式结构奇偶性 | 完成 | `ParityAnalysis.ets`：按 AST 组合和/差/积/商/整数幂及已知函数奇偶性判定；`sin(x)*x` 偶、`sin(x)+x` 奇、`sin(x)+x²` 非奇非偶、`cos(x)/x` 奇 |
@@ -439,7 +441,7 @@ export class GraphAnalysisResult {
 ## 10. 建议的下一步（可直接开工）
 
 0. 基线已合入精度对齐分支（`cf21124`）：`Decimal.ets`、15 位显示策略与 `ProgrammerEngine` 的 BigInt 可直接复用；先跑 `lint + build` 锁住基线。
-1. ✅ 已完成 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets`，`node HomoCalc/tools/run-tests.mjs` 当时 173/173（当前 301/301）。
+1. ✅ 已完成 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets`，`node HomoCalc/tools/run-tests.mjs` 当时 173/173（当前 310/310）。
 2. ✅ 已完成解析器与求值器：`Ast.ets`、`Parser.ets`、`Evaluator.ets`；`FunctionPlotterEngine` 同步支持 sec/csc/cot、反三角、双曲，图形键盘不再插入无法解析的表达式。
 3. ✅ 已完成 provider 抽象：`AnalysisProvider.ets` + `NumericAnalysisProvider.ets` + `pages/AnalysisPresenter.ets`，`GraphingView` 已切换到统一接口且面板输出不变（M0-6）。
 4. ✅ 已完成格式化复用（M0-7）：`model/cas/Format.ets` 统一数值文本规则，`CalculatorEngine` 与 `AnalysisPresenter` 复用 `Decimal` 的 15 位显示策略；面板采样值用 6 位有效数字并保留近零吸附。

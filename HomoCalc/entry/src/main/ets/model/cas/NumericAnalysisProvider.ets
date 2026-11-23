@@ -53,8 +53,9 @@ export class NumericAnalysisProvider implements FunctionAnalysisProvider {
   analyze(expression: string, options: AnalysisOptions): GraphAnalysisData {
     const analyzer = new FunctionPlotterEngine();
     let parsed: boolean = false;
+    const normalized: string = this.stripEquationPrefix(expression);
     try {
-      parsed = analyzer.parseExpression(expression);
+      parsed = analyzer.parseExpression(normalized);
     } catch (error) {
       parsed = false;
     }
@@ -264,6 +265,19 @@ export class NumericAnalysisProvider implements FunctionAnalysisProvider {
 
   private analysisX(index: number, step: number): number {
     return SAMPLE_MIN_X + index * step;
+  }
+
+  private stripEquationPrefix(expression: string): string {
+    const text: string = expression.trim();
+    const yPrefix: RegExpMatchArray | null = text.match(/^[yY]\s*=\s*/);
+    if (yPrefix !== null) {
+      return text.substring(yPrefix[0].length);
+    }
+    const fPrefix: RegExpMatchArray | null = text.match(/^[fF]\s*\(\s*[xX]\s*\)\s*=\s*/);
+    if (fPrefix !== null) {
+      return text.substring(fPrefix[0].length);
+    }
+    return text;
   }
 
   private pushUniqueNumber(items: number[], value: number): void {

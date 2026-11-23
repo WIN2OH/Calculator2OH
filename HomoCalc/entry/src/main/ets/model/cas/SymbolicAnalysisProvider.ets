@@ -14,12 +14,13 @@
  */
 
 import { CasParser } from './Parser';
-import { ExprNode, BinaryNode, UnaryNode, FunctionNode, NumberNode } from './Ast';
+import { ExprNode, BinaryNode, UnaryNode, FunctionNode, NumberNode, VariableNode } from './Ast';
 import { Rational } from './Rational';
 import { Polynomial } from './Polynomial';
 import { RationalFunction } from './RationalFunction';
 import { limitAtInfinity, LimitValue, LIMIT_FINITE, LIMIT_UNKNOWN } from './Limit';
 import { analyzeComposite, CompositeAnalysisResult } from './CompositeAnalysis';
+import { detectTrigPeriodicity } from './PeriodicityAnalysis';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { DerivativeAnalysisResult, analyzeDerivative } from './DerivativeAnalysis';
 import { analyzeDomain } from './DomainAnalysis';
@@ -41,6 +42,12 @@ import {
   MonotoneIntervalData,
   ObliqueAsymptoteLine,
   ANALYSIS_ERROR_TOO_COMPLEX,
+  ANALYSIS_ERROR_NOT_SUPPORTED,
+  ANALYSIS_ERROR_VARIABLE_NOT_X,
+  FEATURE_ALL,
+  FEATURE_MINIMA,
+  FEATURE_MAXIMA,
+  FEATURE_MONOTONE,
   PARITY_EVEN,
   PARITY_ODD,
   PARITY_NEITHER,
@@ -54,14 +61,30 @@ const ROOT_MATCH_TOLERANCE: number = 1e-6;
 function nodeCount(node: ExprNode): number {
   if (node instanceof UnaryNode) {
     return 1 + nodeCount(node.operand);
-  }
-  if (node instanceof BinaryNode) {
+  }  if (node instanceof BinaryNode) {
     return 1 + nodeCount(node.left) + nodeCount(node.right);
   }
   if (node instanceof FunctionNode) {
     return 1 + nodeCount(node.argument);
   }
   return 1;
+}
+
+/** 分析器只接受 x 作为自变量；含 y/z 等变量时返回 true */
+function containsNonXVariable(node: ExprNode): boolean {
+  if (node instanceof VariableNode) {
+    return node.name !== 'x';
+  }
+  if (node instanceof UnaryNode) {
+    return containsNonXVariable(node.operand);
+  }
+  if (node instanceof BinaryNode) {
+    return containsNonXVariable(node.left) || containsNonXVariable(node.right);
+  }
+  if (node instanceof FunctionNode) {
+    return containsNonXVariable(node.argument);
+  }
+  return false;
 }
 
 /** 系数的奇偶性：全是偶次项 → even，全是奇次项 → odd，混合 → neither */
@@ -142,12 +165,30 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
 
   analyze(expression: string, options: AnalysisOptions): GraphAnalysisData {
     const startedAt: number = Date.now();
+    const trimmed: string = expression.trim();
+    if (trimmed.indexOf('<') >= 0 || trimmed.indexOf('>') >= 0
+      || trimmed.indexOf('≤') >= 0 || trimmed.indexOf('≥') >= 0) {
+      const unsupported: GraphAnalysisData = new GraphAnalysisData();
+      unsupported.error = ANALYSIS_ERROR_NOT_SUPPORTED;
+      return unsupported;
+    }
     const parser = new CasParser();
     let node: ExprNode | null = parser.parse(expression);
+    if (node === null && trimmed.indexOf('=') >= 0) {
+      const unsupported: GraphAnalysisData = new GraphAnalysisData();
+      unsupported.error = ANALYSIS_ERROR_NOT_SUPPORTED;
+      return unsupported;
+    }
+    if (node !== null && containsNonXVariable(node)) {
+      const variableError: GraphAnalysisData = new GraphAnalysisData();
+      variableError.error = ANALYSIS_ERROR_VARIABLE_NOT_X;
+      return variableError;
+    }
     if (node !== null && (nodeCount(node) > options.maxNodes
       || Date.now() - startedAt > options.maxMillis)) {
       const tooComplex: GraphAnalysisData = new GraphAnalysisData();
       tooComplex.error = ANALYSIS_ERROR_TOO_COMPLEX;
+      tooComplex.tooComplex = FEATURE_ALL;
       return tooComplex;
     }
     if (node !== null) {
@@ -161,6 +202,7 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
       || Date.now() - startedAt > options.maxMillis)) {
       const tooComplex: GraphAnalysisData = new GraphAnalysisData();
       tooComplex.error = ANALYSIS_ERROR_TOO_COMPLEX;
+      tooComplex.tooComplex = FEATURE_ALL;
       return tooComplex;
     }
     if (node instanceof NumberNode) {
@@ -220,6 +262,15 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
             fallback.parity = parity;
           }
           this.applyLimitHorizontalAsymptotes(node, fallback);
+          if (options.trigUnit === 'rad') {
+            const periodicity: string | null = detectTrigPeriodicity(node);
+            if (periodicity !== null) {
+              if (fallback.overrides === null) {
+                fallback.overrides = new AnalysisTextOverrides();
+              }
+              fallback.overrides.periodicity = periodicity;
+            }
+          }
           if (Date.now() - startedAt <= options.maxMillis) {
             const composite: CompositeAnalysisResult | null = analyzeComposite(node, options);
             if (composite !== null) {
@@ -228,6 +279,8 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
               fallback.monotone = composite.monotone;
               fallback.monotoneStatus = composite.monotoneStatus;
             }
+          } else {
+            fallback.tooComplex |= FEATURE_MINIMA | FEATURE_MAXIMA | FEATURE_MONOTONE;
           }
         } catch (error) {
           // 定义域推导失败时保留数值结果

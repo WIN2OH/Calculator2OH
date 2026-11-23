@@ -11,7 +11,7 @@ import { systemShare } from '@kit.ShareKit';
 import { AnalysisItem, AnalysisGridRow, AnalysisOptions, ANALYSIS_ERROR_TOO_COMPLEX } from '../model/cas/Types';
 import { FunctionAnalysisProvider } from '../model/cas/AnalysisProvider';
 import { SymbolicAnalysisProvider } from '../model/cas/SymbolicAnalysisProvider';
-import { presentAnalysis, presentAnalysisError } from './AnalysisPresenter';
+import { presentAnalysis, presentAnalysisError, presentTooComplexNotice } from './AnalysisPresenter';
 import { initializeInputMode, markTouchInput, shouldPersistRowActions } from '../utils/InputMode';
 
 /**
@@ -1794,6 +1794,11 @@ export struct GraphingView {
         return;
       }
       this.analysisItems = presentAnalysis(mgr, data);
+      const tooComplexNotice: string = presentTooComplexNotice(mgr, data.tooComplex);
+      if (tooComplexNotice.length > 0) {
+        this.analysisItems.push(new AnalysisItem(
+          this.res($r('app.string.graph_analysis_too_complex_features')), [tooComplexNotice], []));
+      }
     } catch (error) {
       this.analysisError = this.res($r('app.string.graph_analysis_error_could_not_perform'));
     }
