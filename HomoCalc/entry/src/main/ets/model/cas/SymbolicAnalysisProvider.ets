@@ -19,6 +19,7 @@ import { Rational } from './Rational';
 import { Polynomial } from './Polynomial';
 import { RationalFunction } from './RationalFunction';
 import { limitAtInfinity, LimitValue, LIMIT_FINITE, LIMIT_UNKNOWN } from './Limit';
+import { analyzeComposite, CompositeAnalysisResult } from './CompositeAnalysis';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { DerivativeAnalysisResult, analyzeDerivative } from './DerivativeAnalysis';
 import { analyzeDomain } from './DomainAnalysis';
@@ -219,6 +220,15 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
             fallback.parity = parity;
           }
           this.applyLimitHorizontalAsymptotes(node, fallback);
+          if (Date.now() - startedAt <= options.maxMillis) {
+            const composite: CompositeAnalysisResult | null = analyzeComposite(node, options);
+            if (composite !== null) {
+              fallback.minima = composite.minima;
+              fallback.maxima = composite.maxima;
+              fallback.monotone = composite.monotone;
+              fallback.monotoneStatus = composite.monotoneStatus;
+            }
+          }
         } catch (error) {
           // 定义域推导失败时保留数值结果
         }

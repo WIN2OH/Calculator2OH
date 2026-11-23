@@ -23,6 +23,8 @@ import casCubicRadicalTest from './CasCubicRadical.test';
 import casInverseAnalysisTest from './CasInverseAnalysis.test';
 import casLogExpAnalysisTest from './CasLogExpAnalysis.test';
 import casLimitTest from './CasLimit.test';
+import casDerivativeTest from './CasDerivative.test';
+import casCompositeAnalysisTest from './CasCompositeAnalysis.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -50,4 +52,6 @@ export default function testsuite() {
   casInverseAnalysisTest();
   casLogExpAnalysisTest();
   casLimitTest();
+  casDerivativeTest();
+  casCompositeAnalysisTest();
 }
