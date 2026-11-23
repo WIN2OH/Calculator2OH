@@ -31,6 +31,7 @@ import { analyzeInverse } from './InverseAnalysis';
 import { analyzeQuadraticRadical } from './RadicalAnalysis';
 import { analyzeHigherRadical } from './HigherRadicalAnalysis';
 import { analyzeQuadraticLogExp } from './LogExpAnalysis';
+import { analyzeHighDegreeLogExp } from './HighDegreeLogExpAnalysis';
 import { analyzeParity } from './ParityAnalysis';
 import { FunctionAnalysisProvider } from './AnalysisProvider';
 import { NumericAnalysisProvider } from './NumericAnalysisProvider';
@@ -238,6 +239,10 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
       const logExp: GraphAnalysisData | null = analyzeQuadraticLogExp(node);
       if (logExp !== null) {
         return logExp;
+      }
+      const highLogExp: GraphAnalysisData | null = analyzeHighDegreeLogExp(node);
+      if (highLogExp !== null) {
+        return highLogExp;
       }
     }
     let rational: RationalFunction | null = null;

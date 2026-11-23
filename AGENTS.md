@@ -57,8 +57,9 @@ Implemented:
   exact radical/log/inverse-trig domain constraints; `Simplifier` folds exact constants, combines
   polynomial like terms and applies domain-preserving identities; `TrigAnalysis` gives periodic
   families for sin/cos/tan and sec/csc/cot, including kx+φ phase shifts with exact π-fraction families;
-  `ElementaryAnalysis` covers sqrt/ln/log/exp/abs for bare x or x+c, `LogExpAnalysis` handles
-  quadratic arguments of ln/log/exp, `InverseAnalysis` covers inverse trig, hyperbolic and
+  `ElementaryAnalysis` covers sqrt/ln/log/exp/abs for kx+c, `LogExpAnalysis` handles
+  quadratic arguments of ln/log/exp and `HighDegreeLogExpAnalysis` handles degree 3–8 polynomial
+  arguments, `InverseAnalysis` covers inverse trig, hyperbolic and
   inverse-hyperbolic functions with bare x or x+c, `RadicalAnalysis` covers sqrt(ax²+bx+c),
   `HigherRadicalAnalysis` covers sqrt of degree 3–40 polynomials, and `ParityAnalysis` derives
   structural parity for general composite expressions, with
@@ -78,12 +79,13 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 30 suites, 314 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 31 suites, 319 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
-for rational functions, sqrt of degree ≤40, elementary sqrt/log/exp/abs with bare x or x+c, quadratic
-ln/log/exp, inverse trig/hyperbolic functions with x+c, structural parity for general expressions,
+for rational functions, sqrt of degree ≤40, elementary sqrt/log/exp/abs with kx+c, quadratic
+and degree 3–8 polynomial ln/log/exp, inverse trig/hyperbolic functions with x+c, structural parity
+for general expressions,
 and sin/cos/tan plus sec/csc/cot with kx+φ (integer k, exact π-fraction φ); the shared
 `model/cas/Limit.ets` engine proves limits for rational functions, elementary functions and common
 composites (exp/ln/sqrt, exponential decay × polynomial, log/polynomial, exp/polynomial), returns
