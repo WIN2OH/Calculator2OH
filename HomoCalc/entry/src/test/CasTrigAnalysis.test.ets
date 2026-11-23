@@ -252,5 +252,107 @@ export default function casTrigAnalysisTest() {
       expect(cosecantOverrides === null ? '' : cosecantOverrides.domain)
         .assertEqual('x ≠ π(2n₁ − 1)/2, n₁ ∈ ℤ');
     });
+
+    it('analyzes sin(x + 1) with a radian phase offset', 0, () => {
+      const data = provider.analyze('sin(x + 1)', new AnalysisOptions());
+      expect(data.domain === null ? false : data.domain.isAll()).assertTrue();
+      expect(data.parity).assertEqual('neither');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = πn₁ − 1, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π(4n₁ + 1)/2 − 1, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(π(4n₁ + 3)/2 − 1, −1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.inflections === null ? '' : overrides.inflections[0])
+        .assertEqual('(πn₁ − 1, 0), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2π');
+      expect(data.yIntercept === null ? 1 : closeTo(data.yIntercept, Math.sin(1), 1e-9))
+        .assertTrue();
+    });
+
+    it('analyzes sin(0.5x) with a fractional slope', 0, () => {
+      const data = provider.analyze('sin(0.5*x)', new AnalysisOptions());
+      expect(data.parity).assertEqual('odd');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = 2πn₁, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π(4n₁ + 1), 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(π(4n₁ + 3), −1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('4π');
+      expect(data.yIntercept === null ? 1 : data.yIntercept).assertEqual(0);
+    });
+
+    it('analyzes sin(x/2) the same as sin(0.5x)', 0, () => {
+      const data = provider.analyze('sin(x/2)', new AnalysisOptions());
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = 2πn₁, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π(4n₁ + 1), 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('4π');
+    });
+
+    it('analyzes cos(x + 1) with a radian phase offset', 0, () => {
+      const data = provider.analyze('cos(x + 1)', new AnalysisOptions());
+      expect(data.parity).assertEqual('neither');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = π(2n₁ + 1)/2 − 1, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2πn₁ − 1, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(π(2n₁ + 1) − 1, −1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2π');
+      expect(data.yIntercept === null ? 1 : closeTo(data.yIntercept, Math.cos(1), 1e-9))
+        .assertTrue();
+    });
+
+    it('analyzes tan(x + 1) with a radian phase offset', 0, () => {
+      const data = provider.analyze('tan(x + 1)', new AnalysisOptions());
+      expect(data.parity).assertEqual('neither');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.domain)
+        .assertEqual('x ≠ π(2n₁ + 1)/2 − 1, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = πn₁ − 1, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('π');
+      expect(data.yIntercept === null ? 1 : closeTo(data.yIntercept, Math.tan(1), 1e-9))
+        .assertTrue();
+    });
+
+    it('analyzes sin(2x + 3) with integer slope and radian phase', 0, () => {
+      const data = provider.analyze('sin(2x + 3)', new AnalysisOptions());
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = πn₁/2 − 3/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π(4n₁ + 1)/4 − 3/2, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('π');
+    });
+
+    it('analyzes sin(1.5x) with a fractional slope', 0, () => {
+      const data = provider.analyze('sin(1.5*x)', new AnalysisOptions());
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = 2πn₁/3, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π(4n₁ + 1)/3, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('4π/3');
+    });
+
+    it('handles sin(x + π) extrema with sign-flipped phase', 0, () => {
+      const data = provider.analyze('sin(x + π)', new AnalysisOptions());
+      expect(data.parity).assertEqual('odd');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = π(n₁ − 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π(4n₁ − 1)/2, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(π(4n₁ + 1)/2, −1), n₁ ∈ ℤ');
+    });
   });
 }
