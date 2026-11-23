@@ -15,6 +15,7 @@ import { Polynomial } from './Polynomial';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { RationalFunction } from './RationalFunction';
 import { Interval, IntervalSet } from './IntervalSet';
+import { limitOfRationalAtInfinity, LimitValue, LIMIT_FINITE, LIMIT_POSITIVE_INFINITY, LIMIT_NEGATIVE_INFINITY } from './Limit';
 import {
   AnalysisPoint,
   MonotoneIntervalData,
@@ -187,23 +188,17 @@ function signNearPole(fn: RationalFunction, boundary: number, fromRight: boolean
 
 /** x → ±∞ 时有理函数的极限（有限值或 ±∞） */
 function limitAtInfinity(fn: RationalFunction, positiveDirection: boolean): number {
-  const numeratorDegree: number = fn.numerator.degree();
-  const denominatorDegree: number = fn.denominator.degree();
-  const numeratorLead = fn.numerator.leading();
-  const denominatorLead = fn.denominator.leading();
-  if (numeratorLead === null || denominatorLead === null) {
-    return Number.NaN;
+  const value: LimitValue = limitOfRationalAtInfinity(fn, positiveDirection);
+  if (value.kind === LIMIT_FINITE) {
+    return value.value;
   }
-  if (numeratorDegree < denominatorDegree) {
-    return 0;
+  if (value.kind === LIMIT_POSITIVE_INFINITY) {
+    return Number.POSITIVE_INFINITY;
   }
-  if (numeratorDegree === denominatorDegree) {
-    return numeratorLead.toNumber() / denominatorLead.toNumber();
+  if (value.kind === LIMIT_NEGATIVE_INFINITY) {
+    return Number.NEGATIVE_INFINITY;
   }
-  const degreeDifference: number = numeratorDegree - denominatorDegree;
-  const ratioSign: number = signOf(numeratorLead.toNumber()) * signOf(denominatorLead.toNumber());
-  const sign: number = positiveDirection || degreeDifference % 2 === 0 ? ratioSign : -ratioSign;
-  return sign > 0 ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
+  return Number.NaN;
 }
 
 /** 单调段某个端点的极限值与是否取到 */

@@ -78,14 +78,17 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 24 suites, 286 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 25 suites, 293 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
 for rational functions, sqrt of degree ≤40, elementary sqrt/log/exp/abs with bare x or x+c, quadratic
 ln/log/exp, inverse trig/hyperbolic functions with x+c, structural parity for general expressions,
-and sin/cos/tan plus sec/csc/cot with kx+φ (integer k, exact π-fraction φ); limits for elementary
-functions and numeric-only parameter forms still come from sampling. Provider entry also enforces
+and sin/cos/tan plus sec/csc/cot with kx+φ (integer k, exact π-fraction φ); the shared
+`model/cas/Limit.ets` engine proves limits for rational functions, elementary functions and common
+composites (exp/ln/sqrt, exponential decay × polynomial, log/polynomial, exp/polynomial), returns
+`unknown` for uncovered forms instead of sampling, and backs horizontal asymptotes plus the rational
+range endpoints. Remaining composite limits/ranges still fall back to sampling. Provider entry also enforces
 the `AnalysisOptions` AST-node and wall-clock budgets (`too_complex`).
 Page restore across restart
 is done (`Index.ets` restoreLastPage/persistUiState: last mode + converter category + currency

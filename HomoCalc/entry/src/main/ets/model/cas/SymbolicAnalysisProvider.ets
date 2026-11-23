@@ -18,6 +18,7 @@ import { ExprNode, BinaryNode, UnaryNode, FunctionNode, NumberNode } from './Ast
 import { Rational } from './Rational';
 import { Polynomial } from './Polynomial';
 import { RationalFunction } from './RationalFunction';
+import { limitAtInfinity, LimitValue, LIMIT_FINITE, LIMIT_UNKNOWN } from './Limit';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { DerivativeAnalysisResult, analyzeDerivative } from './DerivativeAnalysis';
 import { analyzeDomain } from './DomainAnalysis';
@@ -124,6 +125,17 @@ function sortRoots(roots: number[]): number[] {
   return sorted;
 }
 
+function pushUniqueValue(values: number[], value: number): void {
+  const normalized: number = value === 0 ? 0 : value;
+  const tolerance: number = ROOT_MATCH_TOLERANCE * Math.max(1, Math.abs(normalized));
+  for (let i = 0; i < values.length; i++) {
+    if (Math.abs(values[i] - normalized) <= tolerance) {
+      return;
+    }
+  }
+  values.push(normalized);
+}
+
 export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
   private numericProvider: NumericAnalysisProvider = new NumericAnalysisProvider();
 
@@ -206,6 +218,7 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
           if (parity !== null) {
             fallback.parity = parity;
           }
+          this.applyLimitHorizontalAsymptotes(node, fallback);
         } catch (error) {
           // 定义域推导失败时保留数值结果
         }
@@ -218,7 +231,9 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
       return data;
     }
     try {
-      this.applySymbolic(rational, data);
+      if (node !== null) {
+        this.applySymbolic(rational, node, data);
+      }
     } catch (error) {
       // 符号路径失败时保留数值结果，面板不至于是空的
     }
@@ -241,7 +256,7 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
     return data;
   }
 
-  private applySymbolic(fn: RationalFunction, data: GraphAnalysisData): void {
+  private applySymbolic(fn: RationalFunction, node: ExprNode, data: GraphAnalysisData): void {
     const overrides: AnalysisTextOverrides = new AnalysisTextOverrides();
     data.overrides = overrides;
     const domainRoots: RealRootResult = findRealRoots(fn.domainDenominator);
@@ -263,7 +278,7 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
     if (denominatorRoots.complete) {
       data.verticalAsymptotes = sortRoots(denominatorRoots.roots);
     }
-    this.applyAsymptotes(fn, data);
+    this.applyAsymptotes(node, fn, data);
 
     const zero: Rational = Rational.zero();
     const denominatorAtZero: Rational = fn.denominator.evaluate(zero);
@@ -295,36 +310,53 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
     }
   }
 
-  /** 水平/斜渐近线：按分子分母次数关系给出 */
-  private applyAsymptotes(fn: RationalFunction, data: GraphAnalysisData): void {
+  /** 水平/斜渐近线：水平方向统一走极限引擎，斜线仍用精确带余除法 */
+  private applyAsymptotes(node: ExprNode, fn: RationalFunction, data: GraphAnalysisData): void {
+    const horizontal: number[] = [];
+    const left: LimitValue = limitAtInfinity(node, false);
+    const right: LimitValue = limitAtInfinity(node, true);
+    if (left.kind === LIMIT_FINITE) {
+      pushUniqueValue(horizontal, left.value);
+    }
+    if (right.kind === LIMIT_FINITE) {
+      pushUniqueValue(horizontal, right.value);
+    }
+    data.horizontalAsymptotes = horizontal;
+
     const numeratorDegree: number = fn.numerator.degree();
     const denominatorDegree: number = fn.denominator.degree();
-    const numeratorLead = fn.numerator.leading();
-    const denominatorLead = fn.denominator.leading();
-    if (numeratorLead === null || denominatorLead === null) {
-      return;
-    }
-    if (numeratorDegree < denominatorDegree) {
-      data.horizontalAsymptotes = [0];
+    if (horizontal.length > 0 || numeratorDegree !== denominatorDegree + 1) {
       data.obliqueAsymptotes = [];
       return;
     }
-    if (numeratorDegree === denominatorDegree) {
-      data.horizontalAsymptotes = [numeratorLead.toNumber() / denominatorLead.toNumber()];
-      data.obliqueAsymptotes = [];
+    const quotient = fn.numerator.divideWithRemainder(fn.denominator).quotient;
+    if (quotient.degree() === 1) {
+      data.obliqueAsymptotes = [new ObliqueAsymptoteLine(
+        quotient.coefficient(1).toNumber(), quotient.coefficient(0).toNumber())];
       return;
     }
-    if (numeratorDegree === denominatorDegree + 1) {
-      const quotient = fn.numerator.divideWithRemainder(fn.denominator).quotient;
-      if (quotient.degree() === 1) {
-        data.horizontalAsymptotes = [];
-        data.obliqueAsymptotes = [new ObliqueAsymptoteLine(
-          quotient.coefficient(1).toNumber(), quotient.coefficient(0).toNumber())];
+    data.obliqueAsymptotes = [];
+  }
+
+  /** 非有理表达式：只发布极限引擎能证明的水平渐近线；未知时不覆盖 null */
+  private applyLimitHorizontalAsymptotes(node: ExprNode, data: GraphAnalysisData): void {
+    const left: LimitValue = limitAtInfinity(node, false);
+    const right: LimitValue = limitAtInfinity(node, true);
+    if (left.kind !== LIMIT_FINITE && right.kind !== LIMIT_FINITE) {
+      if (left.kind === LIMIT_UNKNOWN || right.kind === LIMIT_UNKNOWN) {
         return;
       }
+      data.horizontalAsymptotes = [];
+      return;
     }
-    data.horizontalAsymptotes = [];
-    data.obliqueAsymptotes = [];
+    const horizontal: number[] = [];
+    if (left.kind === LIMIT_FINITE) {
+      pushUniqueValue(horizontal, left.value);
+    }
+    if (right.kind === LIMIT_FINITE) {
+      pushUniqueValue(horizontal, right.value);
+    }
+    data.horizontalAsymptotes = horizontal;
   }
 
   /**
