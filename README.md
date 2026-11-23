@@ -50,7 +50,7 @@ homocalc/
 │       │   ├── model/             # 引擎层：纯 TS 计算逻辑，不含 ArkUI 依赖
 │       │   └── utils/             # LanguageManager 等工具
 │       ├── main/resources/        # base（中文默认）/ dark / en_US / de_DE / es_ES / fr_FR / ja_JP / ko_KR
-│       └── test/                  # hypium 本地单元测试（引擎层，274 个用例）
+│       └── test/                  # hypium 本地单元测试（引擎层，278 个用例）
 ├── calculator/                    # Windows Calculator 参考实现（只读）
 ├── docs/                          # 移植规格文档
 │   ├── date-calculator-spec.md
@@ -102,7 +102,7 @@ devecocli ui layout --device <device-serial-or-name>
 
 ## 测试
 
-引擎层单元测试位于 `HomoCalc/entry/src/test/`，使用 hypium（`@ohos/hypium`），`List.test.ets` 汇总 23 个套件、274 个 `it()` 用例，覆盖表达式求值与优先级、连续运算、除零、进制与位运算、单位换算、日期算法、函数解析与显示格式化。
+引擎层单元测试位于 `HomoCalc/entry/src/test/`，使用 hypium（`@ohos/hypium`），`List.test.ets` 汇总 24 个套件、278 个 `it()` 用例，覆盖表达式求值与优先级、连续运算、除零、进制与位运算、单位换算、日期算法、函数解析与显示格式化。
 
 `devecocli` 没有 `test` 子命令。在 DevEco Studio 里运行是最完整的方式（UI 交互相关的用例必须在这里跑）；日常快速回归可以在仓库根目录用 Node 直接跑同一批套件，无需 DevEco：
 
@@ -153,7 +153,7 @@ bump app.json5 → devecocli check lint + devecocli build → commit & push main
 
 - 货币模式内置静态汇率快照，支持在线更新：汇率信息行有刷新按钮（`ohos.permission.INTERNET`），默认源 `https://open.er-api.com/v6/latest/USD`，可在设置的「汇率更新源」中自定义返回 USD 基准汇率 JSON 的地址；上次结果会缓存并在重启后恢复，未更新前界面标注数据时效。
 - 绘图模式覆盖常用函数与不等式、最近点追踪，尚未达到 Windows 版 GraphControl 的全部交互（如完整参数化方程）。
-- 函数分析面板的文案与版式对齐 Windows 原版 `KeyGraphFeaturesPanel.xaml`（返回按钮 + 公式、20 号标题、12 号次要标题 + 14 号结果值、单调区间网格）；有理函数（多项式、分式、整数次幂）的定义域/零点/奇偶性/渐近线/极值/拐点/单调区间已符号化精确求解，二次根式 `sqrt(ax²+bx+c)`、二次参数的 `ln/log/exp`、裸 x 的反三角/双曲/反双曲函数的定义域、值域、零点、极值、渐近线与单调区间也已精确求解；`sin/cos/tan/sec/csc/cot(kx+φ)`（φ 为 π 的精确分数）按相位平移给出周期族结果，其余表达式仍由数值采样估算，不保证与 Windows 完全一致。符号化改造路线见 [`docs/cas-port-plan.md`](docs/cas-port-plan.md)。
+- 函数分析面板的文案与版式对齐 Windows 原版 `KeyGraphFeaturesPanel.xaml`（返回按钮 + 公式、20 号标题、12 号次要标题 + 14 号结果值、单调区间网格）；有理函数（多项式、分式、整数次幂）的定义域/零点/奇偶性/渐近线/极值/拐点/单调区间已符号化精确求解，二次与三次根式 `sqrt(ax²+bx+c)`/`sqrt(三次多项式)`、二次参数的 `ln/log/exp`、裸 x 的反三角/双曲/反双曲函数的定义域、值域、零点、极值、渐近线与单调区间也已精确求解；`sin/cos/tan/sec/csc/cot(kx+φ)`（φ 为 π 的精确分数）按相位平移给出周期族结果，其余表达式仍由数值采样估算，不保证与 Windows 完全一致。符号化改造路线见 [`docs/cas-port-plan.md`](docs/cas-port-plan.md)。
 - 历史记录的记录时机是有意偏离 Windows 的实现：二元运算只在 `=` 入历史，一元运算记录完整算式（`sin(30) = 0.5`），`C` 仅在一元运算后提交。表达式（括号）模式仍记录原始 token。
 - 页面恢复对齐原版：正常退出后重新打开回到上次所在页面（上次模式 + 转换器类别 + 货币币种对，存于 Preferences）；输入、历史、记忆等会话内容仍不做跨重启持久化。用户可见文案已全部迁移到本地化资源（base 中文默认 + en_US 英文等），切换语言需重启应用完全生效。
 
