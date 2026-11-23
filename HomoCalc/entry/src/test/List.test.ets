@@ -27,6 +27,7 @@ import casDerivativeTest from './CasDerivative.test';
 import casCompositeAnalysisTest from './CasCompositeAnalysis.test';
 import casPeriodicityAnalysisTest from './CasPeriodicityAnalysis.test';
 import casErrorClassificationTest from './CasErrorClassification.test';
+import casAffineParameterTest from './CasAffineParameter.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -58,4 +59,5 @@ export default function testsuite() {
   casCompositeAnalysisTest();
   casPeriodicityAnalysisTest();
   casErrorClassificationTest();
+  casAffineParameterTest();
 }

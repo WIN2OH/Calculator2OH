@@ -7,8 +7,9 @@
  * 带参数的形式（x+c、kx 等）仍回退数值分析。
  */
 
-import { ExprNode, BinaryNode, NumberNode, FunctionNode, VariableNode } from './Ast';
+import { ExprNode, FunctionNode } from './Ast';
 import { Rational } from './Rational';
+import { AffineParameter, parseAffine } from './AffineParameter';
 import { Interval, IntervalSet } from './IntervalSet';
 import {
   AnalysisGridRow,
@@ -62,33 +63,6 @@ function point(x: number, y: number): AnalysisPoint {
 
 function interval(low: number, high: number, direction: string): MonotoneIntervalData {
   return new MonotoneIntervalData(low, high, direction);
-}
-
-/** 识别 x + c；裸 x 返回 0，非有理常数返回 null */
-function affineShift(node: ExprNode): Rational | null {
-  if (node instanceof VariableNode) {
-    return node.name === 'x' ? Rational.zero() : null;
-  }
-  if (!(node instanceof BinaryNode)) {
-    return null;
-  }
-  const leftVariable: boolean = node.left instanceof VariableNode
-    && node.left.name === 'x';
-  const rightVariable: boolean = node.right instanceof VariableNode
-    && node.right.name === 'x';
-  if (leftVariable && node.right instanceof NumberNode) {
-    if (node.operator === '+') {
-      return node.right.value;
-    }
-    if (node.operator === '-') {
-      return node.right.value.negate();
-    }
-    return null;
-  }
-  if (rightVariable && node.left instanceof NumberNode && node.operator === '+') {
-    return node.left.value;
-  }
-  return null;
 }
 
 function numericDefinition(name: string): InverseNumeric | null {
@@ -589,21 +563,118 @@ function buildShifted(name: string, d: InverseDefinition, shift: number): GraphA
   return data;
 }
 
-/** 反三角/双曲/反双曲的解析分析；支持裸 x 与 x + c */
+/** k·x + c（k ≠ 1）的缩放/平移结果；文本由数值字段排版，值域沿用原精确文本 */
+function buildAffine(name: string, d: InverseDefinition, parameter: AffineParameter): GraphAnalysisData | null {
+  const numeric: InverseNumeric | null = numericDefinition(name);
+  const slope: number = parameter.slope.toNumber();
+  const offset: number = parameter.offset.toNumber();
+  if (numeric === null || slope === 0 || !isFinite(slope) || !isFinite(offset)) {
+    return null;
+  }
+  const data: GraphAnalysisData = new GraphAnalysisData();
+  const domainIntervals: Interval[] = [];
+  const baseIntervals: Interval[] = d.domain.getIntervals();
+  for (let i = 0; i < baseIntervals.length; i++) {
+    const intervalValue: Interval = baseIntervals[i];
+    const first: number = (intervalValue.low - offset) / slope;
+    const second: number = (intervalValue.high - offset) / slope;
+    if (slope > 0) {
+      domainIntervals.push(new Interval(first, second,
+        intervalValue.lowClosed, intervalValue.highClosed));
+    } else {
+      domainIntervals.push(new Interval(second, first,
+        intervalValue.highClosed, intervalValue.lowClosed));
+    }
+  }
+  data.domain = new IntervalSet(domainIntervals);
+  data.range = d.range;
+  data.parity = parameter.offset.isZero() ? d.parity : PARITY_NEITHER;
+  data.xIntercepts = [];
+  for (let i = 0; i < numeric.zeros.length; i++) {
+    data.xIntercepts.push((numeric.zeros[i] - offset) / slope);
+  }
+  data.minima = affinePoints(numeric.minima, slope, offset);
+  data.maxima = affinePoints(numeric.maxima, slope, offset);
+  data.inflections = affinePoints(numeric.inflections, slope, offset);
+  data.verticalAsymptotes = [];
+  for (let i = 0; i < d.verticalValues.length; i++) {
+    data.verticalAsymptotes.push((d.verticalValues[i] - offset) / slope);
+  }
+  data.horizontalAsymptotes = d.horizontalValues;
+  data.obliqueAsymptotes = [];
+  data.monotone = affineRows(numeric.monotone, slope, offset);
+  data.monotoneStatus = MONOTONE_STATUS_OK;
+
+  const y: number = evaluateBase(name, offset);
+  if (d.domain.contains(offset) && isFinite(y)) {
+    data.yIntercept = y;
+  }
+
+  const overrides: AnalysisTextOverrides = new AnalysisTextOverrides();
+  overrides.range = d.rangeText;
+  if (data.xIntercepts.length === 0) overrides.xIntercepts = [];
+  if (data.yIntercept === null) overrides.yIntercepts = [];
+  if (data.minima.length === 0) overrides.minima = [];
+  if (data.maxima.length === 0) overrides.maxima = [];
+  if (data.inflections.length === 0) overrides.inflections = [];
+  if (data.verticalAsymptotes.length === 0) overrides.verticalAsymptotes = [];
+  overrides.horizontalAsymptotes = d.horizontalText;
+  overrides.obliqueAsymptotes = [];
+  data.overrides = overrides;
+  return data;
+}
+
+function affinePoints(points: AnalysisPoint[], slope: number, offset: number): AnalysisPoint[] {
+  const result: AnalysisPoint[] = [];
+  for (let i = 0; i < points.length; i++) {
+    result.push(new AnalysisPoint((points[i].x - offset) / slope, points[i].y));
+  }
+  return result;
+}
+
+function flipDirection(direction: string): string {
+  if (direction === MONOTONE_INCREASING) {
+    return MONOTONE_DECREASING;
+  }
+  if (direction === MONOTONE_DECREASING) {
+    return MONOTONE_INCREASING;
+  }
+  return direction;
+}
+
+function affineRows(rows: MonotoneIntervalData[], slope: number, offset: number): MonotoneIntervalData[] {
+  const result: MonotoneIntervalData[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const first: number = (rows[i].low - offset) / slope;
+    const second: number = (rows[i].high - offset) / slope;
+    if (slope > 0) {
+      result.push(new MonotoneIntervalData(first, second, rows[i].direction));
+    } else {
+      result.push(new MonotoneIntervalData(second, first, flipDirection(rows[i].direction)));
+    }
+  }
+  result.sort((left: MonotoneIntervalData, right: MonotoneIntervalData) => left.low - right.low);
+  return result;
+}
+
+/** 反三角/双曲/反双曲的解析分析；支持裸 x、x + c 与 k·x + c */
 export function analyzeInverse(node: ExprNode): GraphAnalysisData | null {
   if (!(node instanceof FunctionNode)) {
     return null;
   }
-  const shift: Rational | null = affineShift(node.argument);
-  if (shift === null) {
+  const parameter: AffineParameter | null = parseAffine(node.argument);
+  if (parameter === null) {
     return null;
   }
   const d: InverseDefinition | null = definition(node.name);
   if (d === null) {
     return null;
   }
-  if (!shift.isZero()) {
-    return buildShifted(node.name, d, shift.toNumber());
+  if (parameter.slope.compare(Rational.one()) !== 0) {
+    return buildAffine(node.name, d, parameter);
+  }
+  if (!parameter.offset.isZero()) {
+    return buildShifted(node.name, d, parameter.offset.toNumber());
   }
   const data: GraphAnalysisData = new GraphAnalysisData();
   data.domain = d.domain;

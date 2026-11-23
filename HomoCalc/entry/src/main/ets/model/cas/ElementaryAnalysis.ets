@@ -5,8 +5,8 @@
  * 极值、渐近线、奇偶性与单调区间；更一般的参数形式仍回退数值分析。
  */
 
-import { ExprNode, BinaryNode, FunctionNode, NumberNode, VariableNode } from './Ast';
-import { Rational } from './Rational';
+import { ExprNode, FunctionNode } from './Ast';
+import { AffineParameter, parseAffine } from './AffineParameter';
 import { Interval, IntervalSet } from './IntervalSet';
 import {
   AnalysisPoint,
@@ -19,33 +19,6 @@ import {
   MONOTONE_DECREASING,
   MONOTONE_STATUS_OK,
 } from './Types';
-
-/** 识别 x + c 中的常数 c；裸 x 返回 0，其它形式返回 null */
-function affineShift(node: ExprNode): Rational | null {
-  if (node instanceof VariableNode) {
-    return node.name === 'x' ? Rational.zero() : null;
-  }
-  if (!(node instanceof BinaryNode)) {
-    return null;
-  }
-  const leftVariable: boolean = node.left instanceof VariableNode
-    && node.left.name === 'x';
-  const rightVariable: boolean = node.right instanceof VariableNode
-    && node.right.name === 'x';
-  if (leftVariable && node.right instanceof NumberNode) {
-    if (node.operator === '+') {
-      return node.right.value;
-    }
-    if (node.operator === '-') {
-      return node.right.value.negate();
-    }
-    return null;
-  }
-  if (rightVariable && node.left instanceof NumberNode && node.operator === '+') {
-    return node.left.value;
-  }
-  return null;
-}
 
 function positiveHalfLine(closedAtZero: boolean): IntervalSet {
   return new IntervalSet([new Interval(0, Number.POSITIVE_INFINITY, closedAtZero, false)]);
@@ -60,12 +33,17 @@ export function analyzeElementary(node: ExprNode): GraphAnalysisData | null {
   if (name !== 'sqrt' && name !== 'ln' && name !== 'log' && name !== 'exp' && name !== 'abs') {
     return null;
   }
-  const shift: Rational | null = affineShift(node.argument);
-  if (shift === null) {
+  const parameter: AffineParameter | null = parseAffine(node.argument);
+  if (parameter === null) {
     return null;
   }
-  const offset: number = shift.toNumber();
-  const lower: number = offset === 0 ? 0 : -offset;
+  const slope: number = parameter.slope.toNumber();
+  const offset: number = parameter.offset.toNumber();
+  if (slope === 0 || !isFinite(slope) || !isFinite(offset)) {
+    return null;
+  }
+  const boundary: number = offset === 0 ? 0 : -offset / slope;
+  const increasing: boolean = slope > 0;
 
   const data: GraphAnalysisData = new GraphAnalysisData();
   const overrides: AnalysisTextOverrides = new AnalysisTextOverrides();
@@ -73,10 +51,12 @@ export function analyzeElementary(node: ExprNode): GraphAnalysisData | null {
   data.monotoneStatus = MONOTONE_STATUS_OK;
 
   if (name === 'sqrt') {
-    data.domain = new IntervalSet([new Interval(lower, Number.POSITIVE_INFINITY, true, false)]);
+    data.domain = new IntervalSet(increasing
+      ? [new Interval(boundary, Number.POSITIVE_INFINITY, true, false)]
+      : [new Interval(Number.NEGATIVE_INFINITY, boundary, false, true)]);
     data.range = positiveHalfLine(true);
-    data.xIntercepts = [lower];
-    data.minima = [new AnalysisPoint(lower, 0)];
+    data.xIntercepts = [boundary];
+    data.minima = [new AnalysisPoint(boundary, 0)];
     data.parity = PARITY_NEITHER;
     if (offset >= 0) {
       data.yIntercept = Math.sqrt(offset);
@@ -84,24 +64,30 @@ export function analyzeElementary(node: ExprNode): GraphAnalysisData | null {
       overrides.yIntercepts = [];
     }
     const rows: MonotoneIntervalData[] = [];
-    rows.push(new MonotoneIntervalData(lower, Number.POSITIVE_INFINITY, MONOTONE_INCREASING));
+    rows.push(new MonotoneIntervalData(increasing ? boundary : Number.NEGATIVE_INFINITY,
+      increasing ? Number.POSITIVE_INFINITY : boundary,
+      increasing ? MONOTONE_INCREASING : MONOTONE_DECREASING));
     data.monotone = rows;
     return data;
   }
 
   if (name === 'ln' || name === 'log') {
-    data.domain = new IntervalSet([new Interval(lower, Number.POSITIVE_INFINITY, false, false)]);
+    data.domain = new IntervalSet(increasing
+      ? [new Interval(boundary, Number.POSITIVE_INFINITY, false, false)]
+      : [new Interval(Number.NEGATIVE_INFINITY, boundary, false, false)]);
     data.range = IntervalSet.all();
-    data.xIntercepts = [1 - offset];
-    data.verticalAsymptotes = [lower];
+    data.xIntercepts = [(1 - offset) / slope];
+    data.verticalAsymptotes = [boundary];
     data.parity = PARITY_NEITHER;
     if (offset > 0) {
-      data.yIntercept = Math.log(offset);
+      data.yIntercept = name === 'log' ? Math.log10(offset) : Math.log(offset);
     } else {
       overrides.yIntercepts = [];
     }
     const rows: MonotoneIntervalData[] = [];
-    rows.push(new MonotoneIntervalData(lower, Number.POSITIVE_INFINITY, MONOTONE_INCREASING));
+    rows.push(new MonotoneIntervalData(increasing ? boundary : Number.NEGATIVE_INFINITY,
+      increasing ? Number.POSITIVE_INFINITY : boundary,
+      increasing ? MONOTONE_INCREASING : MONOTONE_DECREASING));
     data.monotone = rows;
     return data;
   }
@@ -115,7 +101,7 @@ export function analyzeElementary(node: ExprNode): GraphAnalysisData | null {
     overrides.xIntercepts = [];
     const rows: MonotoneIntervalData[] = [];
     rows.push(new MonotoneIntervalData(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY,
-      MONOTONE_INCREASING));
+      increasing ? MONOTONE_INCREASING : MONOTONE_DECREASING));
     data.monotone = rows;
     return data;
   }
@@ -123,13 +109,13 @@ export function analyzeElementary(node: ExprNode): GraphAnalysisData | null {
   // abs
   data.domain = IntervalSet.all();
   data.range = positiveHalfLine(true);
-  data.xIntercepts = [lower];
+  data.xIntercepts = [boundary];
   data.yIntercept = Math.abs(offset);
-  data.minima = [new AnalysisPoint(lower, 0)];
-  data.parity = offset === 0 ? PARITY_EVEN : PARITY_NEITHER;
+  data.minima = [new AnalysisPoint(boundary, 0)];
+  data.parity = parameter.offset.isZero() ? PARITY_EVEN : PARITY_NEITHER;
   const rows: MonotoneIntervalData[] = [];
-  rows.push(new MonotoneIntervalData(Number.NEGATIVE_INFINITY, lower, MONOTONE_DECREASING));
-  rows.push(new MonotoneIntervalData(lower, Number.POSITIVE_INFINITY, MONOTONE_INCREASING));
+  rows.push(new MonotoneIntervalData(Number.NEGATIVE_INFINITY, boundary, MONOTONE_DECREASING));
+  rows.push(new MonotoneIntervalData(boundary, Number.POSITIVE_INFINITY, MONOTONE_INCREASING));
   data.monotone = rows;
   return data;
 }
