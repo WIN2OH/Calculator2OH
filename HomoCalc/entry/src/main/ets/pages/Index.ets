@@ -21,21 +21,14 @@ import { resStr } from '../utils/ResourceText';
 import { DEFAULT_RATE_SOURCE_URL, fetchRatesFrom } from '../utils/CurrencyRateService';
 import { resolveShortcut, isDigitAction } from '../utils/KeyboardShortcuts';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
-import { preferences } from '@kit.ArkData';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { display, window } from '@kit.ArkUI';
-
-const THEME_PREFS_NAME = 'app_settings';
-const KEY_THEME = 'app_theme';
-// 货币汇率：自定义更新源 URL 与上次在线结果的缓存
-const KEY_RATE_SOURCE = 'currency_rate_source';
-const KEY_RATE_CACHE = 'currency_rates_cache';
-const KEY_RATE_UPDATED = 'currency_rates_updated';
-// 页面恢复：上次所在模式 + 转换器类别 + 货币币种对（对齐原版退出重开回到上次页面）
-const KEY_LAST_MODE = 'last_mode';
-const KEY_LAST_UNIT_CATEGORY = 'last_unit_category';
-const KEY_LAST_CURRENCY_FROM = 'last_currency_from';
-const KEY_LAST_CURRENCY_TO = 'last_currency_to';
+import {
+  AppPreferences,
+  AppSettingsData,
+  PersistedUiState,
+  SavedPage
+} from './AppPreferences';
 
 const MODE_STANDARD = 'standard';
 const MODE_SCIENTIFIC = 'scientific';
@@ -182,6 +175,7 @@ struct Index {
   private dateEngine: DateCalcEngine = new DateCalcEngine();
   private currencyEngine: CurrencyConverterEngine = new CurrencyConverterEngine();
 
+  /** 旧版本主题迁移映射已下沉 AppPreferences.normalizeThemeValue，此处仅应用稳定 key */
   private applyColorMode(theme: string): void {
     const appCtx = this.getUIContext().getHostContext()?.getApplicationContext();
     if (!appCtx) return;
@@ -198,34 +192,19 @@ struct Index {
     }
   }
 
-  /** 旧版本 Preferences 以本地化中文文本存储主题，迁移映射为稳定 key（'system' | 'light' | 'dark'） */
-  private normalizeThemeValue(value: string): string {
-    if (value === '深色') return 'dark';
-    if (value === '浅色') return 'light';
-    if (value === '系统') return 'system';
-    return value;
-  }
+  /** 旧版本 Preferences 的主题迁移逻辑见 AppPreferences.normalizeThemeValue */
 
   private async loadThemeSetting(): Promise<void> {
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      const prefs = await preferences.getPreferences(ctx, THEME_PREFS_NAME);
-      const rawTheme = await prefs.get(KEY_THEME, 'system') as string;
-      const theme = this.normalizeThemeValue(rawTheme);
-      if (theme !== rawTheme) {
-        // 旧值迁移后回写，避免下次启动重复迁移
-        await prefs.put(KEY_THEME, theme);
-        await prefs.flush();
-      }
-      this.appTheme = theme;
-      this.applyColorMode(theme);
+      const settings: AppSettingsData = await AppPreferences.loadSettings(ctx);
+      this.appTheme = settings.theme;
+      this.applyColorMode(settings.theme);
 
       // 货币汇率：读取自定义更新源与上次在线缓存
-      this.currencyRateSource = await prefs.get(KEY_RATE_SOURCE, DEFAULT_RATE_SOURCE_URL) as string;
-      const cachedJson = await prefs.get(KEY_RATE_CACHE, '') as string;
-      const cachedUpdated = await prefs.get(KEY_RATE_UPDATED, '') as string;
-      if (cachedJson.length > 0 && cachedUpdated.length > 0) {
-        this.currencyEngine.applyRatesFromJson(cachedJson, cachedUpdated);
+      this.currencyRateSource = settings.rateSource;
+      if (settings.rateCacheJson.length > 0 && settings.rateCacheUpdatedAt.length > 0) {
+        this.currencyEngine.applyRatesFromJson(settings.rateCacheJson, settings.rateCacheUpdatedAt);
         this.syncCurrencyState();
       }
     } catch (err) {
@@ -236,9 +215,7 @@ struct Index {
   private async saveThemeSetting(theme: string): Promise<void> {
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      const prefs = await preferences.getPreferences(ctx, THEME_PREFS_NAME);
-      await prefs.put(KEY_THEME, theme);
-      await prefs.flush();
+      await AppPreferences.saveTheme(ctx, theme);
     } catch (err) {
       console.error(`Failed to save theme setting: ${err}`);
     }
@@ -277,31 +254,27 @@ struct Index {
   private restoreLastPage(): void {
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      const prefs = preferences.getPreferencesSync(ctx, { name: THEME_PREFS_NAME });
-      const savedMode = prefs.getSync(KEY_LAST_MODE, '') as string;
-      const savedCategory = prefs.getSync(KEY_LAST_UNIT_CATEGORY, '') as string;
-      const savedFrom = prefs.getSync(KEY_LAST_CURRENCY_FROM, '') as string;
-      const savedTo = prefs.getSync(KEY_LAST_CURRENCY_TO, '') as string;
+      const saved: SavedPage = AppPreferences.restoreLastPage(ctx);
       // 全部读出后再应用：enterMode 内部会持久化，必须先取值防止自覆盖
       this.restoringPage = true;
       try {
-        const isMainMode = MODE_DESCRIPTORS.some((m: ModeDescriptor): boolean => m.key === savedMode)
-          || savedMode === MODE_CONVERTER || savedMode === MODE_CURRENCY;
+        const isMainMode = MODE_DESCRIPTORS.some((m: ModeDescriptor): boolean => m.key === saved.mode)
+          || saved.mode === MODE_CONVERTER || saved.mode === MODE_CURRENCY;
         if (isMainMode) {
           // enterMode 会做对应模式的引擎状态同步；设置页是临时覆盖层，不持久化
-          this.enterMode(savedMode);
+          this.enterMode(saved.mode);
         }
-        if (savedCategory.length > 0 && UNIT_CATEGORIES.some((c: UnitCategory): boolean => c.key === savedCategory)) {
-          this.unitEngine.selectCategory(savedCategory);
+        if (saved.unitCategory.length > 0 && UNIT_CATEGORIES.some((c: UnitCategory): boolean => c.key === saved.unitCategory)) {
+          this.unitEngine.selectCategory(saved.unitCategory);
           this.syncUnitState();
         }
         let currencyChanged = false;
-        if (findCurrencyByCode(savedFrom) !== undefined) {
-          this.currencyEngine.selectFromCurrency(savedFrom);
+        if (findCurrencyByCode(saved.currencyFrom) !== undefined) {
+          this.currencyEngine.selectFromCurrency(saved.currencyFrom);
           currencyChanged = true;
         }
-        if (findCurrencyByCode(savedTo) !== undefined) {
-          this.currencyEngine.selectToCurrency(savedTo);
+        if (findCurrencyByCode(saved.currencyTo) !== undefined) {
+          this.currencyEngine.selectToCurrency(saved.currencyTo);
           currencyChanged = true;
         }
         if (currencyChanged) {
@@ -323,12 +296,12 @@ struct Index {
     }
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      const prefs = preferences.getPreferencesSync(ctx, { name: THEME_PREFS_NAME });
-      prefs.putSync(KEY_LAST_MODE, this.currentMode);
-      prefs.putSync(KEY_LAST_UNIT_CATEGORY, this.unitCategory);
-      prefs.putSync(KEY_LAST_CURRENCY_FROM, this.fromCurrencyCode);
-      prefs.putSync(KEY_LAST_CURRENCY_TO, this.toCurrencyCode);
-      prefs.flush();
+      const state = new PersistedUiState();
+      state.mode = this.currentMode;
+      state.unitCategory = this.unitCategory;
+      state.currencyFrom = this.fromCurrencyCode;
+      state.currencyTo = this.toCurrencyCode;
+      AppPreferences.persistUiState(ctx, state);
     } catch (err) {
       console.error(`Failed to persist page state: ${err}`);
     }
@@ -1552,10 +1525,7 @@ struct Index {
     this.currencyRateSource = trimmed;
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      preferences.getPreferences(ctx, THEME_PREFS_NAME).then((prefs) => {
-        prefs.put(KEY_RATE_SOURCE, trimmed);
-        prefs.flush();
-      });
+      AppPreferences.saveRateSource(ctx, trimmed);
     } catch (err) {
       console.error(`Failed to save rate source: ${err}`);
     }
@@ -1573,11 +1543,7 @@ struct Index {
         this.syncCurrencyState();
         try {
           const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-          preferences.getPreferences(ctx, THEME_PREFS_NAME).then((prefs) => {
-            prefs.put(KEY_RATE_CACHE, this.currencyEngine.exportRatesJson());
-            prefs.put(KEY_RATE_UPDATED, result.updatedAt);
-            prefs.flush();
-          });
+          AppPreferences.saveRateCache(ctx, this.currencyEngine.exportRatesJson(), result.updatedAt);
         } catch (cacheErr) {
           console.error(`Failed to cache rates: ${cacheErr}`);
         }
