@@ -22,13 +22,13 @@ import { DEFAULT_RATE_SOURCE_URL, fetchRatesFrom } from '../utils/CurrencyRateSe
 import { resolveShortcut, isDigitAction } from '../utils/KeyboardShortcuts';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
-import { display, window } from '@kit.ArkUI';
 import {
   AppPreferences,
   AppSettingsData,
   PersistedUiState,
   SavedPage
 } from './AppPreferences';
+import { WindowTopMostController } from './WindowTopMostController';
 
 const MODE_STANDARD = 'standard';
 const MODE_SCIENTIFIC = 'scientific';
@@ -88,7 +88,7 @@ struct Index {
   @State isDocked: boolean = false;
   @State isUltraWide: boolean = false;
   @State keepOnTop: boolean = false;
-  private savedWindowRect: number[] | null = null;
+  private windowController: WindowTopMostController = new WindowTopMostController();
   @State sidePaneTab: string = 'history';
   @State currentMode: string = MODE_STANDARD;
   @State showSettings: boolean = false;
@@ -1105,35 +1105,10 @@ struct Index {
     this.graphZoomRequest = direction + '-' + this.graphZoomSeq.toString();
   }
 
-  // 置顶简洁模式：窗口缩为屏幕最长边 1/5 的正方形并移至右上角，且窗口置顶；退出时恢复原尺寸、位置和层级
+  /** 置顶窗口的 resize/move/topmost/标题栏控制见 WindowTopMostController.apply */
   private applyKeepOnTopWindow(): void {
-    window.getLastWindow(this.getUIContext().getHostContext()).then(async (win: window.Window) => {
-      if (this.keepOnTop) {
-        const props = win.getWindowProperties();
-        this.savedWindowRect = [props.windowRect.left, props.windowRect.top, props.windowRect.width, props.windowRect.height];
-        const disp = display.getDefaultDisplaySync();
-        const size = Math.floor(Math.max(disp.width, disp.height) / 5);
-        await win.resize(size, size);
-        // resize 可能被系统最小窗口限制钳制，按实际尺寸计算右上角位置，避免溢出屏幕
-        const rect = win.getWindowProperties().windowRect;
-        const margin = Math.floor(rect.width * 0.06);
-        await win.moveWindowTo(disp.width - rect.width - margin, margin);
-        await win.setWindowTopmost(true).catch((_err: Error) => {
-          // 无 WINDOW_TOPMOST 权限或不支持置顶的设备上忽略，保持窗口操作其余效果
-        });
-        // 简洁模式标题栏系统按钮只保留关闭（对齐 Windows 简洁窗口）
-        win.setWindowTitleButtonVisible(false, false, true);
-      } else if (this.savedWindowRect !== null) {
-        const rect = this.savedWindowRect;
-        this.savedWindowRect = null;
-        await win.setWindowTopmost(false).catch((_err: Error) => {});
-        win.setWindowTitleButtonVisible(true, true, true);
-        await win.resize(rect[2], rect[3]);
-        await win.moveWindowTo(rect[0], rect[1]);
-      }
-    }).catch((_err: Error) => {
-      // 窗口操作不可用（如全屏设备）时仅保留应用内简洁布局
-    });
+    const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    this.windowController.apply(ctx, this.keepOnTop);
   }
 
   private clearHistory(): void {
