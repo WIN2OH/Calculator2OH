@@ -1,7 +1,7 @@
 /**
  * 高次多项式参数的 ln/log/exp 分析（P1 参数扩展）。
  *
- * 覆盖 ln(g)、log(g)、exp(g)（g 为 3–8 次有理系数多项式）：
+ * 覆盖 ln(g)、log(g)、exp(g)（g 为 3–40 次有理系数多项式）：
  * 用实根隔离得到 g 的定义域/零点/垂直渐近线，用 g′ 的实根给出极值与
  * 单调区间；根隔离不完整或次数过高时返回 null，由数值 provider 兜底。
  */
@@ -26,7 +26,7 @@ import {
 } from './Types';
 
 const MIN_DEGREE: number = 3;
-const MAX_DEGREE: number = 8;
+const MAX_DEGREE: number = 40;
 const MAX_MONOTONE: number = 12;
 const SIGN_EPSILON: number = 1e-9;
 

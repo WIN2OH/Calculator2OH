@@ -58,8 +58,9 @@ Implemented:
   polynomial like terms and applies domain-preserving identities; `TrigAnalysis` gives periodic
   families for sin/cos/tan and sec/csc/cot, including kx+φ phase shifts with exact π-fraction families;
   `ElementaryAnalysis` covers sqrt/ln/log/exp/abs for kx+c, `LogExpAnalysis` handles
-  quadratic arguments of ln/log/exp, `HighDegreeLogExpAnalysis` handles degree 3–8 polynomial
-  arguments, `CompositeLogExpAnalysis` covers ln/log/exp of abs(x) and ln/log of sin/cos,
+  quadratic arguments of ln/log/exp, `HighDegreeLogExpAnalysis` handles degree 3–40 polynomial
+  arguments, `CompositeLogExpAnalysis` covers ln/log/exp of abs(kx+c) and ln/log/exp of
+  bare sin(x)/cos(x),
   `InverseAnalysis` covers inverse trig, hyperbolic and
   inverse-hyperbolic functions with bare x or x+c, `RadicalAnalysis` covers sqrt(ax²+bx+c),
   `HigherRadicalAnalysis` covers sqrt of degree 3–40 polynomials, and `ParityAnalysis` derives
@@ -80,15 +81,16 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 32 suites, 325 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 33 suites, 330 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
 for rational functions, sqrt of degree ≤40, elementary sqrt/log/exp/abs with kx+c, quadratic
-and degree 3–8 polynomial ln/log/exp, ln/log of sin/cos and ln/log/exp of abs(x), inverse trig/hyperbolic
+and degree 3–40 polynomial ln/log/exp, ln/log/exp of abs(kx+c), ln/log/exp of bare sin(x)/cos(x),
+inverse trig/hyperbolic
 functions with x+c, structural parity for general expressions,
-and sin/cos/tan plus sec/csc/cot with kx+φ (integer k, exact π-fraction φ); exp of sin/cos and
-general nested compositions still fall back to sampling. The shared
+and sin/cos/tan plus sec/csc/cot with kx+φ (integer k, exact π-fraction φ); general nested
+compositions (e.g. exp(sin x + 1), ln(cos(2x))) still fall back to sampling. The shared
 `model/cas/Limit.ets` engine proves limits for rational functions, elementary functions and common
 composites (exp/ln/sqrt, exponential decay × polynomial, log/polynomial, exp/polynomial), returns
 `unknown` for uncovered forms instead of sampling, and backs horizontal asymptotes plus the rational

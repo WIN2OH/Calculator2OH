@@ -380,8 +380,8 @@ export class GraphAnalysisResult {
 | 组合周期 | 完成（简单组合） | `PeriodicityAnalysis.ets`：sin/cos 和差按频率 gcd、sin/cos 乘积按和差化积频率、tan/cot 与混合组合按 π 周期；`sin(x)+cos(x)` → 2π，`sin(2x)+cos(4x)` → π，`sin(x)cos(x)` → π，`tan(2x)+tan(4x)` → π/2；无法识别返回 null |
 | 错误分类/TooComplex 位掩码 | 完成（首条切片） | `symbolic` provider 对非 x 变量返回 `variable_not_x`、不等式/非前缀方程返回 `not_supported`；`GraphAnalysisData.tooComplex` 使用 KeyGraphFeaturesFlag 位掩码，预算失败置全量位，`AnalysisPresenter` 生成特性名单并由面板展示；7 语言补 `graph_analysis_error_variable_not_x` 与 `graph_analysis_too_complex_features` |
 | P1 参数扩展 `k·x+c` | 完成（初等/反函数） | `AffineParameter.ets` 统一识别 x、kx、x+c、kx+c、常数倍/除法；`ElementaryAnalysis` 支持 sqrt/ln/log/exp/abs 的斜率与反射（定义域、零点、截距、极值、单调方向）；`InverseAnalysis` 对 18 个反三角/双曲/反双曲函数做定义域/零点/极值/渐近线/单调区间的仿射变换 |
-| P1 高次 ln/log/exp | 完成（3–8 次多项式） | `HighDegreeLogExpAnalysis.ets`：实根隔离给出 ln/log 定义域、零点、垂直渐近线；g′ 实根给出极值与单调区间；exp 按首项符号/奇偶次数给出值域与水平渐近线；`ln(x^3+1)`、`ln(1-x^4)`、`exp(x^3-3x)`、`exp(±x^4+1)` 已覆盖；更高次/嵌套复合仍回退数值 |
-| P1 复合 ln/log/exp | 完成（abs/sin/cos） | `CompositeLogExpAnalysis.ets`：`ln(abs x)`/`log(abs x)` 定义域 x≠0、值域 ℝ、零点 ±1、垂直 x=0、偶函数；`exp(abs x)` 值域 [1,∞)、极小 (0,1)、偶函数；`ln/log(sin x)` 与 `ln/log(cos x)` 给出周期族定义域、(-∞,0] 值域、零点、极大值、垂直渐近线与单调区间；`exp(sin x)`、`exp(cos x)` 及一般嵌套仍回退数值 |
+| P1 高次 ln/log/exp | 完成（3–40 次多项式） | `HighDegreeLogExpAnalysis.ets`：实根隔离给出 ln/log 定义域、零点、垂直渐近线；g′ 实根给出极值与单调区间；exp 按首项符号/奇偶次数给出值域与水平渐近线；`ln(x^3+1)`、`ln(1-x^4)`、`exp(x^3-3x)`、`exp(±x^4+1)` 已覆盖；根隔离不完整时回退数值 |
+| P1 复合 ln/log/exp | 完成（abs/sin/cos） | `CompositeLogExpAnalysis.ets`：`ln/log/exp(abs(kx+c))` 精确仿射变换（拐点 x₀=−c/k、零点 (±1−c)/k、单调方向随 k 翻转）；`ln/log(sin x)`、`ln/log(cos x)` 给出周期族定义域、(-∞,0] 值域、零点、极大值、垂直渐近线与单调区间；`exp(sin x)`、`exp(cos x)` 值域 [1/e, e]、极值族与单调区间；一般嵌套（如 `exp(sin x + 1)`、`ln(cos(2x))`）仍回退数值 |
 | 二次根式分析 `sqrt(ax²+bx+c)` | 完成 | `RadicalAnalysis.ets` + `CasRadicalAnalysis.test.ets`：按判别式与顶点给出定义域、值域、零点、极小/极大、单调区间与奇偶性；`sqrt(x²+1)` → 定义域 ℝ、值域 `y ≥ 1`、极小 `(0,1)`；`sqrt(1-x²)` → 定义域 `[-1,1]`、值域 `[0,1]`、极大 `(0,1)` |
 | 三次至四十次根式分析 `sqrt(高次多项式)` | 完成（3–40 次） | `HigherRadicalAnalysis.ets` + `CasCubicRadical.test.ets`：实根构造定义域，导函数实根给出极值，临界值与无穷远方向共同确定值域；`sqrt(x³)`、`sqrt(x³-x)`、`sqrt(x⁴+1)`、`sqrt(1-x⁴)`、`sqrt(x⁹)`、`sqrt(x¹⁰+1)` 均覆盖 |
 | 一般表达式结构奇偶性 | 完成 | `ParityAnalysis.ets`：按 AST 组合和/差/积/商/整数幂及已知函数奇偶性判定；`sin(x)*x` 偶、`sin(x)+x` 奇、`sin(x)+x²` 非奇非偶、`cos(x)/x` 奇 |
@@ -444,7 +444,7 @@ export class GraphAnalysisResult {
 ## 10. 建议的下一步（可直接开工）
 
 0. 基线已合入精度对齐分支（`cf21124`）：`Decimal.ets`、15 位显示策略与 `ProgrammerEngine` 的 BigInt 可直接复用；先跑 `lint + build` 锁住基线。
-1. ✅ 已完成 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets`，`node HomoCalc/tools/run-tests.mjs` 当时 173/173（当前 325/325）。
+1. ✅ 已完成 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets`，`node HomoCalc/tools/run-tests.mjs` 当时 173/173（当前 330/330）。
 2. ✅ 已完成解析器与求值器：`Ast.ets`、`Parser.ets`、`Evaluator.ets`；`FunctionPlotterEngine` 同步支持 sec/csc/cot、反三角、双曲，图形键盘不再插入无法解析的表达式。
 3. ✅ 已完成 provider 抽象：`AnalysisProvider.ets` + `NumericAnalysisProvider.ets` + `pages/AnalysisPresenter.ets`，`GraphingView` 已切换到统一接口且面板输出不变（M0-6）。
 4. ✅ 已完成格式化复用（M0-7）：`model/cas/Format.ets` 统一数值文本规则，`CalculatorEngine` 与 `AnalysisPresenter` 复用 `Decimal` 的 15 位显示策略；面板采样值用 6 位有效数字并保留近零吸附。

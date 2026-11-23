@@ -8,6 +8,18 @@ import {
 } from '../main/ets/model/cas/Types';
 import { SymbolicAnalysisProvider } from '../main/ets/model/cas/SymbolicAnalysisProvider';
 
+function overrideDomain(data: ReturnType<SymbolicAnalysisProvider['analyze']>): string {
+  return data.overrides === null ? '' : data.overrides.domain;
+}
+
+function overrideRange(data: ReturnType<SymbolicAnalysisProvider['analyze']>): string {
+  return data.overrides === null ? '' : data.overrides.range;
+}
+
+function closeTo(value: number, expected: number, tolerance: number): boolean {
+  return Math.abs(value - expected) <= tolerance;
+}
+
 export default function casCompositeLogExpTest() {
   const provider = new SymbolicAnalysisProvider();
 
@@ -69,6 +81,54 @@ export default function casCompositeLogExpTest() {
       expect(expSin.overrides === null || expSin.overrides.domain.length === 0).assertTrue();
       const general = provider.analyze('ln(sin(x) + 1)', new AnalysisOptions());
       expect(general.overrides === null || general.overrides.domain.length === 0).assertTrue();
+    });
+
+    it('analyzes ln(abs(2x - 1)) with affine argument', 0, () => {
+      const data = provider.analyze('ln(abs(2x - 1))', new AnalysisOptions());
+      expect(overrideDomain(data)).assertEqual('x ≠ 1/2');
+      expect(overrideRange(data)).assertEqual('ℝ');
+      expect(data.parity).assertEqual(PARITY_NEITHER);
+      expect(data.xIntercepts.length).assertEqual(2);
+      expect(closeTo(data.xIntercepts[0], 0, 1e-9)).assertTrue();
+      expect(closeTo(data.xIntercepts[1], 1, 1e-9)).assertTrue();
+      expect(data.monotone[0].direction).assertEqual(MONOTONE_DECREASING);
+      expect(data.monotone[1].direction).assertEqual(MONOTONE_INCREASING);
+      expect(closeTo(data.monotone[0].high, 0.5, 1e-9)).assertTrue();
+    });
+
+    it('analyzes exp(abs(x + 2)) with shifted kink', 0, () => {
+      const data = provider.analyze('exp(abs(x + 2))', new AnalysisOptions());
+      expect(overrideRange(data)).assertEqual('[1, ∞)');
+      expect(data.minima.length).assertEqual(1);
+      expect(closeTo(data.minima[0].x, -2, 1e-9)).assertTrue();
+      expect(data.minima[0].y).assertEqual(1);
+      expect(data.parity).assertEqual(PARITY_NEITHER);
+      expect(data.monotone[0].direction).assertEqual(MONOTONE_DECREASING);
+      expect(data.monotone[1].direction).assertEqual(MONOTONE_INCREASING);
+    });
+
+    it('flips monotone direction for exp(abs(-x))', 0, () => {
+      const data = provider.analyze('exp(abs(-x))', new AnalysisOptions());
+      expect(data.minima.length).assertEqual(1);
+      expect(closeTo(data.minima[0].x, 0, 1e-9)).assertTrue();
+      expect(data.monotone[0].direction).assertEqual(MONOTONE_INCREASING);
+      expect(data.monotone[1].direction).assertEqual(MONOTONE_DECREASING);
+    });
+
+    it('analyzes exp(sin(x)) periodic family', 0, () => {
+      const data = provider.analyze('exp(sin(x))', new AnalysisOptions());
+      expect(overrideRange(data)).assertEqual('[1/e, e]');
+      expect(data.parity).assertEqual(PARITY_NEITHER);
+      expect(data.overrides === null ? '' : data.overrides.periodicity).assertEqual('2π');
+      expect(data.yIntercept === null ? -1 : data.yIntercept).assertEqual(1);
+    });
+
+    it('analyzes exp(cos(x)) periodic family', 0, () => {
+      const data = provider.analyze('exp(cos(x))', new AnalysisOptions());
+      expect(overrideRange(data)).assertEqual('[1/e, e]');
+      expect(data.parity).assertEqual(PARITY_EVEN);
+      expect(data.overrides === null ? '' : data.overrides.periodicity).assertEqual('2π');
+      expect(data.yIntercept === null ? -1 : data.yIntercept).assertEqual(Math.E);
     });
   });
 }

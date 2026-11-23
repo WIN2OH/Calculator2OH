@@ -243,8 +243,8 @@ function shiftedFamily(q: Rational, a: number, slope: number): string {
   return familyText(a * denominator, phaseNumerator(q), denominator * slope);
 }
 
-/** π(an₁ + b)/d 的文本；自动约分并省略不必要的括号 */
-function familyText(a: number, b: number, d: number): string {
+/** π(an₁ + b)/d 的文本；自动约分并省略不必要的括号（供复合模块复用） */
+export function familyText(a: number, b: number, d: number): string {
   let numeratorA: number = a;
   let numeratorB: number = b;
   let denominator: number = d;
@@ -278,7 +278,8 @@ function familyText(a: number, b: number, d: number): string {
   return 'π(' + expression + ')/' + denominator.toString();
 }
 
-function periodText(slope: number, tan: boolean): string {
+/** sin/cos 周期 2π/k、tan 周期 π/k 的文本（供复合模块复用） */
+export function periodText(slope: number, tan: boolean): string {
   let numerator: number = tan ? 1 : 2;
   let denominator: number = slope;
   const divisor: number = gcd(numerator, denominator);
