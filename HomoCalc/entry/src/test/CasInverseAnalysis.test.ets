@@ -109,5 +109,63 @@ export default function casInverseAnalysisTest() {
       expect(asechOverrides === null ? '' : asechOverrides.verticalAsymptotes === null ? ''
         : asechOverrides.verticalAsymptotes[0]).assertEqual('x = 0');
     });
+
+    it('analyzes asin(x + 1) with a shifted domain', 0, () => {
+      const data = provider.analyze('asin(x + 1)', new AnalysisOptions());
+      expect(data.domain === null ? -1 : data.domain.intervalCount()).assertEqual(1);
+      expect(data.domain === null ? false : data.domain.contains(-1)).assertTrue();
+      expect(data.domain === null ? true : data.domain.contains(1)).assertFalse();
+      expect(data.xIntercepts.length).assertEqual(1);
+      expect(data.xIntercepts[0]).assertEqual(-1);
+      expect(data.yIntercept === null ? 0 : Math.abs(data.yIntercept - Math.PI / 2) < 1e-9)
+        .assertTrue();
+      expect(data.parity).assertEqual('neither');
+      expect(data.minima.length).assertEqual(1);
+      expect(data.minima[0].x).assertEqual(-2);
+      expect(data.maxima.length).assertEqual(1);
+      expect(data.maxima[0].x).assertEqual(0);
+      expect(data.monotone.length).assertEqual(1);
+      expect(data.monotone[0].low).assertEqual(-2);
+      expect(data.monotone[0].high).assertEqual(0);
+    });
+
+    it('analyzes atan(x - 1) and acosh(x - 1)', 0, () => {
+      const tangent = provider.analyze('atan(x - 1)', new AnalysisOptions());
+      expect(tangent.domain === null ? false : tangent.domain.isAll()).assertTrue();
+      expect(tangent.parity).assertEqual('neither');
+      expect(tangent.yIntercept === null ? 0 : Math.abs(tangent.yIntercept + Math.PI / 4) < 1e-9)
+        .assertTrue();
+      expect(tangent.horizontalAsymptotes === null ? -1 : tangent.horizontalAsymptotes.length)
+        .assertEqual(2);
+
+      const hyperbolic = provider.analyze('acosh(x - 1)', new AnalysisOptions());
+      expect(hyperbolic.domain === null ? false : hyperbolic.domain.contains(2)).assertTrue();
+      expect(hyperbolic.domain === null ? true : hyperbolic.domain.contains(0)).assertFalse();
+      expect(hyperbolic.xIntercepts.length).assertEqual(1);
+      expect(hyperbolic.xIntercepts[0]).assertEqual(2);
+      expect(hyperbolic.yIntercept === null).assertTrue();
+      expect(hyperbolic.minima.length).assertEqual(1);
+      expect(hyperbolic.minima[0].x).assertEqual(2);
+    });
+
+    it('analyzes asec(x + 2) and atanh(x - 1)', 0, () => {
+      const secant = provider.analyze('asec(x + 2)', new AnalysisOptions());
+      expect(secant.domain === null ? -1 : secant.domain.intervalCount()).assertEqual(2);
+      expect(secant.domain === null ? false : secant.domain.contains(-4)).assertTrue();
+      expect(secant.domain === null ? true : secant.domain.contains(-2)).assertFalse();
+      expect(secant.xIntercepts.length).assertEqual(1);
+      expect(secant.xIntercepts[0]).assertEqual(-1);
+      expect(secant.yIntercept === null ? 0 : Math.abs(secant.yIntercept - Math.PI / 3) < 1e-9)
+        .assertTrue();
+
+      const atanh = provider.analyze('atanh(x - 1)', new AnalysisOptions());
+      expect(atanh.domain === null ? -1 : atanh.domain.intervalCount()).assertEqual(1);
+      expect(atanh.domain === null ? false : atanh.domain.contains(1)).assertTrue();
+      expect(atanh.domain === null ? true : atanh.domain.contains(0)).assertFalse();
+      expect(atanh.xIntercepts.length).assertEqual(1);
+      expect(atanh.xIntercepts[0]).assertEqual(1);
+      expect(atanh.verticalAsymptotes.length).assertEqual(2);
+      expect(atanh.yIntercept === null).assertTrue();
+    });
   });
 }

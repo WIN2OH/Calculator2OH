@@ -7,12 +7,15 @@
  * 带参数的形式（x+c、kx 等）仍回退数值分析。
  */
 
-import { ExprNode, FunctionNode, VariableNode } from './Ast';
+import { ExprNode, BinaryNode, NumberNode, FunctionNode, VariableNode } from './Ast';
+import { Rational } from './Rational';
 import { Interval, IntervalSet } from './IntervalSet';
 import {
   AnalysisGridRow,
+  AnalysisPoint,
   AnalysisTextOverrides,
   GraphAnalysisData,
+  MonotoneIntervalData,
   PARITY_EVEN,
   PARITY_ODD,
   PARITY_NEITHER,
@@ -42,6 +45,158 @@ class InverseDefinition {
 
 function row(interval: string, direction: string): AnalysisGridRow {
   return new AnalysisGridRow(interval, direction);
+}
+
+/** 平移所需的数值形状（文本仍由 InverseDefinition 提供） */
+class InverseNumeric {
+  zeros: number[] = [];
+  minima: AnalysisPoint[] = [];
+  maxima: AnalysisPoint[] = [];
+  inflections: AnalysisPoint[] = [];
+  monotone: MonotoneIntervalData[] = [];
+}
+
+function point(x: number, y: number): AnalysisPoint {
+  return new AnalysisPoint(x, y);
+}
+
+function interval(low: number, high: number, direction: string): MonotoneIntervalData {
+  return new MonotoneIntervalData(low, high, direction);
+}
+
+/** 识别 x + c；裸 x 返回 0，非有理常数返回 null */
+function affineShift(node: ExprNode): Rational | null {
+  if (node instanceof VariableNode) {
+    return node.name === 'x' ? Rational.zero() : null;
+  }
+  if (!(node instanceof BinaryNode)) {
+    return null;
+  }
+  const leftVariable: boolean = node.left instanceof VariableNode
+    && node.left.name === 'x';
+  const rightVariable: boolean = node.right instanceof VariableNode
+    && node.right.name === 'x';
+  if (leftVariable && node.right instanceof NumberNode) {
+    if (node.operator === '+') {
+      return node.right.value;
+    }
+    if (node.operator === '-') {
+      return node.right.value.negate();
+    }
+    return null;
+  }
+  if (rightVariable && node.left instanceof NumberNode && node.operator === '+') {
+    return node.left.value;
+  }
+  return null;
+}
+
+function numericDefinition(name: string): InverseNumeric | null {
+  const n: InverseNumeric = new InverseNumeric();
+  if (name === 'asin') {
+    n.zeros = [0];
+    n.minima = [point(-1, -Math.PI / 2)];
+    n.maxima = [point(1, Math.PI / 2)];
+    n.inflections = [point(0, 0)];
+    n.monotone = [interval(-1, 1, MONOTONE_INCREASING)];
+    return n;
+  }
+  if (name === 'acos') {
+    n.zeros = [1];
+    n.minima = [point(1, 0)];
+    n.maxima = [point(-1, Math.PI)];
+    n.inflections = [point(0, Math.PI / 2)];
+    n.monotone = [interval(-1, 1, MONOTONE_DECREASING)];
+    return n;
+  }
+  if (name === 'atan') {
+    n.zeros = [0];
+    n.inflections = [point(0, 0)];
+    n.monotone = [interval(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY,
+      MONOTONE_INCREASING)];
+    return n;
+  }
+  if (name === 'acot') {
+    n.inflections = [point(0, Math.PI / 2)];
+    n.monotone = [interval(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY,
+      MONOTONE_DECREASING)];
+    return n;
+  }
+  if (name === 'asec') {
+    n.zeros = [1];
+    n.minima = [point(1, 0)];
+    n.maxima = [point(-1, Math.PI)];
+    n.monotone = [
+      interval(Number.NEGATIVE_INFINITY, -1, MONOTONE_INCREASING),
+      interval(1, Number.POSITIVE_INFINITY, MONOTONE_INCREASING),
+    ];
+    return n;
+  }
+  if (name === 'acsc') {
+    n.minima = [point(1, Math.PI / 2)];
+    n.maxima = [point(-1, -Math.PI / 2)];
+    n.monotone = [
+      interval(Number.NEGATIVE_INFINITY, -1, MONOTONE_DECREASING),
+      interval(1, Number.POSITIVE_INFINITY, MONOTONE_DECREASING),
+    ];
+    return n;
+  }
+  if (name === 'sinh' || name === 'tanh' || name === 'asinh') {
+    n.zeros = [0];
+    n.inflections = [point(0, 0)];
+    n.monotone = [interval(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY,
+      MONOTONE_INCREASING)];
+    return n;
+  }
+  if (name === 'cosh') {
+    n.minima = [point(0, 1)];
+    n.monotone = [
+      interval(Number.NEGATIVE_INFINITY, 0, MONOTONE_DECREASING),
+      interval(0, Number.POSITIVE_INFINITY, MONOTONE_INCREASING),
+    ];
+    return n;
+  }
+  if (name === 'coth' || name === 'csch' || name === 'acsch') {
+    n.monotone = [
+      interval(Number.NEGATIVE_INFINITY, 0, MONOTONE_DECREASING),
+      interval(0, Number.POSITIVE_INFINITY, MONOTONE_DECREASING),
+    ];
+    return n;
+  }
+  if (name === 'sech') {
+    n.maxima = [point(0, 1)];
+    n.monotone = [
+      interval(Number.NEGATIVE_INFINITY, 0, MONOTONE_INCREASING),
+      interval(0, Number.POSITIVE_INFINITY, MONOTONE_DECREASING),
+    ];
+    return n;
+  }
+  if (name === 'acosh') {
+    n.zeros = [1];
+    n.minima = [point(1, 0)];
+    n.monotone = [interval(1, Number.POSITIVE_INFINITY, MONOTONE_INCREASING)];
+    return n;
+  }
+  if (name === 'atanh') {
+    n.zeros = [0];
+    n.inflections = [point(0, 0)];
+    n.monotone = [interval(-1, 1, MONOTONE_INCREASING)];
+    return n;
+  }
+  if (name === 'acoth') {
+    n.monotone = [
+      interval(Number.NEGATIVE_INFINITY, -1, MONOTONE_DECREASING),
+      interval(1, Number.POSITIVE_INFINITY, MONOTONE_DECREASING),
+    ];
+    return n;
+  }
+  if (name === 'asech') {
+    n.zeros = [1];
+    n.minima = [point(1, 0)];
+    n.monotone = [interval(0, 1, MONOTONE_DECREASING)];
+    return n;
+  }
+  return null;
 }
 
 function definition(name: string): InverseDefinition | null {
@@ -326,17 +481,129 @@ function definition(name: string): InverseDefinition | null {
   return null;
 }
 
-/** 仅裸 x 走解析路径；带参数形式回退数值 provider */
+function shiftDomain(domain: IntervalSet, shift: number): IntervalSet {
+  const intervals: Interval[] = domain.getIntervals();
+  const shifted: Interval[] = [];
+  for (let i = 0; i < intervals.length; i++) {
+    const intervalValue: Interval = intervals[i];
+    shifted.push(new Interval(intervalValue.low - shift, intervalValue.high - shift,
+      intervalValue.lowClosed, intervalValue.highClosed));
+  }
+  return new IntervalSet(shifted);
+}
+
+function shiftPoints(points: AnalysisPoint[], shift: number): AnalysisPoint[] {
+  const result: AnalysisPoint[] = [];
+  for (let i = 0; i < points.length; i++) {
+    result.push(new AnalysisPoint(points[i].x - shift, points[i].y));
+  }
+  return result;
+}
+
+function shiftRows(rows: MonotoneIntervalData[], shift: number): MonotoneIntervalData[] {
+  const result: MonotoneIntervalData[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    result.push(new MonotoneIntervalData(rows[i].low - shift, rows[i].high - shift,
+      rows[i].direction));
+  }
+  return result;
+}
+
+/** 在自变量取 value 时求原函数值；定义域外返回 NaN */
+function evaluateBase(name: string, value: number): number {
+  if (name === 'asin') {
+    return Math.abs(value) <= 1 ? Math.asin(value) : NaN;
+  }
+  if (name === 'acos') {
+    return Math.abs(value) <= 1 ? Math.acos(value) : NaN;
+  }
+  if (name === 'atan') {
+    return Math.atan(value);
+  }
+  if (name === 'acot') {
+    return Math.PI / 2 - Math.atan(value);
+  }
+  if (name === 'asec') {
+    return Math.abs(value) >= 1 ? Math.acos(1 / value) : NaN;
+  }
+  if (name === 'acsc') {
+    return Math.abs(value) >= 1 ? Math.asin(1 / value) : NaN;
+  }
+  if (name === 'sinh') return Math.sinh(value);
+  if (name === 'cosh') return Math.cosh(value);
+  if (name === 'tanh') return Math.tanh(value);
+  if (name === 'coth') return value === 0 ? NaN : 1 / Math.tanh(value);
+  if (name === 'sech') return 1 / Math.cosh(value);
+  if (name === 'csch') return value === 0 ? NaN : 1 / Math.sinh(value);
+  if (name === 'asinh') return Math.asinh(value);
+  if (name === 'acosh') return value >= 1 ? Math.acosh(value) : NaN;
+  if (name === 'atanh') return Math.abs(value) < 1 ? Math.atanh(value) : NaN;
+  if (name === 'acoth') return Math.abs(value) > 1 ? Math.atanh(1 / value) : NaN;
+  if (name === 'asech') return value > 0 && value <= 1 ? Math.acosh(1 / value) : NaN;
+  if (name === 'acsch') return value === 0 ? NaN : Math.asinh(1 / value);
+  return NaN;
+}
+
+/** x + c（c ≠ 0）的平移结果；文本由数值字段排版，值域沿用原精确文本 */
+function buildShifted(name: string, d: InverseDefinition, shift: number): GraphAnalysisData | null {
+  const numeric: InverseNumeric | null = numericDefinition(name);
+  if (numeric === null) {
+    return null;
+  }
+  const data: GraphAnalysisData = new GraphAnalysisData();
+  data.domain = shiftDomain(d.domain, shift);
+  data.range = d.range;
+  data.parity = PARITY_NEITHER;
+  data.xIntercepts = [];
+  for (let i = 0; i < numeric.zeros.length; i++) {
+    data.xIntercepts.push(numeric.zeros[i] - shift);
+  }
+  data.minima = shiftPoints(numeric.minima, shift);
+  data.maxima = shiftPoints(numeric.maxima, shift);
+  data.inflections = shiftPoints(numeric.inflections, shift);
+  data.verticalAsymptotes = [];
+  for (let i = 0; i < d.verticalValues.length; i++) {
+    data.verticalAsymptotes.push(d.verticalValues[i] - shift);
+  }
+  data.horizontalAsymptotes = d.horizontalValues;
+  data.obliqueAsymptotes = [];
+  data.monotone = shiftRows(numeric.monotone, shift);
+  data.monotoneStatus = MONOTONE_STATUS_OK;
+
+  const y: number = evaluateBase(name, shift);
+  if (d.domain.contains(shift) && isFinite(y)) {
+    data.yIntercept = y;
+  }
+
+  const overrides: AnalysisTextOverrides = new AnalysisTextOverrides();
+  overrides.range = d.rangeText;
+  if (data.xIntercepts.length === 0) overrides.xIntercepts = [];
+  if (data.yIntercept === null) overrides.yIntercepts = [];
+  if (data.minima.length === 0) overrides.minima = [];
+  if (data.maxima.length === 0) overrides.maxima = [];
+  if (data.inflections.length === 0) overrides.inflections = [];
+  if (data.verticalAsymptotes.length === 0) overrides.verticalAsymptotes = [];
+  overrides.horizontalAsymptotes = d.horizontalText;
+  overrides.obliqueAsymptotes = [];
+  data.overrides = overrides;
+  return data;
+}
+
+/** 反三角/双曲/反双曲的解析分析；支持裸 x 与 x + c */
 export function analyzeInverse(node: ExprNode): GraphAnalysisData | null {
   if (!(node instanceof FunctionNode)) {
     return null;
   }
-  if (!(node.argument instanceof VariableNode) || node.argument.name !== 'x') {
+  const shift: Rational | null = affineShift(node.argument);
+  if (shift === null) {
     return null;
   }
   const d: InverseDefinition | null = definition(node.name);
   if (d === null) {
     return null;
+  }
+  if (!shift.isZero()) {
+    return buildShifted(node.name, d, shift.toNumber());
   }
   const data: GraphAnalysisData = new GraphAnalysisData();
   data.domain = d.domain;

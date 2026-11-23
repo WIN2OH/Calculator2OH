@@ -372,7 +372,7 @@ export class GraphAnalysisResult {
 | 三角分析（sin/cos/tan/sec/csc/cot） | 完成（整数倍/裸 x/相位平移） | `TrigAnalysis.ets` + `AnalysisTextOverrides`：六个三角函数支持 `kx + φ`（k=1..12，φ 为精确 π 分数）；`sin/cos/tan` 与 `sec/csc/cot` 的零点/极值/渐近线/单调区间按相位族平移，周期族文本（`x = πn₁/k`、`π(4n₁ + 1)/(2k)` 等）、周期条目与奇偶性 |
 | 初等函数分析（sqrt/ln/log/exp/abs） | 完成（裸 x 与 x+c） | `ElementaryAnalysis.ets`：`sqrt(x+1)` 定义域 `x ≥ -1`、值域 `y ≥ 0`、零点/极小值 `(-1,0)`；`ln(x-1)` 定义域 `x > 1`、垂直渐近线 `x = 1`；`exp(x+1)`、`abs(x-2)` 同样走符号路径 |
 | 二次参数 `ln/log/exp` | 完成 | `LogExpAnalysis.ets`：按判别式/顶点给出定义域、值域、零点、极值、垂直/水平渐近线、奇偶性与单调区间；`ln(x²+1)` → 定义域 ℝ、值域 `y ≥ 0`、极小 `(0,0)`；`ln(1-x²)` → 定义域 `[-1,1]`、值域 `(-∞,0]`、极大 `(0,0)`；`exp(x²)` → 值域 `[1,∞)`，`exp(-x²)` → 值域 `(0,1]`、水平渐近线 `y=0` |
-| 反三角/双曲/反双曲（裸 x） | 完成 | `InverseAnalysis.ets`：18 个函数（asin/acos/atan/asec/acsc/acot、sinh/cosh/tanh/sech/csch/coth、asinh/acosh/atanh/asech/acsch/acoth）的定义域、值域、零点、极值、拐点、垂直/水平渐近线、奇偶性与单调区间 |
+| 反三角/双曲/反双曲（裸 x 与 x+c） | 完成 | `InverseAnalysis.ets`：18 个函数（asin/acos/atan/asec/acsc/acot、sinh/cosh/tanh/sech/csch/coth、asinh/acosh/atanh/asech/acsch/acoth）支持裸 x 与 `x+c`；平移时定义域、零点、极值、拐点、垂直渐近线与单调区间整体平移，值域不变 |
 | 预算控制 | 完成（节点/墙钟） | `SymbolicAnalysisProvider` 在解析与化简前检查 `AnalysisOptions.maxNodes`/`maxMillis`，超限返回 `ANALYSIS_ERROR_TOO_COMPLEX` |
 | 二次根式分析 `sqrt(ax²+bx+c)` | 完成 | `RadicalAnalysis.ets` + `CasRadicalAnalysis.test.ets`：按判别式与顶点给出定义域、值域、零点、极小/极大、单调区间与奇偶性；`sqrt(x²+1)` → 定义域 ℝ、值域 `y ≥ 1`、极小 `(0,1)`；`sqrt(1-x²)` → 定义域 `[-1,1]`、值域 `[0,1]`、极大 `(0,1)` |
 | 三次至八次根式分析 `sqrt(高次多项式)` | 完成（3–8 次） | `HigherRadicalAnalysis.ets` + `CasCubicRadical.test.ets`：实根构造定义域，导函数实根给出极值，临界值与无穷远方向共同确定值域；`sqrt(x³)` 定义域 `[0,∞)`；`sqrt(x³-x)` 双分支；`sqrt(x³-3x+2)` 处理偶重根；`sqrt(x⁴+1)` 值域 `[1,∞)`、偶函数；`sqrt(1-x⁴)` 值域 `[0,1]` |
