@@ -18,6 +18,7 @@ import { CurrencyConverterEngine } from '../model/CurrencyConverterEngine';
 import { findCurrencyByCode } from '../model/CurrencyData';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { resStr } from '../utils/ResourceText';
+import { markTouchInput } from '../utils/InputMode';
 import { DEFAULT_RATE_SOURCE_URL, fetchRatesFrom } from '../utils/CurrencyRateService';
 import { resolveShortcut, isDigitAction } from '../utils/KeyboardShortcuts';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
@@ -989,6 +990,11 @@ struct Index {
     // 键盘快捷键：根容器持焦并接收冒泡按键事件（2in1/键盘设备）
     .focusable(true)
     .defaultFocus(true)
+    .onTouch((event: TouchEvent) => {
+      if (event.type === TouchType.Down && event.source === SourceType.TouchScreen) {
+        markTouchInput();
+      }
+    })
     .onKeyEvent((event: KeyEvent) => this.handleShortcutKeyEvent(event))
     .onAreaChange((_oldValue: Area, _newValue: Area) => {
       const widthBreakpoint = this.getUIContext().getWindowWidthBreakpoint();
