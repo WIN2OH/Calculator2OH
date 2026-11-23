@@ -106,5 +106,19 @@ export default function casSymbolicProviderTest() {
       const data = provider.analyze('x + x + x + x + x', options);
       expect(data.error).assertEqual(ANALYSIS_ERROR_TOO_COMPLEX);
     });
+
+    it('derives parity for general expressions', 0, () => {
+      const product = provider.analyze('sin(x) * x', new AnalysisOptions());
+      expect(product.parity).assertEqual(PARITY_EVEN);
+
+      const sum = provider.analyze('sin(x) + x', new AnalysisOptions());
+      expect(sum.parity).assertEqual(PARITY_ODD);
+
+      const mixed = provider.analyze('sin(x) + x^2', new AnalysisOptions());
+      expect(mixed.parity).assertEqual(PARITY_NEITHER);
+
+      const quotient = provider.analyze('cos(x) / x', new AnalysisOptions());
+      expect(quotient.parity).assertEqual(PARITY_ODD);
+    });
   });
 }

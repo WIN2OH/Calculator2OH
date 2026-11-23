@@ -3,7 +3,7 @@
  *
  * 实根给出定义域边界与零点，导函数实根给出极值；值域由临界值与
  * 无穷远方向共同确定（无零点的偶次多项式可能得到 [k, ∞) 或 [0, k]）。
- * 带参数形式或次数超过 8 仍回退数值分析。
+ * 带参数形式或次数超过 40 仍回退数值分析。
  */
 
 import { ExprNode, FunctionNode } from './Ast';
@@ -26,7 +26,7 @@ import {
 } from './Types';
 
 const ROOT_TOLERANCE: number = 1e-9;
-const MAX_RADICAL_DEGREE: number = 8;
+const MAX_RADICAL_DEGREE: number = 40;
 
 function polynomialOf(node: ExprNode): Polynomial | null {
   try {

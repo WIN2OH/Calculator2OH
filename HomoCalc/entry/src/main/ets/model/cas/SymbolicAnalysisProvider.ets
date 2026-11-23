@@ -28,6 +28,7 @@ import { analyzeInverse } from './InverseAnalysis';
 import { analyzeQuadraticRadical } from './RadicalAnalysis';
 import { analyzeHigherRadical } from './HigherRadicalAnalysis';
 import { analyzeQuadraticLogExp } from './LogExpAnalysis';
+import { analyzeParity } from './ParityAnalysis';
 import { FunctionAnalysisProvider } from './AnalysisProvider';
 import { NumericAnalysisProvider } from './NumericAnalysisProvider';
 import { IntervalSet } from './IntervalSet';
@@ -201,6 +202,10 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
             fallback.domain = domain;
           }
           this.applySimpleZeros(node, fallback);
+          const parity: string | null = analyzeParity(node);
+          if (parity !== null) {
+            fallback.parity = parity;
+          }
         } catch (error) {
           // 定义域推导失败时保留数值结果
         }
