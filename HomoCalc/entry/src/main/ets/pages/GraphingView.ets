@@ -1911,6 +1911,7 @@ export struct GraphingView {
         .layoutWeight(1)
         .edgeEffect(EdgeEffect.Spring)
         .scrollBar(BarState.Auto)
+        .align(Alignment.Top)
       }
     }
     .width('100%')
