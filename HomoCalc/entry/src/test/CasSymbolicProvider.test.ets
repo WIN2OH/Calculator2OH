@@ -1,5 +1,5 @@
 import { describe, it, expect } from '@ohos/hypium';
-import { AnalysisOptions, PARITY_EVEN, PARITY_ODD, PARITY_NEITHER } from '../main/ets/model/cas/Types';
+import { AnalysisOptions, ANALYSIS_ERROR_TOO_COMPLEX, PARITY_EVEN, PARITY_ODD, PARITY_NEITHER } from '../main/ets/model/cas/Types';
 import { SymbolicAnalysisProvider } from '../main/ets/model/cas/SymbolicAnalysisProvider';
 
 function closeTo(value: number, expected: number, tolerance: number): boolean {
@@ -98,6 +98,13 @@ export default function casSymbolicProviderTest() {
       expect(data.overrides === null ? '' : data.overrides.periodicity).assertEqual('2π');
       const intercepts = data.overrides === null ? null : data.overrides.xIntercepts;
       expect(intercepts === null ? '' : intercepts[0]).assertEqual('x = πn₁, n₁ ∈ ℤ');
+    });
+
+    it('honors the AST node budget', 0, () => {
+      const options = new AnalysisOptions();
+      options.maxNodes = 5;
+      const data = provider.analyze('x + x + x + x + x', options);
+      expect(data.error).assertEqual(ANALYSIS_ERROR_TOO_COMPLEX);
     });
   });
 }

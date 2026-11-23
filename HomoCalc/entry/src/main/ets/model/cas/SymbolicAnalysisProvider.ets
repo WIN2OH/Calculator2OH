@@ -14,7 +14,7 @@
  */
 
 import { CasParser } from './Parser';
-import { ExprNode, FunctionNode, NumberNode } from './Ast';
+import { ExprNode, BinaryNode, UnaryNode, FunctionNode, NumberNode } from './Ast';
 import { Rational } from './Rational';
 import { Polynomial } from './Polynomial';
 import { RationalFunction } from './RationalFunction';
@@ -24,7 +24,9 @@ import { analyzeDomain } from './DomainAnalysis';
 import { simplify } from './Simplifier';
 import { analyzeSimpleTrig } from './TrigAnalysis';
 import { analyzeElementary } from './ElementaryAnalysis';
+import { analyzeInverse } from './InverseAnalysis';
 import { analyzeQuadraticRadical } from './RadicalAnalysis';
+import { analyzeQuadraticLogExp } from './LogExpAnalysis';
 import { FunctionAnalysisProvider } from './AnalysisProvider';
 import { NumericAnalysisProvider } from './NumericAnalysisProvider';
 import { IntervalSet } from './IntervalSet';
@@ -34,6 +36,7 @@ import {
   GraphAnalysisData,
   MonotoneIntervalData,
   ObliqueAsymptoteLine,
+  ANALYSIS_ERROR_TOO_COMPLEX,
   PARITY_EVEN,
   PARITY_ODD,
   PARITY_NEITHER,
@@ -42,6 +45,20 @@ import {
 } from './Types';
 
 const ROOT_MATCH_TOLERANCE: number = 1e-6;
+
+/** AST 节点数（预算检查） */
+function nodeCount(node: ExprNode): number {
+  if (node instanceof UnaryNode) {
+    return 1 + nodeCount(node.operand);
+  }
+  if (node instanceof BinaryNode) {
+    return 1 + nodeCount(node.left) + nodeCount(node.right);
+  }
+  if (node instanceof FunctionNode) {
+    return 1 + nodeCount(node.argument);
+  }
+  return 1;
+}
 
 /** 系数的奇偶性：全是偶次项 → even，全是奇次项 → odd，混合 → neither */
 function polynomialParity(polynomial: Polynomial): string {
@@ -109,14 +126,27 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
   private numericProvider: NumericAnalysisProvider = new NumericAnalysisProvider();
 
   analyze(expression: string, options: AnalysisOptions): GraphAnalysisData {
+    const startedAt: number = Date.now();
     const parser = new CasParser();
     let node: ExprNode | null = parser.parse(expression);
+    if (node !== null && (nodeCount(node) > options.maxNodes
+      || Date.now() - startedAt > options.maxMillis)) {
+      const tooComplex: GraphAnalysisData = new GraphAnalysisData();
+      tooComplex.error = ANALYSIS_ERROR_TOO_COMPLEX;
+      return tooComplex;
+    }
     if (node !== null) {
       try {
         node = simplify(node);
       } catch (error) {
         // 化简失败时用原 AST
       }
+    }
+    if (node !== null && (nodeCount(node) > options.maxNodes
+      || Date.now() - startedAt > options.maxMillis)) {
+      const tooComplex: GraphAnalysisData = new GraphAnalysisData();
+      tooComplex.error = ANALYSIS_ERROR_TOO_COMPLEX;
+      return tooComplex;
     }
     if (node instanceof NumberNode) {
       if (!node.value.isZero()) {
@@ -136,9 +166,17 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
       if (elementary !== null) {
         return elementary;
       }
+      const inverse: GraphAnalysisData | null = analyzeInverse(node);
+      if (inverse !== null) {
+        return inverse;
+      }
       const radical: GraphAnalysisData | null = analyzeQuadraticRadical(node);
       if (radical !== null) {
         return radical;
+      }
+      const logExp: GraphAnalysisData | null = analyzeQuadraticLogExp(node);
+      if (logExp !== null) {
+        return logExp;
       }
     }
     let rational: RationalFunction | null = null;

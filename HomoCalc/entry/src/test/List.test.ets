@@ -19,6 +19,8 @@ import casSimplifierTest from './CasSimplifier.test';
 import casTrigAnalysisTest from './CasTrigAnalysis.test';
 import casElementaryAnalysisTest from './CasElementaryAnalysis.test';
 import casRadicalAnalysisTest from './CasRadicalAnalysis.test';
+import casInverseAnalysisTest from './CasInverseAnalysis.test';
+import casLogExpAnalysisTest from './CasLogExpAnalysis.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -42,4 +44,6 @@ export default function testsuite() {
   casTrigAnalysisTest();
   casElementaryAnalysisTest();
   casRadicalAnalysisTest();
+  casInverseAnalysisTest();
+  casLogExpAnalysisTest();
 }

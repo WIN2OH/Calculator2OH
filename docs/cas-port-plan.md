@@ -371,6 +371,9 @@ export class GraphAnalysisResult {
 | M1-3 定义域（根式/对数/反三角） | 完成（首条切片） | `DomainAnalysis.ets` 收集分母 ≠0、偶次根 ≥0、ln/log >0、asin/acos ∈[-1,1]、acosh ≥1、atanh \|x\|<1、csch/coth ≠0；`sqrt(x)` → `[0, ∞)`，`ln(x)` → `(0, ∞)`；sec/csc/cot/asec/acsc 仍回退数值 |
 | 三角分析（sin/cos/tan/sec/csc/cot） | 完成（整数倍/裸 x/相位平移） | `TrigAnalysis.ets` + `AnalysisTextOverrides`：六个三角函数支持 `kx + φ`（k=1..12，φ 为精确 π 分数）；`sin/cos/tan` 与 `sec/csc/cot` 的零点/极值/渐近线/单调区间按相位族平移，周期族文本（`x = πn₁/k`、`π(4n₁ + 1)/(2k)` 等）、周期条目与奇偶性 |
 | 初等函数分析（sqrt/ln/log/exp/abs） | 完成（裸 x 与 x+c） | `ElementaryAnalysis.ets`：`sqrt(x+1)` 定义域 `x ≥ -1`、值域 `y ≥ 0`、零点/极小值 `(-1,0)`；`ln(x-1)` 定义域 `x > 1`、垂直渐近线 `x = 1`；`exp(x+1)`、`abs(x-2)` 同样走符号路径 |
+| 二次参数 `ln/log/exp` | 完成 | `LogExpAnalysis.ets`：按判别式/顶点给出定义域、值域、零点、极值、垂直/水平渐近线、奇偶性与单调区间；`ln(x²+1)` → 定义域 ℝ、值域 `y ≥ 0`、极小 `(0,0)`；`ln(1-x²)` → 定义域 `[-1,1]`、值域 `(-∞,0]`、极大 `(0,0)`；`exp(x²)` → 值域 `[1,∞)`，`exp(-x²)` → 值域 `(0,1]`、水平渐近线 `y=0` |
+| 反三角/双曲/反双曲（裸 x） | 完成 | `InverseAnalysis.ets`：18 个函数（asin/acos/atan/asec/acsc/acot、sinh/cosh/tanh/sech/csch/coth、asinh/acosh/atanh/asech/acsch/acoth）的定义域、值域、零点、极值、拐点、垂直/水平渐近线、奇偶性与单调区间 |
+| 预算控制 | 完成（节点/墙钟） | `SymbolicAnalysisProvider` 在解析与化简前检查 `AnalysisOptions.maxNodes`/`maxMillis`，超限返回 `ANALYSIS_ERROR_TOO_COMPLEX` |
 | 二次根式分析 `sqrt(ax²+bx+c)` | 完成 | `RadicalAnalysis.ets` + `CasRadicalAnalysis.test.ets`：按判别式与顶点给出定义域、值域、零点、极小/极大、单调区间与奇偶性；`sqrt(x²+1)` → 定义域 ℝ、值域 `y ≥ 1`、极小 `(0,1)`；`sqrt(1-x²)` → 定义域 `[-1,1]`、值域 `[0,1]`、极大 `(0,1)` |
 | 原版式排版/渐近线 | 完成 | 定义域/值域有限点排除显示 `x ≠ 0` / `y ≠ 0`，单点值域 `{1}`，空截距 `∅`；有理函数按次数关系给出水平/斜渐近线（`x/x` → `y = 1`） |
 
