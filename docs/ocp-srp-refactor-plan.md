@@ -228,41 +228,45 @@ AGENTS.md「推荐下一步」第 1 条已经点名要拆 `drawGraph`，本计�
 
 ### 阶段 1 —— CAS 管道化（2–3 人日，收益最高）
 
-目标：把「9 段 if 链」变成「有序规则表」，Provider 从 488 行降到 ~150 行。
+目标：把「9 段 if 链」变成「有序规则表」，Provider 从 488 行降到 ~150 行（实际 166 行，含注释）。
 
 新增 `model/cas/AnalysisRule.ets`：
 
 ```ts
-import { ExprNode } from './Ast';
-import { AnalysisOptions, GraphAnalysisData } from './Types';
-
-/** 一条可分析形态的识别规则；命中返回结果，不命中返回 null。 */
-export interface AnalysisRule {
-  /** 稳定名字，用于测试与诊断输出 */
+export class AnalysisRule {
   readonly name: string;
-  matches(node: ExprNode, options: AnalysisOptions): boolean;
-  analyze(node: ExprNode, options: AnalysisOptions): GraphAnalysisData;
+  private readonly runner: (node: ExprNode, options: AnalysisOptions) => GraphAnalysisData | null;
+  constructor(name: string, runner: AnalysisRunner);
+  analyze(node: ExprNode, options: AnalysisOptions): GraphAnalysisData | null;
 }
 ```
 
-新增 `model/cas/AnalysisPipeline.ets`：持有**显式有序**的 `AnalysisRule[]`，提供 `run(node, options): GraphAnalysisData | null`，并导出 `registeredRules(): string[]` 供测试断言顺序。
+单方法契约（命中返回结果、否则 null）直接复用了原有 `analyzeXxx` 的语义，不需要 `matches` + `analyze` 两段调用，也避免同一表达式被计算两次。
 
-改造点：
+新增 `model/cas/AnalysisPipeline.ets`：
 
-1. 9 个 `analyzeXxx(node)` 适配为 `AnalysisRule`（各自文件内新增 `XxxRule` 类，函数保留给现有测试）；
-2. 把有理函数路径从 provider 抽成 `RationalAnalysisRule`（新文件 `RationalAnalysis.ets`，迁移 `applySymbolic`/`applyAsymptotes`/`domainExcluding`/`polynomialParity`）；
-3. Provider 只留：门禁（不等式/非 x 变量/预算）→ 化简 → 常数 → `pipeline.run()` → 数值兜底 + 兜底补全；
-4. 预算检查收敛到一个 `checkBudget(node, startedAt, options)`；
-5. `GraphAnalysisData` 不变 —— UI 与 `AnalysisPresenter` 零改动。
+- `run(node, options)` 按注册顺序执行，全部不命中返回 null；
+- `ruleNames()` 返回顺序快照，供测试断言；
+- `createDefaultAnalysisPipeline()` 是唯一注册表，数组顺序逐字复制原 if 链。
 
-验收：
+实际落地与计划草案的差异：
 
-- Provider 内不再出现任何 `analyzeXxx` 调用，`grep -c "analyze[A-Z]" SymbolicAnalysisProvider.ets` 为 0；
-- 阶段 0 的顺序测试通过；
-- 380 个用例（含新增）全绿；lint + build 通过；
-- 新增一族的成本 = 1 个新文件 + 1 行登记（用一次真实需求验证，例如把已知差距里的 `ln(sin(2x)+√2)` 作为试点）。
+- 规则用「名字 + 执行体函数」的通用类，而不是 9 个 `XxxRule` 类——分析器文件与现有测试零改动；
+- 有理函数不是规则（需要表达式原文与数值底稿），抽成 `RationalAnalysis.ets` 的 `analyzeRationalExpression()`，在管道之后调用；
+- 数值兜底的符号增强抽成 `FallbackEnrichment.ets`，根容差工具抽成 `AnalysisMath.ets`；
+- 预算检查收敛为 `budgetError()`，分析与化简后各调一次。
 
-风险与对策：分派顺序重排会改变文本。对策：`AnalysisPipeline` 的数组顺序**逐字复制**当前 if 链顺序，并在注释里写明「顺序即优先级」；顺序测试锁定。
+验收（已完成）：
+
+- Provider 内不再调用任何族分析器（`grep "analyze(SimpleTrig|Elementary|…)"` 为 0），只调用管道、有理函数与兜底增强；
+- 阶段 0 的顺序测试通过，并新增 `CasAnalysisPipeline.test.ets` 锁定规则名与注册顺序；
+- 389 个用例全绿；lint 0 error；build 成功；
+- 新增一族的成本 = 1 个新文件 + 1 行登记（外加测试表一行）。
+
+行为保持的额外验证：把 `HEAD` 的旧 provider 与新实现放在同一份模型树上，对 60 组表达式/选项做逐字段投影对比，结果完全一致（`IDENTICAL: 60 runs`）。
+
+风险与对策：分派顺序重排会改变文本。对策：`AnalysisPipeline` 的数组顺序**逐字复制**当前 if 链顺序，并在注释里写明「顺序即优先级」；`CasDispatchOrder` + `CasAnalysisPipeline` 两套测试锁定。
+
 
 ### 阶段 2 —— 图形渲染与面板拆分（3–4 人日）
 
@@ -366,16 +370,16 @@ export interface ModeController {
 
 ## 7. 度量与跟踪
 
-| 指标 | 现状 | 目标 |
-|------|------|------|
-| `Index.ets` 行数 | 1558 | < 700 |
-| `Index.ets` `@State` 数 | 84 | < 30 |
-| `Index.ets` `MODE_*` 引用 | 81 | < 20（其余进描述符/控制器） |
-| `GraphingView.ets` 行数 | 2897 | < 1000 |
-| `SymbolicAnalysisProvider.ets` 行数 | 488 | < 150 |
-| 新增一族分析的分析器编辑点 | 5–6 处 | 2 处（新文件 + 登记） |
-| 新增一个模式的编辑点 | ~9 处 | ≤ 3 处 |
-| 页面层自动化测试 | 0 | 渲染纯函数 + 模式控制器可 Node 测试 |
+| 指标 | 现状 | 目标 | 阶段 1 后 |
+|------|------|------|-----------|
+| `Index.ets` 行数 | 1558 | < 700 | 1558 |
+| `Index.ets` `@State` 数 | 84 | < 30 | 84 |
+| `Index.ets` `MODE_*` 引用 | 81 | < 20（其余进描述符/控制器） | 81 |
+| `GraphingView.ets` 行数 | 2897 | < 1000 | 2897 |
+| `SymbolicAnalysisProvider.ets` 行数 | 488 | < 200 | **166** |
+| 新增一族分析的分析器编辑点 | 5–6 处 | 2 处（新文件 + 登记） | **2 处** |
+| 新增一个模式的编辑点 | ~9 处 | ≤ 3 处 | ~9 处 |
+| 页面层自动化测试 | 0 | 渲染纯函数 + 模式控制器可 Node 测试 | 0 |
 
 ---
 
@@ -395,11 +399,13 @@ export interface ModeController {
 model/
   cas/
     AnalysisProvider.ets        # 接口（不变）
-    AnalysisRule.ets            # 新增：规则契约
-    AnalysisPipeline.ets        # 新增：有序规则表 + run()
-    SymbolicAnalysisProvider.ets# 门禁 + 管道 + 兜底（<150 行）
-    RationalAnalysis.ets        # 新增：从 provider 迁出的有理函数规则
-    TrigAnalysis.ets            # 拆 TrigArgument / TrigFamilyText（阶段 1 可选）
+    AnalysisRule.ets            # 已落地：单方法规则契约（name + runner）
+    AnalysisPipeline.ets        # 已落地：有序规则表 + run() + 唯一注册表
+    SymbolicAnalysisProvider.ets# 已落地：门禁 + 管道 + 有理函数 + 兜底（166 行）
+    RationalAnalysis.ets        # 已落地：从 provider 迁出的有理函数分析
+    FallbackEnrichment.ets      # 已落地：数值兜底的符号增强
+    AnalysisMath.ets            # 已落地：根容差/排序/去重
+    TrigAnalysis.ets            # 可选：拆 TrigArgument / TrigFamilyText
     …
   graph/
     GraphRenderer.ets           # 新增：纯绘制

@@ -1,0 +1,140 @@
+/**
+ * 数值兜底的符号增强。
+ *
+ * 数值采样（NumericAnalysisProvider）给不出精确文本时，这里用仍可证明的部分覆盖它：
+ *   - 定义域约束（DomainAnalysis）；
+ *   - sqrt/abs/ln/log 整体形态的零点；
+ *   - 结构奇偶性；
+ *   - 极限引擎能证明的水平渐近线；
+ *   - 周期族文本；
+ *   - 复合表达式的极值/单调性（CompositeAnalysis，受墙钟预算约束）。
+ *
+ * 任一子步骤失败只跳过该子步骤，保留数值结果——面板不能因为增强失败而变空。
+ */
+
+import { ExprNode, FunctionNode } from './Ast';
+import { Polynomial } from './Polynomial';
+import { RationalFunction } from './RationalFunction';
+import { RealRootResult, findRealRoots } from './PolynomialRoots';
+import { analyzeDomain } from './DomainAnalysis';
+import { analyzeParity } from './ParityAnalysis';
+import { detectTrigPeriodicity } from './PeriodicityAnalysis';
+import { analyzeComposite, CompositeAnalysisResult } from './CompositeAnalysis';
+import { limitAtInfinity, LimitValue, LIMIT_FINITE, LIMIT_UNKNOWN } from './Limit';
+import { pushUniqueValue, sortRoots } from './AnalysisMath';
+import {
+  AnalysisOptions,
+  AnalysisTextOverrides,
+  GraphAnalysisData,
+  FEATURE_MAXIMA,
+  FEATURE_MINIMA,
+  FEATURE_MONOTONE,
+} from './Types';
+
+/** 非有理表达式：只发布极限引擎能证明的水平渐近线；未知时不覆盖 null */
+function applyLimitHorizontalAsymptotes(node: ExprNode, data: GraphAnalysisData): void {
+  const left: LimitValue = limitAtInfinity(node, false);
+  const right: LimitValue = limitAtInfinity(node, true);
+  if (left.kind !== LIMIT_FINITE && right.kind !== LIMIT_FINITE) {
+    if (left.kind === LIMIT_UNKNOWN || right.kind === LIMIT_UNKNOWN) {
+      return;
+    }
+    data.horizontalAsymptotes = [];
+    return;
+  }
+  const horizontal: number[] = [];
+  if (left.kind === LIMIT_FINITE) {
+    pushUniqueValue(horizontal, left.value);
+  }
+  if (right.kind === LIMIT_FINITE) {
+    pushUniqueValue(horizontal, right.value);
+  }
+  data.horizontalAsymptotes = horizontal;
+}
+
+function polynomialOf(node: ExprNode): Polynomial | null {
+  const rational: RationalFunction | null = RationalFunction.fromExpr(node);
+  if (rational === null || !rational.denominator.isConstant()) {
+    return null;
+  }
+  return rational.numerator;
+}
+
+/**
+ * 根式/对数表达式的零点：sqrt(g)/abs(g) 解 g=0，ln(g)/log(g) 解 g=1。
+ * 仅处理函数整体作为表达式的情况；更一般的复合表达式仍用数值结果。
+ */
+function applySimpleZeros(node: ExprNode, data: GraphAnalysisData): void {
+  if (!(node instanceof FunctionNode)) {
+    return;
+  }
+  const argument: Polynomial | null = polynomialOf(node.argument);
+  if (argument === null) {
+    return;
+  }
+  let target: Polynomial;
+  if (node.name === 'sqrt' || node.name === 'abs') {
+    target = argument;
+  } else if (node.name === 'ln' || node.name === 'log') {
+    target = argument.subtract(Polynomial.one());
+  } else {
+    return;
+  }
+  const roots: RealRootResult = findRealRoots(target);
+  if (!roots.complete) {
+    return;
+  }
+  const zeros: number[] = [];
+  for (let i = 0; i < roots.roots.length; i++) {
+    if (data.domain === null || data.domain.contains(roots.roots[i])) {
+      zeros.push(roots.roots[i]);
+    }
+  }
+  data.xIntercepts = sortRoots(zeros);
+}
+
+/**
+ * 对数值结果做符号增强并返回同一个对象。
+ * `data.error` 非空或 `node` 为 null（解析失败）时原样返回。
+ */
+export function enrichFallbackAnalysis(node: ExprNode | null, data: GraphAnalysisData,
+  options: AnalysisOptions, startedAt: number): GraphAnalysisData {
+  if (node === null || data.error.length > 0) {
+    return data;
+  }
+  try {
+    const domain = analyzeDomain(node);
+    if (domain !== null) {
+      data.domain = domain;
+    }
+    applySimpleZeros(node, data);
+    const parity: string | null = analyzeParity(node);
+    if (parity !== null) {
+      data.parity = parity;
+    }
+    applyLimitHorizontalAsymptotes(node, data);
+    if (options.trigUnit === 'rad') {
+      const periodicity: string | null = detectTrigPeriodicity(node);
+      if (periodicity !== null) {
+        if (data.overrides === null) {
+          data.overrides = new AnalysisTextOverrides();
+        }
+        data.overrides.periodicity = periodicity;
+      }
+    }
+    if (Date.now() - startedAt <= options.maxMillis) {
+      const composite: CompositeAnalysisResult | null = analyzeComposite(node, options);
+      if (composite !== null) {
+        data.minima = composite.minima;
+        data.maxima = composite.maxima;
+        data.monotone = composite.monotone;
+        data.monotoneStatus = composite.monotoneStatus;
+      }
+    } else {
+      data.tooComplex |= FEATURE_MINIMA | FEATURE_MAXIMA | FEATURE_MONOTONE;
+    }
+  } catch (error) {
+    // 定义域推导失败时保留数值结果
+  }
+  return data;
+}

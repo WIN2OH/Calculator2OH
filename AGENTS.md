@@ -41,6 +41,12 @@ Two-layer architecture:
   `@State`, sidebar navigation, docked history/memory pane, theme/language persistence.
 - `entry/src/main/ets/model/` — pure TypeScript engines with no ArkUI imports, so they can run
   under Node. State is exposed through `getSnapshot()`-style result objects.
+  Function analysis is dispatched by `model/cas/AnalysisPipeline.ets` — an ordered `AnalysisRule`
+  table (trig → elementary → inverse → quadratic radical → higher radical → quadratic log-exp →
+  high-degree log-exp → composite log-exp). Rational functions live in
+  `model/cas/RationalAnalysis.ets` and run after the pipeline; numeric fallback enrichment lives in
+  `model/cas/FallbackEnrichment.ets`. Adding a family means a new `*Analysis.ets` plus one registry
+  line — do not add branches to `SymbolicAnalysisProvider.ets`.
 
 Implemented:
 
@@ -86,7 +92,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 34 suites, 386 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 35 suites, 389 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
