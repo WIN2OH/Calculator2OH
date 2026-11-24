@@ -7,10 +7,10 @@
  * 周期族文本使用 n₁ ∈ ℤ；其它复合形式返回 null，由数值 provider 兜底。
  */
 
-import { ExprNode, FunctionNode, VariableNode } from './Ast';
+import { ExprNode, FunctionNode, VariableNode, BinaryNode, NumberNode } from './Ast';
 import { Rational } from './Rational';
 import { parseAffine } from './AffineParameter';
-import { familyText } from './TrigAnalysis';
+import { familyText, familyFrom, piTimesText } from './TrigAnalysis';
 import { Interval, IntervalSet } from './IntervalSet';
 import {
   AnalysisGridRow,
@@ -127,7 +127,10 @@ function absLog(outer: string, innerArg: ExprNode): GraphAnalysisData | null {
   return data;
 }
 
-function trigLog(inner: string, outer: string): GraphAnalysisData {
+function trigLog(inner: string, outer: string, k: Rational): GraphAnalysisData {
+  if (!k.equals(Rational.one())) {
+    return trigLogScaled(inner, outer, Rational.one().divide(k));
+  }
   const data: GraphAnalysisData = baseData();
   const overrides: AnalysisTextOverrides = data.overrides as AnalysisTextOverrides;
   data.range = new IntervalSet([
@@ -170,8 +173,64 @@ function trigLog(inner: string, outer: string): GraphAnalysisData {
   return data;
 }
 
+/** ln/log(sin/cos(kx))（k ≠ 1）：周期族按 1/k 缩放 */
+function trigLogScaled(inner: string, outer: string, m: Rational): GraphAnalysisData {
+  const data: GraphAnalysisData = baseData();
+  const overrides: AnalysisTextOverrides = data.overrides as AnalysisTextOverrides;
+  data.range = new IntervalSet([
+    new Interval(Number.NEGATIVE_INFINITY, 0, false, true),
+  ]);
+  overrides.range = '(-∞, 0]';
+  overrides.minima = [];
+  overrides.inflections = [];
+  const twoM: Rational = m.add(m);
+  data.monotoneStatus = MONOTONE_STATUS_OK;
+  overrides.periodicity = piTimesText(twoM);
+
+  const half: Rational = new Rational(1n, 2n);
+  const zero: Rational = Rational.zero();
+  if (inner === 'sin') {
+    data.parity = PARITY_NEITHER;
+    const lower: string = familyFrom(twoM, zero, zero);
+    const upper: string = familyFrom(twoM, m, zero);
+    const peak: string = familyFrom(twoM, half.multiply(m), zero);
+    const vertical: string = familyFrom(m, zero, zero);
+    overrides.domain = lower + ' < x < ' + upper + ', n₁ ∈ ℤ';
+    overrides.xIntercepts = ['x = ' + peak + ', n₁ ∈ ℤ'];
+    overrides.yIntercepts = [];
+    overrides.maxima = ['(' + peak + ', 0), n₁ ∈ ℤ'];
+    overrides.verticalAsymptotes = ['x = ' + vertical + ', n₁ ∈ ℤ'];
+    overrides.monotoneRows = [
+      new AnalysisGridRow('(' + lower + ', ' + peak + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
+      new AnalysisGridRow('(' + peak + ', ' + upper + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
+    ];
+  } else {
+    data.parity = PARITY_EVEN;
+    const lower: string = familyFrom(twoM, half.multiply(m).negate(), zero);
+    const upper: string = familyFrom(twoM, half.multiply(m), zero);
+    const peak: string = familyFrom(twoM, zero, zero);
+    const vertical: string = familyFrom(m, half.multiply(m), zero);
+    overrides.domain = lower + ' < x < ' + upper + ', n₁ ∈ ℤ';
+    overrides.xIntercepts = ['x = ' + peak + ', n₁ ∈ ℤ'];
+    overrides.yIntercepts = ['y = 0'];
+    overrides.maxima = ['(' + peak + ', 0), n₁ ∈ ℤ'];
+    overrides.verticalAsymptotes = ['x = ' + vertical + ', n₁ ∈ ℤ'];
+    overrides.monotoneRows = [
+      new AnalysisGridRow('(' + lower + ', ' + peak + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
+      new AnalysisGridRow('(' + peak + ', ' + upper + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
+    ];
+  }
+  if (outer === 'log') {
+    overrides.range = '(-∞, 0]';
+  }
+  return data;
+}
+
 /** exp(sin/cos(kx+c))：值域 [e⁻¹, e]，极值与单调均为周期族 */
-function trigExp(inner: string): GraphAnalysisData {
+function trigExp(inner: string, k: Rational): GraphAnalysisData {
+  if (!k.equals(Rational.one())) {
+    return trigExpScaled(inner, Rational.one().divide(k));
+  }
   const data: GraphAnalysisData = baseData();
   const overrides: AnalysisTextOverrides = data.overrides as AnalysisTextOverrides;
   data.domain = IntervalSet.all();
@@ -216,6 +275,93 @@ function trigExp(inner: string): GraphAnalysisData {
   return data;
 }
 
+/** exp(sin/cos(kx))（k ≠ 1）：极值与单调按 1/k 缩放 */
+function trigExpScaled(inner: string, m: Rational): GraphAnalysisData {
+  const data: GraphAnalysisData = baseData();
+  const overrides: AnalysisTextOverrides = data.overrides as AnalysisTextOverrides;
+  data.domain = IntervalSet.all();
+  data.range = new IntervalSet([
+    new Interval(Math.exp(-1), Math.E, true, true),
+  ]);
+  overrides.range = '[1/e, e]';
+  data.monotoneStatus = MONOTONE_STATUS_OK;
+  const twoM: Rational = m.add(m);
+  data.parity = inner === 'cos' ? PARITY_EVEN : PARITY_NEITHER;
+  overrides.periodicity = piTimesText(twoM);
+  overrides.xIntercepts = [];
+  overrides.inflections = [];
+  data.verticalAsymptotes = [];
+  overrides.verticalAsymptotes = [];
+  data.horizontalAsymptotes = [];
+  overrides.horizontalAsymptotes = [];
+  overrides.obliqueAsymptotes = [];
+
+  const half: Rational = new Rational(1n, 2n);
+  const zero: Rational = Rational.zero();
+  if (inner === 'sin') {
+    data.yIntercept = 1;
+    overrides.yIntercepts = ['y = 1'];
+    const peak: string = familyFrom(twoM, half.multiply(m), zero);
+    const valley: string = familyFrom(twoM, new Rational(3n, 2n).multiply(m), zero);
+    const lower: string = familyFrom(twoM, half.multiply(m).negate(), zero);
+    overrides.maxima = ['(' + peak + ', e), n₁ ∈ ℤ'];
+    overrides.minima = ['(' + valley + ', 1/e), n₁ ∈ ℤ'];
+    overrides.monotoneRows = [
+      new AnalysisGridRow('(' + lower + ', ' + peak + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
+      new AnalysisGridRow('(' + peak + ', ' + valley + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
+    ];
+  } else {
+    data.yIntercept = Math.E;
+    overrides.yIntercepts = ['y = e'];
+    const peak: string = familyFrom(twoM, zero, zero);
+    const valley: string = familyFrom(twoM, m, zero);
+    const upper: string = familyFrom(twoM, m.add(m), zero);
+    overrides.maxima = ['(' + peak + ', e), n₁ ∈ ℤ'];
+    overrides.minima = ['(' + valley + ', 1/e), n₁ ∈ ℤ'];
+    overrides.monotoneRows = [
+      new AnalysisGridRow('(' + peak + ', ' + valley + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
+      new AnalysisGridRow('(' + valley + ', ' + upper + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
+    ];
+  }
+  return data;
+}
+
+/** 内层三角参数 k·x 的有理斜率（0 < k ≤ 12） */
+function compositeSlope(node: ExprNode): Rational | null {
+  if (node instanceof VariableNode) {
+    return node.name === 'x' ? Rational.one() : null;
+  }
+  if (node instanceof BinaryNode && node.operator === '*') {
+    if (node.left instanceof NumberNode && node.right instanceof VariableNode
+      && node.right.name === 'x') {
+      return checkedCompositeSlope(node.left.value);
+    }
+    if (node.right instanceof NumberNode && node.left instanceof VariableNode
+      && node.left.name === 'x') {
+      return checkedCompositeSlope(node.right.value);
+    }
+    return null;
+  }
+  if (node instanceof BinaryNode && node.operator === '/') {
+    if (node.left instanceof VariableNode && node.left.name === 'x'
+      && node.right instanceof NumberNode && !node.right.value.isZero()) {
+      return checkedCompositeSlope(node.right.value.reciprocal());
+    }
+  }
+  return null;
+}
+
+function checkedCompositeSlope(k: Rational): Rational | null {
+  const value: number = k.toNumber();
+  if (!isFinite(value) || value <= 0 || value > 12) {
+    return null;
+  }
+  if (k.denominator > 12n || k.numerator > 144n) {
+    return null;
+  }
+  return k;
+}
+
 /** ln/log/exp 的 sin/cos/abs 复合；不匹配返回 null */
 export function analyzeCompositeLogExp(node: ExprNode, trigUnit: string): GraphAnalysisData | null {
   if (!(node instanceof FunctionNode)) {
@@ -232,12 +378,15 @@ export function analyzeCompositeLogExp(node: ExprNode, trigUnit: string): GraphA
     return null;
   }
   if (!(node.argument instanceof FunctionNode)
-    || (node.argument.name !== 'sin' && node.argument.name !== 'cos')
-    || !(node.argument.argument instanceof VariableNode)) {
+    || (node.argument.name !== 'sin' && node.argument.name !== 'cos')) {
+    return null;
+  }
+  const k: Rational | null = compositeSlope(node.argument.argument);
+  if (k === null) {
     return null;
   }
   if (outer === 'exp') {
-    return trigExp(node.argument.name);
+    return trigExp(node.argument.name, k);
   }
-  return trigLog(node.argument.name, outer);
+  return trigLog(node.argument.name, outer, k);
 }

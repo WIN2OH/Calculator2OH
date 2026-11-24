@@ -197,6 +197,11 @@ export class CasParser {
         i++;
         continue;
       }
+      if (char === '√') {
+        tokens.push(new CasToken('function', 'sqrt'));
+        i++;
+        continue;
+      }
       if (char === '(' || char === ')') {
         tokens.push(new CasToken('parenthesis', char));
         i++;
@@ -328,10 +333,18 @@ export class CasParser {
     }
     if (token.type === 'function') {
       this.advance();
-      this.expectParenthesis('(');
-      const argument: ExprNode = this.parseAddSub();
-      this.expectParenthesis(')');
-      return new FunctionNode(token.value, argument);
+      const next: CasToken | null = this.peek();
+      if (next !== null && next.type === 'parenthesis' && next.value === '(') {
+        this.expectParenthesis('(');
+        const argument: ExprNode = this.parseAddSub();
+        this.expectParenthesis(')');
+        return new FunctionNode(token.value, argument);
+      }
+      if (token.value === 'sqrt') {
+        // √ 前缀形式：绑定到后续一元主部（√5、√x、√2x → √2·x 经隐式乘法拆开）
+        return new FunctionNode('sqrt', this.parseUnary());
+      }
+      throw new Error(CasParseError.SYNTAX);
     }
     if (token.type === 'parenthesis' && token.value === '(') {
       this.advance();

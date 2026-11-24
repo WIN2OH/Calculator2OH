@@ -130,5 +130,59 @@ export default function casCompositeLogExpTest() {
       expect(data.overrides === null ? '' : data.overrides.periodicity).assertEqual('2π');
       expect(data.yIntercept === null ? -1 : data.yIntercept).assertEqual(Math.E);
     });
+
+    it('analyzes ln(sin(2x)) with a scaled inner argument', 0, () => {
+      const data = provider.analyze('ln(sin(2x))', new AnalysisOptions());
+      expect(data.parity).assertEqual(PARITY_NEITHER);
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.domain)
+        .assertEqual('πn₁ < x < π(2n₁ + 1)/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = π(4n₁ + 1)/4, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π(4n₁ + 1)/4, 0), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.verticalAsymptotes === null ? ''
+        : overrides.verticalAsymptotes[0]).assertEqual('x = πn₁/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('π');
+      expect(overrides === null ? -1 : (overrides.yIntercepts === null ? -1
+        : overrides.yIntercepts.length)).assertEqual(0);
+    });
+
+    it('analyzes ln(cos(2x)) with a scaled inner argument', 0, () => {
+      const data = provider.analyze('ln(cos(2x))', new AnalysisOptions());
+      expect(data.parity).assertEqual(PARITY_EVEN);
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.domain)
+        .assertEqual('π(4n₁ − 1)/4 < x < π(4n₁ + 1)/4, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = πn₁, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.verticalAsymptotes === null ? ''
+        : overrides.verticalAsymptotes[0]).assertEqual('x = π(2n₁ + 1)/4, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('π');
+      expect(overrides === null ? '' : overrides.yIntercepts === null ? ''
+        : overrides.yIntercepts[0]).assertEqual('y = 0');
+    });
+
+    it('analyzes exp(sin(2x)) with a scaled inner argument', 0, () => {
+      const data = provider.analyze('exp(sin(2x))', new AnalysisOptions());
+      expect(data.parity).assertEqual(PARITY_NEITHER);
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('π');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π(4n₁ + 1)/4, e), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(π(4n₁ + 3)/4, 1/e), n₁ ∈ ℤ');
+      expect(data.yIntercept === null ? -1 : data.yIntercept).assertEqual(1);
+    });
+
+    it('analyzes ln(sin(x/2)) with a fractional inner slope', 0, () => {
+      const data = provider.analyze('ln(sin(x/2))', new AnalysisOptions());
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = π(4n₁ + 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.verticalAsymptotes === null ? ''
+        : overrides.verticalAsymptotes[0]).assertEqual('x = 2πn₁, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('4π');
+    });
   });
 }

@@ -477,5 +477,42 @@ export default function casTrigAnalysisTest() {
       expect(overrides === null || overrides.monotoneRows === null ? ''
         : overrides.monotoneRows[0].direction).assertEqual(MONOTONE_DECREASING);
     });
+
+    it('analyzes sin(ex) with an e slope', 0, () => {
+      const data = provider.analyze('sin(e*x)', new AnalysisOptions());
+      expect(data.parity).assertEqual('odd');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = πn₁/e, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2πn₁/e + π/(2e), 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(2πn₁/e + 3π/(2e), −1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2π/e');
+      expect(data.yIntercept === null ? 1 : data.yIntercept).assertEqual(0);
+    });
+
+    it('analyzes sin(√5πx) with an absorbed irrational slope', 0, () => {
+      const data = provider.analyze('sin(√5*π*x)', new AnalysisOptions());
+      expect(data.parity).assertEqual('odd');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = √5n₁/5, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2√5n₁/5 + √5/10, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(2√5n₁/5 + 3√5/10, −1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2√5/5');
+      expect(data.yIntercept === null ? 1 : data.yIntercept).assertEqual(0);
+    });
+
+    it('analyzes sin(√5x) with an irrational radian slope', 0, () => {
+      const data = provider.analyze('sin(√5*x)', new AnalysisOptions());
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = π√5n₁/5, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2π√5/5');
+      expect(data.parity).assertEqual('odd');
+    });
   });
 }
