@@ -12,6 +12,7 @@ import {
 } from '../main/ets/model/cas/Types';
 import { SymbolicAnalysisProvider } from '../main/ets/model/cas/SymbolicAnalysisProvider';
 import { analyzeSimpleTrig } from '../main/ets/model/cas/TrigAnalysis';
+import { analyzeTrigPower } from '../main/ets/model/cas/TrigPowerAnalysis';
 import { analyzeElementary } from '../main/ets/model/cas/ElementaryAnalysis';
 import { analyzeInverse } from '../main/ets/model/cas/InverseAnalysis';
 import { analyzeQuadraticRadical } from '../main/ets/model/cas/RadicalAnalysis';
@@ -85,6 +86,9 @@ function matchingFamilies(node: ExprNode): string[] {
   if (analyzeSimpleTrig(node) !== null) {
     hits.push('Trig');
   }
+  if (analyzeTrigPower(node) !== null) {
+    hits.push('Pow');
+  }
   if (analyzeElementary(node) !== null) {
     hits.push('Elem');
   }
@@ -117,6 +121,9 @@ function closeTo(value: number, expected: number, tolerance: number): boolean {
 function analyzeByOwner(owner: string, node: ExprNode): GraphAnalysisData | null {
   if (owner === 'Trig') {
     return analyzeSimpleTrig(node);
+  }
+  if (owner === 'Pow') {
+    return analyzeTrigPower(node);
   }
   if (owner === 'Elem') {
     return analyzeElementary(node);
@@ -198,6 +205,8 @@ export default function casDispatchOrderTest() {
         new DispatchCase('tan(x)', 'Trig'),
         new DispatchCase('sec(x)', 'Trig'),
         new DispatchCase('sin(x+1)', 'Trig'),
+        new DispatchCase('(sin(x))^2', 'Pow'),
+        new DispatchCase('cos(2*x)^3', 'Pow'),
         new DispatchCase('sqrt(x)', 'Elem'),
         new DispatchCase('ln(x)', 'Elem'),
         new DispatchCase('abs(x)', 'Elem'),
@@ -260,6 +269,7 @@ export default function casDispatchOrderTest() {
       const cases: SignatureCase[] = [
         new SignatureCase('sin(x)', 'Trig', '2π', 'x ∈ ℝ', 'y ∈ [-1, 1]', 'x = πn₁, n₁ ∈ ℤ'),
         new SignatureCase('tan(x)', 'Trig', 'π', 'x ≠ π/2 + πn₁, n₁ ∈ ℤ', 'y ∈ ℝ', 'x = πn₁, n₁ ∈ ℤ'),
+        new SignatureCase('(sin(x))^2', 'Pow', 'π', 'x ∈ ℝ', 'y ∈ [0, 1]', 'x = πn₁, n₁ ∈ ℤ'),
         new SignatureCase('sec(x)', 'Trig', '2π', 'x ≠ π/2 + πn₁, n₁ ∈ ℤ', 'y ∈ (-∞, -1] ∪ [1, ∞)', ''),
         new SignatureCase('asin(x)', 'Inv', '', 'x ∈ [-1, 1]', 'y ∈ [-π/2, π/2]', 'x = 0'),
         new SignatureCase('sinh(x)', 'Inv', '', 'x ∈ ℝ', 'y ∈ ℝ', 'x = 0'),

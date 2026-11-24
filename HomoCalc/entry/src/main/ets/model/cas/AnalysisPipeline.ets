@@ -3,7 +3,7 @@
  *
  * 顺序即优先级。历史实现是一条 9 段线性 if 链，命中即返回；这里保持完全相同的顺序，
  * 由 `CasDispatchOrder.test.ets` 与 `CasAnalysisPipeline.test.ets` 锁定：
- *   trig → elementary → inverse → quadratic-radical → higher-radical →
+ *   trig → trig-power → elementary → inverse → quadratic-radical → higher-radical →
  *   quadratic-log-exp → high-degree-log-exp → composite-log-exp
  *
  * 有理函数**不在**这张表里：它需要表达式原文与数值兜底结果，由 SymbolicAnalysisProvider
@@ -16,6 +16,7 @@ import { ExprNode } from './Ast';
 import { AnalysisOptions, GraphAnalysisData } from './Types';
 import { AnalysisRule } from './AnalysisRule';
 import { analyzeSimpleTrig } from './TrigAnalysis';
+import { analyzeTrigPower } from './TrigPowerAnalysis';
 import { analyzeElementary } from './ElementaryAnalysis';
 import { analyzeInverse } from './InverseAnalysis';
 import { analyzeQuadraticRadical } from './RadicalAnalysis';
@@ -61,6 +62,9 @@ export function createDefaultAnalysisPipeline(): AnalysisPipeline {
     new AnalysisRule('trig',
       (node: ExprNode, options: AnalysisOptions): GraphAnalysisData | null =>
         options.trigUnit === 'rad' ? analyzeSimpleTrig(node) : null),
+    new AnalysisRule('trig-power',
+      (node: ExprNode, options: AnalysisOptions): GraphAnalysisData | null =>
+        options.trigUnit === 'rad' ? analyzeTrigPower(node) : null),
     new AnalysisRule('elementary',
       (node: ExprNode, _options: AnalysisOptions): GraphAnalysisData | null => analyzeElementary(node)),
     new AnalysisRule('inverse',

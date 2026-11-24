@@ -103,5 +103,22 @@ export default function casParserTest() {
       expect(parser.parse('2 3')).assertEqual(null);
       expect(parser.parse('1..2')).assertEqual(null);
     });
+
+    it('parses power-written trig forms sin^2(x) and sin²(x)', 0, () => {
+      const reference: number = evaluate('(sin(x))^2', 1);
+      expect(Math.abs(evaluate('sin^2(x)', 1) - reference) < 1e-12).assertTrue();
+      expect(Math.abs(evaluate('sin²(x)', 1) - reference) < 1e-12).assertTrue();
+      expect(Math.abs(evaluate('cos³(x)', 1) - Math.pow(Math.cos(1), 3)) < 1e-12).assertTrue();
+      // 幂作用于函数整体，且可与隐式乘法、加减混合
+      expect(Math.abs(evaluate('2sin^2(x)+1', 0) - 1) < 1e-12).assertTrue();
+      expect(Math.abs(evaluate('sin^2(x)cos^2(x)', 1)
+        - Math.pow(Math.sin(1), 2) * Math.pow(Math.cos(1), 2)) < 1e-12).assertTrue();
+    });
+
+    it('treats superscript digits as powers for variables and numbers', 0, () => {
+      expect(evaluate('x²', 3)).assertEqual(9);
+      expect(evaluate('2²', 0)).assertEqual(4);
+      expect(evaluate('x²+1', 2)).assertEqual(5);
+    });
   });
 }

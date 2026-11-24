@@ -193,7 +193,8 @@ function phaseIsHalfPiOdd(phase: Rational): boolean {
   return modulo.numerator * 2n === modulo.denominator;
 }
 
-function formatTrigValue(value: number): string {
+/** 三角数值文本：近零归零，其余走近似格式化（供幂次/复合模块复用） */
+export function formatTrigValue(value: number): string {
   if (Math.abs(value) < 1e-12) {
     return '0';
   }

@@ -29,6 +29,9 @@ const FUNCTION_NAMES: string[] = [
   'ln', 'log', 'sqrt', 'abs', 'exp', 'floor', 'ceil', 'round', 'sign',
 ];
 
+/** 上标数字表：索引即数值，用于 x² / sin²(x) 这类写法 */
+const SUPERSCRIPT_DIGITS: string = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+
 class CasToken {
   type: string;
   value: string;
@@ -142,6 +145,23 @@ export class CasParser {
         continue;
       }
 
+      // 上标数字：x² / sin²(x) → ^ 加数字，便于写作 sin^2(x) 的等价形式
+      const superscriptIndex: number = SUPERSCRIPT_DIGITS.indexOf(char);
+      if (superscriptIndex >= 0) {
+        let digits: string = '';
+        while (i < expression.length) {
+          const index: number = SUPERSCRIPT_DIGITS.indexOf(expression[i]);
+          if (index < 0) {
+            break;
+          }
+          digits += index.toString();
+          i++;
+        }
+        tokens.push(new CasToken('operator', '^'));
+        tokens.push(new CasToken('number', digits));
+        continue;
+      }
+
       if (/[a-zA-Z]/.test(char)) {
         let word: string = '';
         while (i < expression.length && /[a-zA-Z]/.test(expression[i])) {
@@ -224,7 +244,12 @@ export class CasParser {
         const rightAllows: boolean = current.type === 'variable'
           || current.type === 'constant' || current.type === 'function'
           || (current.type === 'parenthesis' && current.value === '(');
-        if (leftAllows && rightAllows) {
+        // sin^2(x)：幂次后的括号是参数列表，不是隐式乘法
+        const powerArgument: boolean = current.type === 'parenthesis' && current.value === '('
+          && previous.type === 'number' && i >= 3
+          && tokens[i - 2].type === 'operator' && tokens[i - 2].value === '^'
+          && tokens[i - 3].type === 'function';
+        if (leftAllows && rightAllows && !powerArgument) {
           result.push(new CasToken('operator', '*'));
         }
       }
@@ -334,6 +359,15 @@ export class CasParser {
     if (token.type === 'function') {
       this.advance();
       const next: CasToken | null = this.peek();
+      if (next !== null && next.type === 'operator' && next.value === '^') {
+        // sin^2(x) / sin²(x)：幂作用于函数整体，等价于 (sin(x))^2
+        this.advance();
+        const exponent: ExprNode = this.parseUnary();
+        this.expectParenthesis('(');
+        const poweredArgument: ExprNode = this.parseAddSub();
+        this.expectParenthesis(')');
+        return new BinaryNode('^', new FunctionNode(token.value, poweredArgument), exponent);
+      }
       if (next !== null && next.type === 'parenthesis' && next.value === '(') {
         this.expectParenthesis('(');
         const argument: ExprNode = this.parseAddSub();

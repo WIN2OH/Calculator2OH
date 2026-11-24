@@ -16,6 +16,7 @@ import { AnalysisOptions, GraphAnalysisData } from '../main/ets/model/cas/Types'
 
 const EXPECTED_RULES: string[] = [
   'trig',
+  'trig-power',
   'elementary',
   'inverse',
   'quadratic-radical',
@@ -27,6 +28,7 @@ const EXPECTED_RULES: string[] = [
 
 const FAMILY_SAMPLES: string[] = [
   'sin(x)',
+  '(sin(x))^2',
   'sqrt(x)',
   'asin(x)',
   'sqrt(x^2+1)',

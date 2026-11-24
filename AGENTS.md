@@ -42,8 +42,8 @@ Two-layer architecture:
 - `entry/src/main/ets/model/` — pure TypeScript engines with no ArkUI imports, so they can run
   under Node. State is exposed through `getSnapshot()`-style result objects.
   Function analysis is dispatched by `model/cas/AnalysisPipeline.ets` — an ordered `AnalysisRule`
-  table (trig → elementary → inverse → quadratic radical → higher radical → quadratic log-exp →
-  high-degree log-exp → composite log-exp). Rational functions live in
+  table (trig → trig-power → elementary → inverse → quadratic radical → higher radical →
+  quadratic log-exp → high-degree log-exp → composite log-exp). Rational functions live in
   `model/cas/RationalAnalysis.ets` and run after the pipeline; numeric fallback enrichment lives in
   `model/cas/FallbackEnrichment.ets`. Adding a family means a new `*Analysis.ets` plus one registry
   line — do not add branches to `SymbolicAnalysisProvider.ets`.
@@ -78,6 +78,9 @@ Implemented:
   sin(kx)/cos(kx) with rational inner slopes, radian phases (e.g. ln(sin(2x + 1))), π-absorbed
   slopes (log(cos(πx) + 1) → families in plain-number space) and exact ±c shifts (ln/log:
   c ∈ {−1/2, 1/2, 1, 2}; exp: any rational c, e.g. ln(sin(x) + 1));
+  `TrigPowerAnalysis` covers sin^n(x)/cos^n(x) (n = 2..12) over the same generalized linear
+  arguments, with exact ranges, periodic extrema/monotone families and the n = 2 inflection
+  family (π/4 + πn/2, 1/2);
   `InverseAnalysis` covers inverse trig, hyperbolic and
   inverse-hyperbolic functions with bare x or x+c, `RadicalAnalysis` covers sqrt(ax²+bx+c),
   `HigherRadicalAnalysis` covers sqrt of degree 3–40 polynomials, and `ParityAnalysis` derives
@@ -98,7 +101,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 36 suites, 392 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 37 suites, 402 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -111,8 +114,9 @@ radian constants), π-absorbed slopes (sin(πx) style) and distributive argument
 2(x−1), (x+1)/2); ln/log/exp of sin/cos(kx+φ) ± c is exact for c ∈ {−1/2, 1/2, 1, 2}
 (inflections for c = 2 only) and exp accepts any rational c, over rational, π-absorbed and
 e/√n slopes alike; a π-absorbed slope combined with a radian phase (sin(πx + 1)) falls back
-because its families would contain 1/π; other nested compositions (e.g. ln(sin(2x) + √2))
-still fall back to sampling. The shared
+because its families would contain 1/π; sin^n/cos^n (n = 2..12) are exact, while for n ≥ 3 no inflections
+are listed (their inflections solve cos²θ = 1/n and are irrational);
+other nested compositions (e.g. ln(sin(2x) + √2)) still fall back to sampling. The shared
 `model/cas/Limit.ets` engine proves limits for rational functions, elementary functions and common
 composites (exp/ln/sqrt, exponential decay × polynomial, log/polynomial, exp/polynomial), returns
 `unknown` for uncovered forms instead of sampling, and backs horizontal asymptotes plus the rational
@@ -171,7 +175,10 @@ Two complementary loops — prefer the cheap one first, then confirm on device:
    the caller lands literally in the text; avoid `"`, `` ` `` and `$` in injected text (the remote
    shell expands them inside hdc's double quotes). Re-apply after a devecocli upgrade with
    `node Reference/fix-devecocli-it.cjs`. `uitest uiInput inputText` appends at the focused field —
-   click the row's clear (X) first when replacing content.
+   click the row's clear (X) first when replacing content. A text with **no space** but shell
+   metacharacters (`(sin(x))^2`) is *not* quoted by hdc and breaks the remote shell — append a
+   space (`(sin(x)) ^2`) to force quoting; the expression parsers ignore spaces.
+   The parser also accepts `sin^2(x)` / `sin²(x)` / `x²` as power forms.
 
 `devecocli` has no `test` subcommand. Run the hypium engine tests in `entry/src/test/` with
 `node HomoCalc/tools/run-tests.mjs` (Node 25, no DevEco needed; it copies `.ets` → `.ts` into a
@@ -183,9 +190,9 @@ build in order and stops at the first failure. Narrow it with `--tests` (model t
 `--skip-lint`, or `--skip-build` while iterating on engines.
 
 `CasDispatchOrder.test.ets` locks the function-analysis dispatch contract: each canonical
-expression must be matched by exactly one analyzer family (trig → elementary → inverse → quadratic
-radical → higher radical → quadratic log-exp → high-degree log-exp → composite log-exp → rational
-fallback), and representative panel texts are pinned. When adding or broadening an analyzer family,
+expression must be matched by exactly one analyzer family (trig → trig-power → elementary →
+inverse → quadratic radical → higher radical → quadratic log-exp → high-degree log-exp →
+composite log-exp → rational fallback), and representative panel texts are pinned. When adding or broadening an analyzer family,
 update that table first — it fails loudly on overlapping rules or a dropped registration.
 
 ## Versioning
