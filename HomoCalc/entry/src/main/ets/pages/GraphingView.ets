@@ -14,6 +14,7 @@ import { presentAnalysis, presentAnalysisError, presentTooComplexNotice } from '
 import { initializeInputMode, markTouchInput, shouldPersistRowActions } from '../utils/InputMode';
 import { EQUATION_COLORS, EquationItem, MAX_EQUATIONS } from './graph/EquationModel';
 import { EquationRow } from './graph/EquationRow';
+import { GraphSettingsPanel } from './graph/GraphSettingsPanel';
 import { AnalysisPanel } from './graph/AnalysisPanel';
 import { GraphCategoryMenu } from './graph/GraphCategoryMenu';
 import { EquationKind } from '../model/graph/PlottableEquation';
@@ -66,24 +67,12 @@ export struct GraphingView {
   @State trigShift: boolean = false;
   @State trigHyp: boolean = false;
   @State viewport: Viewport = new Viewport(-10, 10, -10, 10);
-  // ===== 绘图选项设置 =====
+  // ===== 绘图选项（范围输入状态由 GraphSettingsPanel 持有） =====
   @Prop appTheme: string = 'system';
   @State showGraphSettings: boolean = false;
-  @State setXMin: string = '-10';
-  @State setXMax: string = '10';
-  @State setYMin: string = '-10';
-  @State setYMax: string = '10';
-  @State setXMinError: boolean = false;
-  @State setXMaxError: boolean = false;
-  @State setYMinError: boolean = false;
-  @State setYMaxError: boolean = false;
   /** 1=弧度 2=角度 3=百分度 */
   @State trigUnit: number = 1;
   @State lineWidth: number = 2;
-  /** 线条粗细下拉菜单展开状态 */
-  @State showLineWidthMenu: boolean = false;
-  /** 下拉按钮实测宽度：菜单与其同宽 */
-  @State lineWidthButtonWidth: number = 0;
   /** true=跟随应用主题，false=始终浅色 */
   @State matchAppTheme: boolean = false;
   private nextId: number = 1;
@@ -100,8 +89,6 @@ export struct GraphingView {
   @State traceMode: boolean = false;
   /** 最近点标记：屏幕坐标 + 坐标文本，null 时不显示 */
   @State traceMarker: TraceMarker | null = null;
-  /** 当前聚焦的范围输入框（-1 表示无），驱动焦点高亮 */
-  @State focusedRangeField: number = -1;
   /** 指针数学坐标（追踪模式与 hover 共用） */
   private tracePointerX: number = 0;
   private tracePointerY: number = 0;
@@ -643,121 +630,9 @@ export struct GraphingView {
     return this.matchAppTheme && this.appTheme === 'dark';
   }
 
-  /** 打开设置面板：紧凑模式半模态，宽屏弹窗 */
+  /** 打开设置面板：范围字段由面板组件按当前视口初始化 */
   private openGraphSettings(): void {
-    this.setXMin = this.formatSettingNumber(this.viewport.xMin);
-    this.setXMax = this.formatSettingNumber(this.viewport.xMax);
-    this.setYMin = this.formatSettingNumber(this.viewport.yMin);
-    this.setYMax = this.formatSettingNumber(this.viewport.yMax);
-    this.setXMinError = false;
-    this.setXMaxError = false;
-    this.setYMinError = false;
-    this.setYMaxError = false;
     this.showGraphSettings = true;
-  }
-
-  private formatSettingNumber(v: number): string {
-    if (Number.isInteger(v)) return v.toString();
-    return parseFloat(v.toFixed(6)).toString();
-  }
-
-  /** 范围字段标签（0=Xmin 1=Xmax 2=Ymin 3=Ymax） */
-  private rangeLabel(which: number): Resource {
-    switch (which) {
-      case 0: return $r('app.string.graph_x_min');
-      case 1: return $r('app.string.graph_x_max');
-      case 2: return $r('app.string.graph_y_min');
-      default: return $r('app.string.graph_y_max');
-    }
-  }
-
-  private rangeValue(which: number): string {
-    switch (which) {
-      case 0: return this.setXMin;
-      case 1: return this.setXMax;
-      case 2: return this.setYMin;
-      default: return this.setYMax;
-    }
-  }
-
-  /** 非编辑状态下把当前视口回填到四个范围输入框（并清除错误态） */
-  private syncRangeFieldsFromViewport(): void {
-    if (this.focusedRangeField !== -1) {
-      return;
-    }
-    this.setXMin = this.formatSettingNumber(this.viewport.xMin);
-    this.setXMax = this.formatSettingNumber(this.viewport.xMax);
-    this.setYMin = this.formatSettingNumber(this.viewport.yMin);
-    this.setYMax = this.formatSettingNumber(this.viewport.yMax);
-    this.setXMinError = false;
-    this.setXMaxError = false;
-    this.setYMinError = false;
-    this.setYMaxError = false;
-  }
-
-  private rangeError(which: number): boolean {
-    switch (which) {
-      case 0: return this.setXMinError;
-      case 1: return this.setXMaxError;
-      case 2: return this.setYMinError;
-      default: return this.setYMaxError;
-    }
-  }
-
-  private setRangeValue(which: number, v: string): void {
-    switch (which) {
-      case 0: this.setXMin = v; break;
-      case 1: this.setXMax = v; break;
-      case 2: this.setYMin = v; break;
-      default: this.setYMax = v; break;
-    }
-    this.applyRangeSettings();
-  }
-
-  /** 应用网格范围：仅当四个值都合法且 min<max 时才更新视口 */
-  private applyRangeSettings(): void {
-    const xMin = this.parseSetting(this.setXMin);
-    const xMax = this.parseSetting(this.setXMax);
-    const yMin = this.parseSetting(this.setYMin);
-    const yMax = this.parseSetting(this.setYMax);
-
-    this.setXMinError = isNaN(xMin);
-    this.setXMaxError = isNaN(xMax);
-    this.setYMinError = isNaN(yMin);
-    this.setYMaxError = isNaN(yMax);
-
-    if (this.setXMinError || this.setXMaxError || this.setYMinError || this.setYMaxError) {
-      return;
-    }
-    if (xMin >= xMax || yMin >= yMax) {
-      // 范围非法：标记为错误（对应 Windows 的 XError/YError）
-      if (xMin >= xMax) { this.setXMinError = true; this.setXMaxError = true; }
-      if (yMin >= yMax) { this.setYMinError = true; this.setYMaxError = true; }
-      return;
-    }
-
-    this.viewport = new Viewport(xMin, xMax, yMin, yMax);
-    this.drawGraph();
-  }
-
-  private parseSetting(text: string): number {
-    const trimmed = text.trim();
-    if (trimmed.length === 0) return NaN;
-    const v = Number(trimmed);
-    return (isFinite(v) && !isNaN(v)) ? v : NaN;
-  }
-
-  /** 重置视图（同时刷新设置面板中的四个数值） */
-  private resetViewAndSettings(): void {
-    this.resetView();
-    this.setXMin = '-10';
-    this.setXMax = '10';
-    this.setYMin = '-10';
-    this.setYMax = '10';
-    this.setXMinError = false;
-    this.setXMaxError = false;
-    this.setYMinError = false;
-    this.setYMaxError = false;
   }
 
   private setTrigUnitAndRedraw(unit: number): void {
@@ -771,42 +646,6 @@ export struct GraphingView {
     this.drawGraph();
   }
 
-  /** 线条粗细下拉菜单：整行线样 + 数值 + 当前项强调描边（对齐 Windows 原版菜单形式），宽度与下拉按钮一致 */
-  @Builder
-  lineWidthMenu() {
-    Column({ space: 2 }) {
-      ForEach([1, 2, 3, 4], (w: number) => {
-        Stack({alignContent:Alignment.Start}) {
-          Divider()
-            .strokeWidth(w)
-            .color(this.lineWidth === w ? $r('app.color.accent_color') : $r('app.color.primary_text'))
-            .layoutWeight(1);
-          if (this.lineWidth === w) {
-            Rect()
-              .width(3)
-              .height(18)
-              .borderRadius(2)
-              .fill($r('app.color.accent_color'))
-              .clip(true)
-              .margin({left:-11})
-          }
-        }
-        .width('100%')
-        .height(36)
-        .padding({ left: 12, right: 12 })
-        .borderRadius(6)
-        .backgroundColor(this.lineWidth === w ? $r('app.color.active_bar_item_background') : Color.Transparent)
-        .borderWidth(0)
-        .onClick(() => {
-          this.setLineWidthAndRedraw(w);
-          this.showLineWidthMenu = false;
-        })
-        .accessibilityText($r('app.string.graph_a11y_line_width', w));
-      }, (w: number) => 'lw' + w.toString());
-    }
-    .width(this.lineWidthButtonWidth > 0 ? this.lineWidthButtonWidth : 220)
-    .padding(6);
-  }
 
   private setMatchAppThemeAndRedraw(match: boolean): void {
     this.matchAppTheme = match;
@@ -1014,239 +853,21 @@ export struct GraphingView {
 
   @Builder
   graphSettingsPanel() {
-    Scroll() {
-      Column({ space: 4 }) {
-        Text($r('app.string.graph_options'))
-          .fontSize(20)
-          .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.primary_text'))
-          .width('100%')
-          .margin({ bottom: 8 });
-
-        // ---------- 网格 ----------
-        Row() {
-          Text($r('app.string.graph_grid'))
-            .fontSize(12)
-            .fontColor($r('app.color.secondary_text'));
-          Blank();
-          Row() {
-            Text($r('app.string.graph_a11y_reset_view'))
-              .fontSize(12)
-              .fontColor($r('app.color.accent_color'));
-          }
-          .padding({ left: 6, right: 2, top: 2, bottom: 2 })
-          .onClick(() => { this.resetViewAndSettings(); })
-          .accessibilityText($r('app.string.graph_a11y_reset_view'));
-        }
-        .width('100%')
-        .margin({ bottom: 6 });
-
-        Row({ space: 10 }) {
-          this.rangeField(0);
-          this.rangeField(1);
-        }
-        .width('100%');
-
-        Row({ space: 10 }) {
-          this.rangeField(2);
-          this.rangeField(3);
-        }
-        .width('100%')
-        .margin({ top: 8 });
-
-        // ---------- 单位 ----------
-        Text($r('app.string.graph_units'))
-          .fontSize(12)
-          .fontColor($r('app.color.secondary_text'))
-          .width('100%')
-          .margin({ top: 16, bottom: 6 });
-
-        Row({ space: 8 }) {
-          this.unitOption(1, $r('app.string.graph_radians'));
-          this.unitOption(2, $r('app.string.graph_degrees'));
-          this.unitOption(3, $r('app.string.graph_grads'));
-        }
-        .width('100%');
-
-        // ---------- 线条粗细 ----------
-        Text($r('app.string.graph_line_width'))
-          .fontSize(12)
-          .fontColor($r('app.color.secondary_text'))
-          .width('100%')
-          .margin({ top: 16, bottom: 6 });
-
-        // 下拉按钮：显示当前粗细线样，点击弹出菜单（对齐 Windows 原版形式）
-        // bindPopup 渲染在独立浮层，锚定按钮下方，不受面板滚动裁剪与层叠顺序影响
-        Row() {
-          Divider()
-            .strokeWidth(this.lineWidth)
-            .color($r('app.color.primary_text'))
-            .layoutWeight(1);
-          SymbolGlyph($r('sys.symbol.chevron_down'))
-            .fontSize(14)
-            .fontColor([$r('app.color.secondary_text')])
-            .margin({ left: 12 });
-        }
-        .width('100%')
-        .height(36)
-        .padding({ left: 12, right: 10 })
-        .borderRadius(6)
-        .borderWidth(1)
-        .borderColor($r('app.color.button_outline'))
-        .backgroundColor($r('app.color.function_background'))
-        .onAreaChange((_old: Area, newArea: Area) => { this.lineWidthButtonWidth = newArea.width as number; })
-        .onClick(() => { this.showLineWidthMenu = !this.showLineWidthMenu; })
-        .bindPopup(this.showLineWidthMenu, {
-          builder: this.lineWidthMenu(),
-          placement: Placement.Bottom,
-          popupColor: $r('app.color.card_background'),
-          enableArrow: false,
-          autoCancel: true,
-          onStateChange: (e) => { this.showLineWidthMenu = e.isVisible; }
-        })
-        .accessibilityText($r('app.string.graph_a11y_line_width', this.lineWidth));
-
-        // ---------- 图形主题 ----------
-        Text($r('app.string.graph_theme'))
-          .fontSize(12)
-          .fontColor($r('app.color.secondary_text'))
-          .width('100%')
-          .margin({ top: 16, bottom: 6 });
-
-        Column({ space: 8 }) {
-          this.themeOption(false, $r('app.string.graph_always_light'));
-          this.themeOption(true, $r('app.string.graph_match_app_theme'));
-        }
-        .width('100%')
-        .alignItems(HorizontalAlign.Start);
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 20 });
-    }
-    .width('100%')
-    // 宽屏弹窗限宽，紧凑半模态占满宽度
-    .constraintSize(this.isDocked ? { maxWidth: 460, maxHeight: 640 } : { maxHeight: 700 })
-    .scrollBar(BarState.Off)
-    .edgeEffect(EdgeEffect.Spring);
-  }
-
-  /** 网格范围输入字段：$$ 双向绑定必须内联在 TextInput 上（经 @Builder 参数传递会断开绑定） */
-  @Builder
-  rangeField(which: number) {
-    Column({ space: 2 }) {
-      Text(this.rangeLabel(which))
-        .fontSize(12)
-        .fontColor($r('app.color.secondary_text'))
-        .width('100%');
-      if (which === 0) {
-        TextInput({ text: $$this.setXMin })
-          .fontSize(15)
-          .fontColor($r('app.color.primary_text'))
-          .backgroundColor(this.rangeError(which) ? '#33EB5757' : this.focusedRangeField === which ? $r('app.color.key_background') : $r('app.color.function_background'))
-          .borderRadius(6)
-          .borderWidth(1)
-          .borderColor(this.rangeError(which) ? Color.Red : this.focusedRangeField === which ? {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.accent_color') } : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })
-          .height(40)
-          .width('100%')
-          .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
-          .cancelButton(this.focusedRangeField === which ? { style: CancelButtonStyle.INPUT } : {style:CancelButtonStyle.INVISIBLE})
-          .onChange((v: string) => { this.setRangeValue(which, v); })
-          .onFocus(() => { this.focusedRangeField = which; })
-          .onBlur(() => { if (this.focusedRangeField === which) { this.focusedRangeField = -1; } })
-          .accessibilityText(this.rangeLabel(which));
-      } else if (which === 1) {
-        TextInput({ text: $$this.setXMax })
-          .fontSize(15)
-          .fontColor($r('app.color.primary_text'))
-          .backgroundColor(this.rangeError(which) ? '#33EB5757' : this.focusedRangeField === which ? $r('app.color.key_background') : $r('app.color.function_background'))
-          .borderRadius(6)
-          .borderWidth(1)
-          .borderColor(this.rangeError(which) ? Color.Red : this.focusedRangeField === which ? {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.accent_color') } : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })          .height(40)
-          .width('100%')
-          .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
-          .cancelButton(this.focusedRangeField === which ? { style: CancelButtonStyle.INPUT } : {style:CancelButtonStyle.INVISIBLE})
-          .onChange((v: string) => { this.setRangeValue(which, v); })
-          .onFocus(() => { this.focusedRangeField = which; })
-          .onBlur(() => { if (this.focusedRangeField === which) { this.focusedRangeField = -1; } })
-          .accessibilityText(this.rangeLabel(which));
-      } else if (which === 2) {
-        TextInput({ text: $$this.setYMin })
-          .fontSize(15)
-          .fontColor($r('app.color.primary_text'))
-          .backgroundColor(this.rangeError(which) ? '#33EB5757' : this.focusedRangeField === which ? $r('app.color.key_background') : $r('app.color.function_background'))
-          .borderRadius(6)
-          .borderWidth(1)
-          .borderColor(this.rangeError(which) ? Color.Red : this.focusedRangeField === which ? {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.accent_color') } : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })          .height(40)
-          .width('100%')
-          .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
-          .cancelButton(this.focusedRangeField === which ? { style: CancelButtonStyle.INPUT } : {style:CancelButtonStyle.INVISIBLE})
-          .onChange((v: string) => { this.setRangeValue(which, v); })
-          .onFocus(() => { this.focusedRangeField = which; })
-          .onBlur(() => { if (this.focusedRangeField === which) { this.focusedRangeField = -1; } })
-          .accessibilityText(this.rangeLabel(which));
-      } else {
-        TextInput({ text: $$this.setYMax })
-          .fontSize(15)
-          .fontColor($r('app.color.primary_text'))
-          .backgroundColor(this.rangeError(which) ? '#33EB5757' : this.focusedRangeField === which ? $r('app.color.key_background') : $r('app.color.function_background'))
-          .borderRadius(6)
-          .borderWidth(1)
-          .borderColor(this.rangeError(which) ? Color.Red : this.focusedRangeField === which ? {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.accent_color') } : {top:$r('app.color.button_outline'),left:$r('app.color.button_outline'),right:$r('app.color.button_outline'),bottom:$r('app.color.muted_text') })          .height(40)
-          .width('100%')
-          .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
-          .cancelButton(this.focusedRangeField === which ? { style: CancelButtonStyle.INPUT } : {style:CancelButtonStyle.INVISIBLE})
-          .onChange((v: string) => { this.setRangeValue(which, v); })
-          .onFocus(() => { this.focusedRangeField = which; })
-          .onBlur(() => { if (this.focusedRangeField === which) { this.focusedRangeField = -1; } })
-          .accessibilityText(this.rangeLabel(which));
-      }
-    }
-    .layoutWeight(1);
-  }
-
-  /** 角度单位选项：在 builder 内部直接读取 @State，保证选中态随状态刷新 */
-  @Builder
-  unitOption(unit: number, label: Resource) {
-    Row() {
-      Text(label)
-        .fontSize(14)
-        .fontColor(this.trigUnit === unit ? Color.White : $r('app.color.primary_text'));
-    }
-    .height(38)
-    .layoutWeight(1)
-    .justifyContent(FlexAlign.Center)
-    .borderRadius(6)
-    .borderWidth(this.trigUnit === unit ? 0 : 1)
-    .borderColor($r('app.color.button_outline'))
-    .backgroundColor(this.trigUnit === unit ? $r('app.color.accent_color') : $r('app.color.function_background'))
-    .onClick(() => { this.setTrigUnitAndRedraw(unit); })
-    .accessibilityText(label);
-  }
-
-  /** 图形主题选项：同样在 builder 内部读取 @State */
-  @Builder
-  themeOption(match: boolean, label: Resource) {
-    Row({ space: 8 }) {
-      Stack() {
-        Circle({ width: 16, height: 16 })
-          .fill(this.matchAppTheme === match ? $r('app.color.accent_color') : Color.Transparent)
-          .stroke($r('app.color.button_outline'))
-          .strokeWidth(1);
-        if (this.matchAppTheme === match) {
-          Circle({ width: 6, height: 6 })
-            .fill(Color.White);
-        }
-      }
-      .width(18)
-      .height(18);
-
-      Text(label)
-        .fontSize(14)
-        .fontColor($r('app.color.primary_text'));
-    }
-    .padding({ top: 4, bottom: 4 })
-    .onClick(() => { this.setMatchAppThemeAndRedraw(match); })
-    .accessibilityText(label);
+    GraphSettingsPanel({
+      isDocked: this.isDocked,
+      viewport: this.viewport,
+      lineWidth: this.lineWidth,
+      trigUnit: this.trigUnit,
+      matchAppTheme: this.matchAppTheme,
+      onRangeChange: (viewport: Viewport) => {
+        this.viewport = viewport;
+        this.drawGraph();
+      },
+      onLineWidth: (width: number) => { this.setLineWidthAndRedraw(width); },
+      onTrigUnit: (unit: number) => { this.setTrigUnitAndRedraw(unit); },
+      onMatchTheme: (match: boolean) => { this.setMatchAppThemeAndRedraw(match); },
+      onReset: () => { this.resetView(); }
+    })
   }
 
   // ============ 表达式列表区 ============
@@ -1727,9 +1348,8 @@ export struct GraphingView {
       this.traceSegments = output.traceSegments;
     }
 
-    // 视口变化后按当前指针刷新最近点标记；并把视口回填到范围输入框（非编辑时）
+    // 视口变化后按当前指针刷新最近点标记（范围输入框由 GraphSettingsPanel 自行回填）
     this.updateTraceMarker();
-    this.syncRangeFieldsFromViewport();
   }
 
   /** 双指缩放：以捏合中心为锚点缩放，保持中心下的世界坐标不动，缩放手感更自然 */

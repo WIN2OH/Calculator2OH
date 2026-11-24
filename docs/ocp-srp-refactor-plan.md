@@ -317,7 +317,17 @@ export enum EquationKind { Curve, VerticalLine, HorizontalLine, Equality, Inequa
 | `pages/graph/AnalysisPanel.ets` | 分析面板组件（@Prop + onClose，展示与计算分离） | ✅ |
 | `pages/graph/GraphCategoryMenu.ets` | 三角/不等式/函数浮层组件（@Prop 状态 + 回调） | ✅ |
 | `GraphingView.ets` | 2109 → **1793** 行 | ✅ |
-| 绘图设置面板 | 保留在页面内：范围输入用 `$$` 双向绑定，必须与 @State/焦点流同组件，单独拆出风险高于收益 | ⬜（有意保留） |
+| 绘图设置面板 | 范围输入用 `$$` 双向绑定，随 @State/焦点流一起拆出为 `GraphSettingsPanel.ets` | ✅（第 3 批） |
+
+**第 3 批完成（同日，2026-11-24）**
+
+| 模块 | 产出 | 状态 |
+|------|------|------|
+| `pages/graph/GraphSettingsPanel.ets` | 范围输入（本地 `$$` 状态 + 焦点/错误态）、单位、线宽、主题；`@Prop @Watch(viewport)` 回填，校验后只回传新视口 | ✅ |
+| `GraphingView.ets` | 1793 → **1413** 行；删除 9 个范围/菜单相关 `@State` 与全部范围校验逻辑 | ✅ |
+| 自定义汇率源设置 | 按产品决定移除：`SettingsView` 的「汇率更新源」卡片、`Index` 的 `currencyRateSource` 与保存逻辑、`AppPreferences.saveRateSource`、7 种语言的 4 条文案 | ✅（产品变更） |
+
+验证：413 个用例全绿；lint 0 error；build 成功；模拟器实测：设置面板随两次缩放回填 `-2.5/2.5`、输入 `2.55` 后父视口同步、角度制切换、线宽 4 生效、关闭面板后曲线变粗；设置页只剩外观/语言/关于；货币「更新汇率」在固定源下刷新成功（`更新于 2026/11/24 8:02`）。
 
 验证：413 个用例全绿；lint 0 error（新增 2 条与既有同类 `@Builder` 性能提示）；build 成功；模拟器实测三角浮层 2ⁿᵈ 切换、不等式菜单插入、函数菜单插入、分析面板（`sin⁻¹(x)` 的 `x ∈ [-1, 1]` / `y ∈ [-π/2, π/2]`）均正常。
 
@@ -401,7 +411,7 @@ export interface ModeController {
 | `Index.ets` 行数 | 1558 | < 700 | 1558 |
 | `Index.ets` `@State` 数 | 84 | < 30 | 84 |
 | `Index.ets` `MODE_*` 引用 | 81 | < 20（其余进描述符/控制器） | 81 |
-| `GraphingView.ets` 行数 | 2897 | < 1000 | **1793**（阶段 2 两批后） |
+| `GraphingView.ets` 行数 | 2897 | < 1000 | **1413**（阶段 2 三批后） |
 | `SymbolicAnalysisProvider.ets` 行数 | 488 | < 200 | **166** |
 | 新增一族分析的分析器编辑点 | 5–6 处 | 2 处（新文件 + 登记） | **2 处** |
 | 新增一个模式的编辑点 | ~9 处 | ≤ 3 处 | ~9 处 |

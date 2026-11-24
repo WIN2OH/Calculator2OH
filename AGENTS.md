@@ -56,10 +56,13 @@ Two-layer architecture:
   interface. Equation kinds are explicit constants (`EquationKind.Curve/VerticalLine/…`) — never
   infer curve type from NaN sentinels. They are class static members rather than a TS `enum`
   because the Node test harness runs in strip-only mode, which cannot compile enums.
-  The analysis panel and the trig/inequality/function flyouts live in `pages/graph/`
-  (`AnalysisPanel.ets`, `GraphCategoryMenu.ets`); ArkUI custom components must be instantiated
-  inside a `@Builder`, not directly inside a `bindPopup` arrow — that compiles to a plain call and
-  crashes at runtime with "class constructor cannot called without 'new'".
+  The analysis panel, the trig/inequality/function flyouts and the drawing-options panel live in
+  `pages/graph/` (`AnalysisPanel.ets`, `GraphCategoryMenu.ets`, `GraphSettingsPanel.ets`). The
+  settings panel owns its four range inputs (they need `$$` two-way bindings in the same component),
+  watches the `Viewport` prop and only reports a validated viewport back — the page no longer
+  mirrors range strings. ArkUI custom components must be instantiated inside a `@Builder`, not
+  directly inside a `bindPopup` arrow — that compiles to a plain call and crashes at runtime with
+  "class constructor cannot called without 'new'".
 
 Implemented:
 
@@ -341,10 +344,10 @@ The original Windows Calculator directory previously contained its own nested `.
 
 ## Recommended next work
 
-1. Finish splitting `GraphingView.ets` (~1790 lines): the graph settings panel is the last large
-   block. Its range fields use `$$` two-way bindings that must stay in the owning component, so
-   extract it only together with its `@State`/focus flow (or keep it and split the trace UI state
-   instead). Menus, analysis panel, renderer, trace locator and equation row are already extracted.
+1. Start the Shell split (phase 3 of `docs/ocp-srp-refactor-plan.md`): `Index.ets` still owns
+   84 `@State` fields and ~81 `MODE_*` references; extract per-mode controllers/session stores.
+   Graphing is fully split now (`GraphingView.ets` ~1410 lines; renderer, viewport math, trace
+   locator, keyboard model, equation row, analysis panel, flyouts and settings panel are separate).
 2. Keep display tokens inside expression/parenthesis mode so unary text survives in history.
 3. Currency rates polish: auto-refresh on entry, background refresh scheduling, richer staleness
    handling on top of the existing `utils/CurrencyRateService.ets` fetch/cache flow.
