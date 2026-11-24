@@ -86,7 +86,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 33 suites, 380 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 34 suites, 386 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -165,6 +165,16 @@ Two complementary loops — prefer the cheap one first, then confirm on device:
 `node HomoCalc/tools/run-tests.mjs` (Node 25, no DevEco needed; it copies `.ets` → `.ts` into a
 temp dir and injects a minimal hypium stub). The same suites still run in DevEco Studio when UI
 interaction is involved.
+
+One-shot gate before committing: `node HomoCalc/tools/verify.mjs` runs model tests → ArkTS lint →
+build in order and stops at the first failure. Narrow it with `--tests` (model tests only),
+`--skip-lint`, or `--skip-build` while iterating on engines.
+
+`CasDispatchOrder.test.ets` locks the function-analysis dispatch contract: each canonical
+expression must be matched by exactly one analyzer family (trig → elementary → inverse → quadratic
+radical → higher radical → quadratic log-exp → high-degree log-exp → composite log-exp → rational
+fallback), and representative panel texts are pinned. When adding or broadening an analyzer family,
+update that table first — it fails loudly on overlapping rules or a dropped registration.
 
 ## Versioning
 

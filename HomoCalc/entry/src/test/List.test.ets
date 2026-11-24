@@ -30,6 +30,7 @@ import casErrorClassificationTest from './CasErrorClassification.test';
 import casAffineParameterTest from './CasAffineParameter.test';
 import casHighDegreeLogExpTest from './CasHighDegreeLogExp.test';
 import casCompositeLogExpTest from './CasCompositeLogExp.test';
+import casDispatchOrderTest from './CasDispatchOrder.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -64,4 +65,5 @@ export default function testsuite() {
   casAffineParameterTest();
   casHighDegreeLogExpTest();
   casCompositeLogExpTest();
+  casDispatchOrderTest();
 }
