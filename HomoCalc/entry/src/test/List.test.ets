@@ -32,6 +32,7 @@ import casHighDegreeLogExpTest from './CasHighDegreeLogExp.test';
 import casCompositeLogExpTest from './CasCompositeLogExp.test';
 import casDispatchOrderTest from './CasDispatchOrder.test';
 import casAnalysisPipelineTest from './CasAnalysisPipeline.test';
+import graphViewportTest from './GraphViewport.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -68,4 +69,6 @@ export default function testsuite() {
   casCompositeLogExpTest();
   casDispatchOrderTest();
   casAnalysisPipelineTest();
+  graphViewportTest();
 }
+

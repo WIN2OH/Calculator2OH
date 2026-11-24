@@ -47,6 +47,12 @@ Two-layer architecture:
   `model/cas/RationalAnalysis.ets` and run after the pipeline; numeric fallback enrichment lives in
   `model/cas/FallbackEnrichment.ets`. Adding a family means a new `*Analysis.ets` plus one registry
   line — do not add branches to `SymbolicAnalysisProvider.ets`.
+  Graphing rendering is side-effect free in `model/graph/`: `GraphRenderer.ets` draws from a
+  `GraphRenderInput` (equations/`Viewport`/line width/fine-sampling/dark) and returns the trace
+  caches; `ViewportTransform.ets` owns world↔screen math and grid steps. The page keeps only
+  ArkUI state and hands `EquationItem` (pages/graph/EquationModel.ets) to the renderer through the
+  `PlottableEquation` interface. `EquationKind` is explicit — never infer curve type from NaN
+  sentinels.
 
 Implemented:
 
@@ -92,7 +98,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 35 suites, 389 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 36 suites, 392 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -319,7 +325,9 @@ The original Windows Calculator directory previously contained its own nested `.
 
 ## Recommended next work
 
-1. Extract `drawGraph` out of `GraphingView.ets` (~1780 lines) into its own rendering module.
+1. Continue splitting `GraphingView.ets` (now ~2100 lines): extract the trig/inequality/function
+   keyboard menus, graph settings panel, analysis panel and trace controller into `pages/graph/`
+   components (renderer + equation row already extracted).
 2. Keep display tokens inside expression/parenthesis mode so unary text survives in history.
 3. Currency rates polish: auto-refresh on entry, background refresh scheduling, richer staleness
    handling on top of the existing `utils/CurrencyRateService.ets` fetch/cache flow.

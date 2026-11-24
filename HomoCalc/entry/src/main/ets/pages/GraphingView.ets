@@ -6,13 +6,23 @@ import { image } from '@kit.ImageKit';
 import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { KeyCode } from '@kit.InputKit';
-import { deviceInfo } from '@kit.BasicServicesKit';
 import { systemShare } from '@kit.ShareKit';
 import { AnalysisItem, AnalysisGridRow, AnalysisOptions, ANALYSIS_ERROR_TOO_COMPLEX } from '../model/cas/Types';
 import { FunctionAnalysisProvider } from '../model/cas/AnalysisProvider';
 import { SymbolicAnalysisProvider } from '../model/cas/SymbolicAnalysisProvider';
 import { presentAnalysis, presentAnalysisError, presentTooComplexNotice } from './AnalysisPresenter';
 import { initializeInputMode, markTouchInput, shouldPersistRowActions } from '../utils/InputMode';
+import { EQUATION_COLORS, EquationItem, MAX_EQUATIONS } from './graph/EquationModel';
+import { EquationRow } from './graph/EquationRow';
+import { EquationKind } from '../model/graph/PlottableEquation';
+import { Viewport } from '../model/graph/Viewport';
+import { GraphRenderInput, GraphRenderer } from '../model/graph/GraphRenderer';
+import {
+  screenToWorldX as transformScreenToWorldX,
+  screenToWorldY as transformScreenToWorldY,
+  worldToScreenX as transformWorldToScreenX,
+  worldToScreenY as transformWorldToScreenY,
+} from '../model/graph/ViewportTransform';
 
 /**
  * 函数绘图页 - 按原版 Windows Calculator「绘图」模式重构
@@ -23,444 +33,6 @@ import { initializeInputMode, markTouchInput, shouldPersistRowActions } from '..
  * 窄屏：顶部标题栏 + 视图模式切换（图形 / f_x）+ Canvas 或 表达式键盘
  * 宽屏（isDocked）：左侧 Canvas（55%）+ 右侧 表达式输入 + 键盘（45%）
  */
-
-/** 方程颜色调色板（取自 Windows App.xaml EquationBrush，浅色主题） */
-const EQUATION_COLORS: string[] = [
-  '#0063B1', // 蓝
-  '#00B7C3', // 青
-  '#6600CC', // 紫
-  '#107C10', // 绿
-  '#00CC6A', // 浅绿
-  '#008055', // 深青绿
-  '#58595B', // 灰
-  '#E81123', // 红
-  '#E3008C', // 品红
-  '#B31564', // 深粉
-  '#FFB900', // 琥珀
-  '#F7630C', // 橙
-  '#8E562E', // 棕
-  '#000000'  // 黑
-];
-
-const EQUATION_LINE_STYLES: string[] = ['solid', 'dash', 'dot'];
-
-function equationLineDash(style: string, width: number): number[] {
-  if (style === 'dash') return [width * 2, width];
-  if (style === 'dot') return [width, width];
-  return [];
-}
-
-const MAX_EQUATIONS = 20;
-
-/** 单条方程数据模型（@Observed 以支持列表内字段级刷新） */
-@Observed
-export class EquationItem {
-  id: number;
-  text: string;
-  caret: number;
-  colorIndex: number;
-  lineStyle: string = 'solid';
-  visible: boolean;
-  valid: boolean;
-  tokens: Token[];
-  isInequality: boolean;
-  inequalityOp: string;
-  leftTokens: Token[];
-  rightTokens: Token[];
-  isEquality: boolean;
-  eqLeftTokens: Token[];
-  eqRightTokens: Token[];
-  /** x = 常数 时为该常数，否则 NaN */
-  verticalX: number;
-  /** y = 常数 时为该常数，否则 NaN */
-  horizontalY: number;
-  /** 在列表中的序号（1 起），显示在 f 图标右下角 */
-  index: number;
-  /** 程序化编辑后待恢复的光标位置（-1 表示无）；恢复期间选中事件以此为准 */
-  pendingCaret: number = -1;
-  /** 该行输入框控制器：程序化修改 text 后恢复光标位置 */
-  controller: TextInputController = new TextInputController();
-
-  constructor(id: number, text: string, colorIndex: number, index: number) {
-    this.id = id;
-    this.text = text;
-    this.caret = text.length;
-    this.colorIndex = colorIndex;
-    this.visible = true;
-    this.valid = false;
-    this.tokens = [];
-    this.isInequality = false;
-    this.inequalityOp = '';
-    this.leftTokens = [];
-    this.rightTokens = [];
-    this.isEquality = false;
-    this.eqLeftTokens = [];
-    this.eqRightTokens = [];
-    this.verticalX = NaN;
-    this.horizontalY = NaN;
-    this.index = index;
-  }
-
-  color(): string {
-    return EQUATION_COLORS[this.colorIndex % EQUATION_COLORS.length];
-  }
-}
-
-/** 单条方程输入行（颜色开关 + 输入框 + 删除按钮） */
-@Component
-struct EquationRow {
-  @ObjectLink item: EquationItem;
-  @Prop isActive: boolean = false;
-  /** 是否为列表末行：原版仅末行的空行（预留新方程行）置灰去编号 */
-  @Prop isLast: boolean = false;
-  /** 触摸/无鼠标设备：方程行操作按钮常驻，不依赖 hover */
-  @Prop persistentActions: boolean = false;
-  /** 外部触摸画布时递增，通知当前行退出编辑态 */
-  @Prop @Watch('onForceExitEditing') exitEditingToken: number = 0;
-  @State iconHovered: boolean = false;
-  @State rowHovered: boolean = false;
-  @State isEditing: boolean = false;
-  @State showStylePopup: boolean = false;
-  @State showStyleChoices: boolean = false;
-  @State styleButtonWidth: number = 0;
-  onStyleChanged: () => void = () => {};
-  onEdited: (id: number) => void = (_id: number) => {};
-  onCaretChange: (id: number, caret: number) => void = (_id: number, _caret: number) => {};
-  onToggleVisible: (id: number) => void = (_id: number) => {};
-  onAnalyze: (id: number) => void = (_id: number) => {};
-  onRowFocus: (id: number) => void = (_id: number) => {};
-  onRowBlur: (id: number) => void = (_id: number) => {};
-  onDelete: (id: number) => void = (_id: number) => {};
-
-  /** 预留新方程行：末行且内容为空，图标置灰去编号 */
-  private isReservedRow(): boolean {
-    return this.item.text.length === 0 && this.isLast;
-  }
-
-  private showRowActions(): boolean {
-    if (this.isReservedRow()) return false;
-    if (deviceInfo.deviceType === '2in1') {
-      if (this.persistentActions) return !this.isEditing;
-      return this.rowHovered || this.showStylePopup;
-    }
-    return !this.isEditing;
-  }
-
-  private onForceExitEditing(): void {
-    this.isEditing = false;
-    this.showStylePopup = false;
-    this.showStyleChoices = false;
-  }
-
-  private enterEditing(): void {
-    if (this.isEditing) return;
-    this.isEditing = true;
-    this.showStylePopup = false;
-    this.onRowFocus(this.item.id);
-  }
-
-  private clearExpression(): void {
-    this.item.text = '';
-    this.item.caret = 0;
-    this.item.pendingCaret = -1;
-    this.onEdited(this.item.id);
-    this.item.controller.caretPosition(0);
-  }
-
-  private lineStyleLabel(style: string): Resource {
-    if (style === 'dash') return $r('app.string.graph_style_dash');
-    if (style === 'dot') return $r('app.string.graph_style_dot');
-    return $r('app.string.graph_style_solid');
-  }
-
-  @Builder
-  linePreview(style: string) {
-    Line()
-      .width('100%')
-      .height(8)
-      .startPoint([0, 4])
-      .endPoint([180, 4])
-      .stroke($r('app.color.primary_text'))
-      .strokeWidth(2)
-      .strokeDashArray(equationLineDash(style, 2))
-  }
-
-  @Builder
-  lineStyleMenu() {
-    Column({ space: 2 }) {
-      ForEach(EQUATION_LINE_STYLES, (style: string) => {
-        Stack({ alignContent: Alignment.Start }) {
-          this.linePreview(style);
-          if (this.item.lineStyle === style) {
-            Rect()
-              .width(3)
-              .height(18)
-              .borderRadius(2)
-              .fill($r('app.color.accent_color'))
-              .margin({ left: -11 })
-          }
-        }
-        .id('equationLineStyle_' + style)
-        .width('100%')
-        .height(36)
-        .padding({ left: 12, right: 12 })
-        .borderRadius(6)
-        .backgroundColor(this.item.lineStyle === style ? $r('app.color.active_bar_item_background') : Color.Transparent)
-        .onClick(() => {
-          this.item.lineStyle = style;
-          this.showStyleChoices = false;
-          this.onStyleChanged();
-        })
-        .accessibilityText(this.lineStyleLabel(style))
-        .accessibilitySelected(this.item.lineStyle === style)
-      }, (style: string) => style)
-    }
-    .width(this.styleButtonWidth > 0 ? this.styleButtonWidth : 256)
-    .padding(6)
-  }
-
-  @Builder
-  stylePanel() {
-    Column({ space: 12 }) {
-      Text($r('app.string.graph_line_options'))
-        .fontSize(20)
-        .fontWeight(FontWeight.Medium)
-        .fontColor($r('app.color.primary_text'))
-        .width('100%')
-      Text($r('app.string.graph_line_color'))
-        .fontSize(14)
-        .fontColor($r('app.color.secondary_text'))
-        .width('100%')
-      Grid() {
-        ForEach(EQUATION_COLORS, (color: string, index: number) => {
-          GridItem() {
-            Stack() {
-              Circle()
-                .width(26)
-                .height(26)
-                .fill(color)
-            }
-            .width(32)
-            .height(32)
-            .borderRadius(16)
-            .borderWidth(this.item.colorIndex === index ? 2 : 0)
-            .borderColor($r('app.color.primary_text'))
-            .id('equationColor' + index.toString())
-            .onClick(() => {
-              this.item.colorIndex = index;
-              this.onStyleChanged();
-            })
-            .accessibilityText($r('app.string.graph_color_number', index + 1))
-            .accessibilitySelected(this.item.colorIndex === index)
-          }
-        }, (color: string) => color)
-      }
-      .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
-      .rowsTemplate('1fr 1fr')
-      .columnsGap(4)
-      .rowsGap(8)
-      .height(72)
-      .width('100%')
-      Text($r('app.string.graph_line_style'))
-        .fontSize(14)
-        .fontColor($r('app.color.secondary_text'))
-        .width('100%')
-      Row({ space: 12 }) {
-        Row() { this.linePreview(this.item.lineStyle); }
-          .layoutWeight(1)
-        SymbolGlyph($r('sys.symbol.chevron_down'))
-          .fontSize(12)
-          .fontColor([$r('app.color.secondary_text')])
-      }
-      .id('equationLineStyle')
-      .width('100%')
-      .height(32)
-      .padding({ left: 10, right: 10 })
-      .borderRadius(4)
-      .borderWidth(1)
-      .borderColor($r('app.color.button_outline'))
-      .enabled(!this.item.isInequality)
-      .opacity(this.item.isInequality ? 0.4 : 1)
-      .onAreaChange((_old: Area, area: Area) => { this.styleButtonWidth = area.width as number; })
-      .onClick(() => { this.showStyleChoices = !this.showStyleChoices; })
-      .bindPopup(this.showStyleChoices, {
-        builder: this.lineStyleMenu(),
-        placement: Placement.Bottom,
-        popupColor: $r('app.color.card_background'),
-        enableArrow: false,
-        autoCancel: true,
-        onStateChange: (event) => { this.showStyleChoices = event.isVisible; }
-      })
-      .accessibilityText(this.lineStyleLabel(this.item.lineStyle))
-    }
-    .width(288)
-    .padding(16)
-    .alignItems(HorizontalAlign.Start)
-  }
-
-  build() {
-    Stack() {
-      // 表达式输入框
-      TextInput({ text: this.item.text, controller: this.item.controller, placeholder: $r('app.string.graph_expr_placeholder') })
-        .id('equationInput' + this.item.id.toString())
-        .fontSize(16)
-        .fontColor($r('app.color.primary_text'))
-        .placeholderColor($r('app.color.muted_text'))
-        .placeholderFont({ size: 16 })
-        .padding({ left: 40, right: this.isEditing ? 36 : this.showRowActions() ? 112 : 12 })
-        .backgroundColor(
-          !this.item.valid && this.item.text.length > 0 ? '#20FF0000' :
-          this.isActive ? $r('app.color.key_background') : $r('app.color.function_background')
-        )
-        .borderRadius(6)
-        .borderWidth(this.isActive ? 1 : 0)
-        .borderColor(!this.item.valid && this.item.text.length > 0 ? Color.Red : this.isReservedRow() ? $r('app.color.divider_color') :this.item.color())
-        .height(36)
-        .layoutWeight(1)
-        .keyboardAppearance(KeyboardAppearance.IMMERSIVE)
-        .onTextSelectionChange((_start: number, selectionEnd: number) => {
-          // 程序化修改 text 会把光标重置到末尾；恢复期间以 pendingCaret 为准，
-          // 避免选中事件把 caret 覆盖成末尾导致后续插入位置错误
-          this.item.caret = this.item.pendingCaret >= 0 ? this.item.pendingCaret : selectionEnd;
-          this.onCaretChange(this.item.id, this.item.caret);
-        })
-        .onChange((value: string) => {
-          this.item.text = value;
-          if (this.item.caret > value.length) this.item.caret = value.length;
-          this.onEdited(this.item.id);
-        })
-        .onClick(() => { this.enterEditing(); })
-        .onFocus(() => {
-          if (deviceInfo.deviceType !== '2in1') this.enterEditing();
-        })
-        .onBlur(() => {
-          this.isEditing = false;
-          this.onRowBlur(this.item.id);
-        })
-        .accessibilityText($r('app.string.graph_a11y_expr_input'));
-      // 颜色开关按钮：点击切换该曲线显示/隐藏；右下角显示序号。
-      // 仅列表末行的空行（预留新方程行）图标置灰且不显示编号，对齐原版
-      Stack() {
-        if (this.iconHovered && !this.isReservedRow()) {
-          // 图标表达点击后的操作：当前可见时隐藏，当前隐藏时显示。
-          SymbolGlyph(this.item.visible ? $r('sys.symbol.eye_slash') : $r('sys.symbol.eye'))
-            .fontSize(22)
-            .fontColor([this.item.visible ? Color.White : $r('app.color.muted_text')])
-        } else {
-          Text('f')
-            .fontSize(18)
-            .fontStyle(FontStyle.Italic)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(this.isReservedRow() || !this.item.visible ? $r('app.color.muted_text') : Color.White)
-            .margin({ bottom: 6 })
-          if (!this.isReservedRow()) {
-            Text(this.item.index.toString())
-              .fontSize(9)
-              .fontWeight(FontWeight.Normal)
-              .fontColor(this.item.visible ? Color.White : $r('app.color.muted_text'))
-              .position({ x: '100%', y: '100%' })
-              .markAnchor({ x: '100%', y: '100%' })
-              .translate({ x: -4, y: -2 })
-          }
-        }
-      }
-      .id('equationVisibility' + this.item.id.toString())
-      .width(36)
-      .height(36)
-      .borderRadius(6)
-      .backgroundColor(this.isReservedRow() || !this.item.visible ? $r('app.color.divider_color') : this.item.color())
-      .alignContent(Alignment.Center)
-      .onHover((isHover: boolean) => { this.iconHovered = isHover; })
-      .onClick(() => {
-        if (!this.isReservedRow()) { this.onToggleVisible(this.item.id); }
-      })
-      .bindTips(this.item.visible ? $r('app.string.tooltip_hide_equation') : $r('app.string.tooltip_show_equation'), TIPS_NO_ARROW)
-      .accessibilityText(this.isReservedRow() || !this.item.visible ? $r('app.string.graph_a11y_show_function') : $r('app.string.graph_a11y_hide_function'));
-      Row({ space: 2 }) {
-        if (!this.item.valid && this.item.text.length > 0 && !this.isEditing) {
-          SymbolGlyph($r('sys.symbol.exclamationmark_triangle_fill'))
-            .fontSize(16)
-            .fontColor(['#E81123'])
-            .accessibilityText($r('app.string.graph_a11y_expr_invalid'))
-        }
-        if (this.showRowActions()) {
-          // 分析功能下一阶段接入，本轮仅提供入口图标。
-          Row() {
-            SymbolGlyph($r('sys.symbol.bolt'))
-              .fontSize(18)
-              .fontColor([$r('app.color.secondary_text')])
-          }
-          .id('equationAnalyze' + this.item.id.toString())
-          .width(32).height(32).justifyContent(FlexAlign.Center)
-          .onClick(() => { this.onAnalyze(this.item.id); })
-          .bindTips($r('app.string.graph_analyze_function'), TIPS_NO_ARROW)
-          .accessibilityText($r('app.string.graph_analyze_function'))
-          Row() {
-            SymbolGlyph($r('sys.symbol.paintpalette'))
-              .fontSize(18)
-              .fontColor([this.showStylePopup ? Color.White : $r('app.color.secondary_text')])
-          }
-          .id('equationStyle' + this.item.id.toString())
-          .width(32).height(32).justifyContent(FlexAlign.Center)
-          .borderRadius(4)
-          .backgroundColor(this.showStylePopup ? this.item.color() : Color.Transparent)
-          .onClick(() => {
-            this.showStylePopup = !this.showStylePopup;
-          })
-          .bindPopup(this.showStylePopup, {
-            builder: this.stylePanel(),
-            placement: Placement.Bottom,
-            popupColor: $r('app.color.card_background'),
-            enableArrow: false,
-            autoCancel: true,
-            onStateChange: (event) => {
-              this.showStylePopup = event.isVisible;
-              if (!event.isVisible) this.showStyleChoices = false;
-            }
-          })
-          .bindTips($r('app.string.graph_line_options'), TIPS_NO_ARROW)
-          .accessibilityText($r('app.string.graph_line_options'))
-          Row() {
-            SymbolGlyph($r('sys.symbol.trash'))
-              .fontSize(18)
-              .fontColor([$r('app.color.secondary_text')])
-          }
-          .id('equationDelete' + this.item.id.toString())
-          .width(32).height(32).justifyContent(FlexAlign.Center)
-          .onClick(() => {
-            this.onDelete(this.item.id);
-          })
-          .bindTips($r('app.string.tooltip_remove_equation'), TIPS_NO_ARROW)
-          .accessibilityText($r('app.string.graph_a11y_delete_function'))
-        } else if (this.isEditing && this.item.text.length > 0) {
-          Row() {
-            SymbolGlyph($r('sys.symbol.xmark'))
-              .fontSize(18)
-              .fontColor([$r('app.color.muted_text')])
-          }
-          .id('equationClear' + this.item.id.toString())
-          .width(32).height(32).justifyContent(FlexAlign.Center)
-          .focusable(false)
-          .onClick(() => {
-            this.clearExpression();
-          })
-          .bindTips($r('app.string.graph_clear_expression'), TIPS_NO_ARROW)
-          .accessibilityText($r('app.string.graph_clear_expression'))
-        }
-      }
-      .width(this.showRowActions() ? 112 : this.isEditing ? 36 : 0)
-      .height(36)
-      .padding({ right: 4 })
-      .position({ x: '100%', y: 0 })
-      .markAnchor({ x: '100%', y: 0 })
-      .translate({ x: -4, y: 0 })
-
-    }
-    .width('100%')
-    .onHover((hovered: boolean) => { this.rowHovered = hovered; })
-    .alignContent(Alignment.Start);
-  }
-}
 
 @Component
 export struct GraphingView {
@@ -509,6 +81,7 @@ export struct GraphingView {
   @State matchAppTheme: boolean = false;
   private nextId: number = 1;
   private engine: FunctionPlotterEngine = new FunctionPlotterEngine();
+  private graphRenderer: GraphRenderer = new GraphRenderer(this.engine);
   private canvasContext: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private canvasWidth: number = 0;
   private canvasHeight: number = 0;
@@ -626,6 +199,7 @@ export struct GraphingView {
   private reparseEquation(item: EquationItem): void {
     const isIneq = this.engine.detectInequality(item.text);
     if (isIneq) {
+      item.kind = EquationKind.Inequality;
       item.isInequality = true;
       item.isEquality = false;
       item.inequalityOp = this.engine.getInequalityOperator();
@@ -646,6 +220,7 @@ export struct GraphingView {
 
     const isEquality = this.engine.detectEquality(item.text);
     if (isEquality) {
+      item.kind = EquationKind.Equality;
       item.isEquality = true;
       item.valid = this.engine.parseEquality(item.text);
       item.tokens = [];
@@ -663,6 +238,7 @@ export struct GraphingView {
     // x = 常数（垂直线）
     const vx = this.engine.detectVerticalLine(item.text);
     if (!isNaN(vx)) {
+      item.kind = EquationKind.VerticalLine;
       item.valid = true;
       item.verticalX = vx;
       item.horizontalY = NaN;
@@ -672,6 +248,7 @@ export struct GraphingView {
     // y = 常数（水平线）
     const hy = this.engine.detectHorizontalLine(item.text);
     if (!isNaN(hy)) {
+      item.kind = EquationKind.HorizontalLine;
       item.valid = true;
       item.verticalX = NaN;
       item.horizontalY = hy;
@@ -679,6 +256,7 @@ export struct GraphingView {
     }
 
     // 普通函数
+    item.kind = EquationKind.Curve;
     item.verticalX = NaN;
     item.horizontalY = NaN;
     item.tokens = this.engine.parseToTokens(item.text);
@@ -1032,7 +610,7 @@ export struct GraphingView {
     // x = 常数 / y = 常数 直线
     this.equations.forEach((item: EquationItem) => {
       if (!item.visible || !item.valid) return;
-      if (!isNaN(item.verticalX)) {
+      if (item.kind === EquationKind.VerticalLine) {
         if (item.verticalX < this.viewport.xMin || item.verticalX > this.viewport.xMax) return;
         const dist = Math.abs(this.worldToScreenX(item.verticalX, w) - px);
         if (dist < bestDist) {
@@ -1040,7 +618,7 @@ export struct GraphingView {
           bestX = item.verticalX;
           bestY = my;
         }
-      } else if (!isNaN(item.horizontalY)) {
+      } else if (item.kind === EquationKind.HorizontalLine) {
         if (item.horizontalY < this.viewport.yMin || item.horizontalY > this.viewport.yMax) return;
         const dist = Math.abs(this.worldToScreenY(item.horizontalY, h) - py);
         if (dist < bestDist) {
@@ -1061,14 +639,20 @@ export struct GraphingView {
     return '(' + fx + ', ' + y.toFixed(15) + ')';
   }
 
+  private worldToScreenX(worldX: number, canvasWidth: number): number {
+    return transformWorldToScreenX(this.viewport, worldX, canvasWidth);
+  }
+
+  private worldToScreenY(worldY: number, canvasHeight: number): number {
+    return transformWorldToScreenY(this.viewport, worldY, canvasHeight);
+  }
+
   private screenToWorldX(screenX: number): number {
-    const vp = this.viewport;
-    return vp.xMin + (screenX / this.canvasWidth) * (vp.xMax - vp.xMin);
+    return transformScreenToWorldX(this.viewport, screenX, this.canvasWidth);
   }
 
   private screenToWorldY(screenY: number): number {
-    const vp = this.viewport;
-    return vp.yMax - (screenY / this.canvasHeight) * (vp.yMax - vp.yMin);
+    return transformScreenToWorldY(this.viewport, screenY, this.canvasHeight);
   }
 
   private zoomIn(): void {
@@ -2450,373 +2034,18 @@ export struct GraphingView {
   }
 
   private drawGraphInternal(): void {
-    const ctx = this.canvasContext;
-    const w = this.canvasWidth;
-    const h = this.canvasHeight;
-    if (w === 0 || h === 0) return;
-
-    // 重建追踪缓存（采样点/线段与绘制同步生成，不额外求值）
-    this.curveSamples = [];
-    this.traceSegments = [];
-
-    ctx.clearRect(0, 0, w, h);
-    this.drawGrid(ctx, w, h);
-
-    // 逐条绘制所有可见且有效的方程
-    this.equations.forEach((item: EquationItem) => {
-      if (!item.visible || !item.valid) return;
-      ctx.save();
-      ctx.setLineDash(equationLineDash(item.lineStyle, this.lineWidth));
-      if (item.isInequality) {
-        this.drawInequalityRegion(ctx, w, h, item);
-      } else if (item.isEquality) {
-        this.drawEqualityCurve(ctx, w, h, item);
-      } else if (!isNaN(item.verticalX)) {
-        this.drawVerticalLine(ctx, w, h, item);
-      } else if (!isNaN(item.horizontalY)) {
-        this.drawHorizontalLine(ctx, w, h, item);
-      } else {
-        this.drawCurve(ctx, w, h, item);
-      }
-      ctx.restore();
-    });
+    const input = new GraphRenderInput(this.equations, this.viewport, this.lineWidth,
+      this.fineSampling, this.isDarkGraph());
+    const output = this.graphRenderer.render(this.canvasContext, this.canvasWidth, this.canvasHeight, input);
+    // 画布尺寸为 0 时渲染器返回 null，保留上一帧的追踪缓存
+    if (output !== null) {
+      this.curveSamples = output.curveSamples;
+      this.traceSegments = output.traceSegments;
+    }
 
     // 视口变化后按当前指针刷新最近点标记；并把视口回填到范围输入框（非编辑时）
     this.updateTraceMarker();
     this.syncRangeFieldsFromViewport();
-  }
-
-  /** 绘制 x = 常数 垂直线 */
-  private drawVerticalLine(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
-    const vp = this.viewport;
-    if (item.verticalX < vp.xMin || item.verticalX > vp.xMax) return;
-    const sx = this.worldToScreenX(item.verticalX, w);
-    ctx.strokeStyle = item.color();
-    ctx.lineWidth = this.lineWidth;
-    ctx.beginPath();
-    ctx.moveTo(sx, 0);
-    ctx.lineTo(sx, h);
-    ctx.stroke();
-  }
-
-  /** 绘制 y = 常数 水平线 */
-  private drawHorizontalLine(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
-    const vp = this.viewport;
-    if (item.horizontalY < vp.yMin || item.horizontalY > vp.yMax) return;
-    const sy = this.worldToScreenY(item.horizontalY, h);
-    ctx.strokeStyle = item.color();
-    ctx.lineWidth = this.lineWidth;
-    ctx.beginPath();
-    ctx.moveTo(0, sy);
-    ctx.lineTo(w, sy);
-    ctx.stroke();
-  }
-
-  /**
-   * 隐式等式绘图：使用网格采样 + 符号变化定位零点（marching squares 简化版）。
-   * 对每个网格单元，若四角 f 值符号不同则在该边上线性插值求零点，绘制线段。
-   */
-  private drawEqualityCurve(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
-    const vp = this.viewport;
-    const color = item.color();
-    // 高精度模式下网格单元减半，捕捉更窄的曲线特征
-    const cellPx = this.fineSampling ? 3 : 6; // 网格单元像素尺寸，越小越精细
-    const cols = Math.ceil(w / cellPx);
-    const rows = Math.ceil(h / cellPx);
-    const dx = (vp.xMax - vp.xMin) / cols;
-    const dy = (vp.yMax - vp.yMin) / rows;
-
-    // 预计算网格角点 f 值（f = left - right）
-    const grid: number[][] = [];
-    for (let r = 0; r <= rows; r++) {
-      grid[r] = [];
-      for (let c = 0; c <= cols; c++) {
-        const wx = vp.xMin + c * dx;
-        const wy = vp.yMax - r * dy;
-        const f = this.engine.evaluateEqualityAt(item.eqLeftTokens, item.eqRightTokens, wx, wy);
-        grid[r][c] = (isFinite(f) && !isNaN(f)) ? f : NaN;
-      }
-    }
-
-    ctx.strokeStyle = color;
-    ctx.lineWidth = this.lineWidth;
-    ctx.beginPath();
-
-    // 对每个单元的四条边检查符号变化并插值
-    const lerp = (a: number, b: number, fa: number, fb: number): number => {
-      const t = fa / (fa - fb);
-      return a + t * (b - a);
-    };
-
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const f00 = grid[r][c];       // 左上
-        const f10 = grid[r][c + 1];   // 右上
-        const f01 = grid[r + 1][c];   // 左下
-        const f11 = grid[r + 1][c + 1]; // 右下
-        if (isNaN(f00) || isNaN(f10) || isNaN(f01) || isNaN(f11)) continue;
-
-        const px0 = c * cellPx;
-        const py0 = r * cellPx;
-        const px1 = px0 + cellPx;
-        const py1 = py0 + cellPx;
-
-        const points: number[][] = [];
-        // 上边：f00 - f10
-        if ((f00 < 0) !== (f10 < 0)) {
-          points.push([lerp(px0, px1, f00, f10), py0]);
-        }
-        // 右边：f10 - f11
-        if ((f10 < 0) !== (f11 < 0)) {
-          points.push([px1, lerp(py0, py1, f10, f11)]);
-        }
-        // 下边：f01 - f11
-        if ((f01 < 0) !== (f11 < 0)) {
-          points.push([lerp(px0, px1, f01, f11), py1]);
-        }
-        // 左边：f00 - f01
-        if ((f00 < 0) !== (f01 < 0)) {
-          points.push([px0, lerp(py0, py1, f00, f01)]);
-        }
-
-        // 通常 2 个交点，画线段；退化情况（4 个点）跳过
-        if (points.length >= 2) {
-          ctx.moveTo(points[0][0], points[0][1]);
-          ctx.lineTo(points[1][0], points[1][1]);
-          this.traceSegments.push([points[0][0], points[0][1], points[1][0], points[1][1]]);
-        }
-      }
-    }
-
-    ctx.stroke();
-  }
-
-  /**
-   * 绘制不等式区域（网格点填充）
-   */
-  private drawInequalityRegion(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
-    const vp = this.viewport;
-    const dotSpacing = this.fineSampling ? 4 : 8; // 每 8 像素一个采样点（高精度减半）
-    const dotSize = 2;
-    const color = item.color();
-
-    ctx.fillStyle = color;
-
-    for (let px = 0; px < w; px += dotSpacing) {
-      for (let py = 0; py < h; py += dotSpacing) {
-        const worldX = vp.xMin + (px / w) * (vp.xMax - vp.xMin);
-        const worldY = vp.yMax - (py / h) * (vp.yMax - vp.yMin);
-
-        if (this.engine.evaluateInequalityTokensAt(item.leftTokens, item.rightTokens, item.inequalityOp, worldX, worldY)) {
-          ctx.fillRect(px, py, dotSize, dotSize);
-        }
-      }
-    }
-
-    // 绘制边界线（将不等式左侧当作 y=f(x) 绘制；含间断断笔处理）
-    if (item.inequalityOp === '<=' || item.inequalityOp === '>=') {
-      ctx.setLineDash([]);
-    } else {
-      ctx.setLineDash([5, 5]);
-    }
-    ctx.strokeStyle = color;
-    ctx.lineWidth = this.lineWidth;
-    this.strokeFunctionCurve(ctx, w, h, item.leftTokens, this.fineSampling ? 0.5 : 2);
-    ctx.setLineDash([]);
-  }
-
-  private drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-    const vp = this.viewport;
-    const xStep = this.calculateStep(vp.xMax - vp.xMin);
-    const yStep = this.calculateStep(vp.yMax - vp.yMin);
-    // 主题配色（浅色 / 深色）
-    const dark = this.isDarkGraph();
-    const gridColor = dark ? '#4F4F4F' : '#E5E5E5';
-    const labelColor = dark ? '#B0B0B0' : '#858585';
-    const axisColor = dark ? '#FFFFFF' : '#666666';
-    const axisNameColor = dark ? '#FFFFFF' : '#333333';
-
-    // 次网格线
-    ctx.strokeStyle = gridColor;
-    ctx.lineWidth = 1;
-
-    const xStart = Math.ceil(vp.xMin / xStep) * xStep;
-    ctx.font = '12px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-
-    // 垂直网格线 + x 轴标签
-    for (let x = xStart; x <= vp.xMax; x += xStep) {
-      const sx = this.worldToScreenX(x, w);
-      ctx.beginPath();
-      ctx.moveTo(sx, 0);
-      ctx.lineTo(sx, h);
-      ctx.stroke();
-
-      const label = this.formatTick(x);
-      if (x !== 0 && label !== '') {
-        const axisY = (vp.yMin <= 0 && vp.yMax >= 0)
-          ? Math.min(Math.max(this.worldToScreenY(0, h) + 4, 2), h - 16)
-          : 2;
-        ctx.fillStyle = labelColor;
-        ctx.fillText(label, sx, axisY);
-      }
-    }
-
-    // 水平网格线 + y 轴标签
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    const yStart = Math.ceil(vp.yMin / yStep) * yStep;
-    for (let y = yStart; y <= vp.yMax; y += yStep) {
-      const sy = this.worldToScreenY(y, h);
-      ctx.beginPath();
-      ctx.moveTo(0, sy);
-      ctx.lineTo(w, sy);
-      ctx.stroke();
-
-      const label = this.formatTick(y);
-      if (y !== 0 && label !== '') {
-        const axisX = (vp.xMin <= 0 && vp.xMax >= 0)
-          ? Math.min(Math.max(this.worldToScreenX(0, w) - 6, 22), w - 2)
-          : w - 2;
-        ctx.fillStyle = labelColor;
-        ctx.fillText(label, axisX, sy);
-      }
-    }
-
-    // 坐标轴
-    ctx.strokeStyle = axisColor;
-    ctx.lineWidth = 1.5;
-
-    if (vp.yMin <= 0 && vp.yMax >= 0) {
-      const yZero = this.worldToScreenY(0, h);
-      ctx.beginPath();
-      ctx.moveTo(0, yZero);
-      ctx.lineTo(w, yZero);
-      ctx.stroke();
-    }
-
-    if (vp.xMin <= 0 && vp.xMax >= 0) {
-      const xZero = this.worldToScreenX(0, w);
-      ctx.beginPath();
-      ctx.moveTo(xZero, 0);
-      ctx.lineTo(xZero, h);
-      ctx.stroke();
-    }
-
-    // 原点标 0
-    if (vp.xMin <= 0 && vp.xMax >= 0 && vp.yMin <= 0 && vp.yMax >= 0) {
-      ctx.fillStyle = axisColor;
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'top';
-      ctx.fillText('0', this.worldToScreenX(0, w) - 4, this.worldToScreenY(0, h) + 4);
-    }
-
-    // x / y 轴名
-    ctx.fillStyle = axisNameColor;
-    ctx.font = 'italic 14px sans-serif';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText('x', w - 4, (vp.yMin <= 0 && vp.yMax >= 0) ? this.worldToScreenY(0, h) - 6 : h - 4);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText('y', (vp.xMin <= 0 && vp.xMax >= 0) ? this.worldToScreenX(0, w) + 6 : 4, 4);
-  }
-
-  private formatTick(value: number): string {
-    if (Math.abs(value) < 1e-9) return '';
-    if (Number.isInteger(value)) return value.toString();
-    return parseFloat(value.toFixed(4)).toString();
-  }
-
-  /**
-   * 逐采样绘制 y=f(x) 曲线（供普通曲线与不等式边界共用）。
-   * 断笔条件：采样未定义（NaN/∞）、超出视口 100 倍高度、或相邻采样跳变过大
-   * 且中点采样偏离线性插值（渐近线/间断点，如 tan(x)、1/(x-3)，避免错误插值连线）。
-   * 同时将有效采样写入 curveSamples 供最近点追踪使用。
-   */
-  private strokeFunctionCurve(ctx: CanvasRenderingContext2D, w: number, h: number, tokens: Token[], sampleStepPx: number): void {
-    const vp = this.viewport;
-    const yRange = vp.yMax - vp.yMin;
-    const samples = Math.max(1, Math.floor(w / sampleStepPx));
-    const xStep = (vp.xMax - vp.xMin) / samples;
-
-    ctx.beginPath();
-
-    let penDown = false;
-    let prevX = NaN;
-    let prevY = NaN;
-
-    for (let i = 0; i <= samples; i++) {
-      const x = vp.xMin + i * xStep;
-      const y = this.engine.evaluateTokensAt(tokens, x);
-
-      if (isNaN(y) || !isFinite(y) || y < vp.yMin - 100 || y > vp.yMax + 100) {
-        penDown = false;
-        continue;
-      }
-
-      const sx = this.worldToScreenX(x, w);
-      const sy = this.worldToScreenY(y, h);
-      this.curveSamples.push([x, y]);
-
-      if (penDown) {
-        // 渐近线/间断检测：段内 y 跳变远超视口高度比例时，用中点采样验证连续性
-        const jump = Math.abs(y - prevY);
-        if (jump > yRange * 0.5) {
-          const midY = this.engine.evaluateTokensAt(tokens, (prevX + x) / 2);
-          const interp = (prevY + y) / 2;
-          if (isNaN(midY) || !isFinite(midY) || Math.abs(midY - interp) > jump) {
-            penDown = false;
-          }
-        }
-      }
-
-      if (!penDown) {
-        ctx.moveTo(sx, sy);
-        penDown = true;
-      } else {
-        ctx.lineTo(sx, sy);
-      }
-      prevX = x;
-      prevY = y;
-    }
-
-    ctx.stroke();
-  }
-
-  private drawCurve(ctx: CanvasRenderingContext2D, w: number, h: number, item: EquationItem): void {
-    ctx.strokeStyle = item.color();
-    ctx.lineWidth = this.lineWidth;
-    // 高精度模式下按半像素采样，捕捉窄于采样步长的特征
-    this.strokeFunctionCurve(ctx, w, h, item.tokens, this.fineSampling ? 0.5 : 2);
-  }
-
-  private worldToScreenX(worldX: number, canvasWidth: number): number {
-    const vp = this.viewport;
-    return ((worldX - vp.xMin) / (vp.xMax - vp.xMin)) * canvasWidth;
-  }
-
-  private worldToScreenY(worldY: number, canvasHeight: number): number {
-    const vp = this.viewport;
-    return canvasHeight - ((worldY - vp.yMin) / (vp.yMax - vp.yMin)) * canvasHeight;
-  }
-
-  private calculateStep(range: number): number {
-    const rawStep = range / 10;
-    const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
-    const normalized = rawStep / magnitude;
-    let step: number;
-    if (normalized < 1.5) {
-      step = 1;
-    } else if (normalized < 3) {
-      step = 2;
-    } else if (normalized < 7) {
-      step = 5;
-    } else {
-      step = 10;
-    }
-    return step * magnitude;
   }
 
   /** 双指缩放：以捏合中心为锚点缩放，保持中心下的世界坐标不动，缩放手感更自然 */
@@ -2861,23 +2090,6 @@ export struct GraphingView {
       vp.yMin + yShift, vp.yMax + yShift
     );
     this.drawGraph();
-  }
-}
-
-/**
- * 视口类：定义绘图区域的世界坐标范围
- */
-export class Viewport {
-  xMin: number;
-  xMax: number;
-  yMin: number;
-  yMax: number;
-
-  constructor(xMin: number, xMax: number, yMin: number, yMax: number) {
-    this.xMin = xMin;
-    this.xMax = xMax;
-    this.yMin = yMin;
-    this.yMax = yMax;
   }
 }
 

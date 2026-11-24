@@ -298,6 +298,22 @@ export enum EquationKind { Curve, VerticalLine, HorizontalLine, Equality, Inequa
 
 风险：ArkUI `@Builder` 不能跨 struct 自由复用；拆出的面板必须是独立 `@Component` + 回调 props。`GraphRenderer` 必须是普通类（不能用 `@Builder`），否则无法在 Node 下测试。先做 `GraphRenderer`，它是纯函数式收益最大的一块。
 
+**阶段 2 进度（第 1 批完成，2026-11-24）**
+
+| 模块 | 产出 | 状态 |
+|------|------|------|
+| `model/graph/GraphRenderer.ets` | 网格/坐标轴/曲线/隐式等式/不等式绘制，输入 `GraphRenderInput`，输出追踪缓存 | ✅ |
+| `model/graph/ViewportTransform.ets` | 世界↔屏幕变换、1-2-5 网格步长、刻度文本 | ✅ |
+| `model/graph/Viewport.ets`、`PlottableEquation.ets` | 视口与渲染视图接口；`EquationKind` 显式枚举 | ✅ |
+| `pages/graph/EquationModel.ets`、`EquationRow.ets` | 方程数据类 + 输入行组件（从页面迁出） | ✅ |
+| `GraphingView.ets` | 2897 → **2109** 行；渲染改为调用 renderer，方程种类改用 `kind` 派发 | ✅ |
+| 键盘菜单 / 设置面板 / 分析面板 / 追踪控制器 | 仍留在 `GraphingView.ets`（第 2 批） | ⬜ |
+
+验证：392 个用例全绿（新增 `GraphViewport.test.ets` 3 例）；lint 0 error；build 成功；模拟器（MateBook Pro S / 2in1）实测曲线、缩放、`x = 1` 垂直线、函数分析面板与面板文本均正常。
+
+> 行为保持的关键点：`drawGraphInternal` 的坐标/采样逻辑原样迁入 renderer；方程种类从「NaN 哨兵 + else-if」改成 `EquationKind`，解析分支一一对应。
+
+
 ### 阶段 3 —— Shell 拆分（4–5 人日）
 
 目标：`Index.ets` 从 1558 行 / 84 `@State` 降到 <700 行 / <30 `@State`。
@@ -375,7 +391,7 @@ export interface ModeController {
 | `Index.ets` 行数 | 1558 | < 700 | 1558 |
 | `Index.ets` `@State` 数 | 84 | < 30 | 84 |
 | `Index.ets` `MODE_*` 引用 | 81 | < 20（其余进描述符/控制器） | 81 |
-| `GraphingView.ets` 行数 | 2897 | < 1000 | 2897 |
+| `GraphingView.ets` 行数 | 2897 | < 1000 | **2109**（阶段 2 第 1 批） |
 | `SymbolicAnalysisProvider.ets` 行数 | 488 | < 200 | **166** |
 | 新增一族分析的分析器编辑点 | 5–6 处 | 2 处（新文件 + 登记） | **2 处** |
 | 新增一个模式的编辑点 | ~9 处 | ≤ 3 处 | ~9 处 |
