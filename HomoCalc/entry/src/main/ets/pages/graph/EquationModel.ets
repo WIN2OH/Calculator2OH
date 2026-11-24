@@ -42,7 +42,7 @@ export class EquationItem implements PlottableEquation {
   valid: boolean;
   tokens: Token[];
   /** 方程种类：解析时确定，渲染与追踪按它派发（不再用 NaN 哨兵推断） */
-  kind: EquationKind = EquationKind.Curve;
+  kind: number = EquationKind.Curve;
   isInequality: boolean;
   inequalityOp: string;
   leftTokens: Token[];

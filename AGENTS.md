@@ -49,10 +49,17 @@ Two-layer architecture:
   line — do not add branches to `SymbolicAnalysisProvider.ets`.
   Graphing rendering is side-effect free in `model/graph/`: `GraphRenderer.ets` draws from a
   `GraphRenderInput` (equations/`Viewport`/line width/fine-sampling/dark) and returns the trace
-  caches; `ViewportTransform.ets` owns world↔screen math and grid steps. The page keeps only
-  ArkUI state and hands `EquationItem` (pages/graph/EquationModel.ets) to the renderer through the
-  `PlottableEquation` interface. `EquationKind` is explicit — never infer curve type from NaN
-  sentinels.
+  caches; `ViewportTransform.ets` owns world↔screen math and grid steps; `TraceLocator.ets` finds
+  the nearest curve point for the trace overlay; `GraphKeyboardModel.ets` holds the keyboard
+  label/token tables (including the 2ⁿᵈ mappings). The page keeps only ArkUI state and hands
+  `EquationItem` (pages/graph/EquationModel.ets) to the renderer through the `PlottableEquation`
+  interface. Equation kinds are explicit constants (`EquationKind.Curve/VerticalLine/…`) — never
+  infer curve type from NaN sentinels. They are class static members rather than a TS `enum`
+  because the Node test harness runs in strip-only mode, which cannot compile enums.
+  The analysis panel and the trig/inequality/function flyouts live in `pages/graph/`
+  (`AnalysisPanel.ets`, `GraphCategoryMenu.ets`); ArkUI custom components must be instantiated
+  inside a `@Builder`, not directly inside a `bindPopup` arrow — that compiles to a plain call and
+  crashes at runtime with "class constructor cannot called without 'new'".
 
 Implemented:
 
@@ -101,7 +108,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 37 suites, 404 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 39 suites, 413 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -334,9 +341,10 @@ The original Windows Calculator directory previously contained its own nested `.
 
 ## Recommended next work
 
-1. Continue splitting `GraphingView.ets` (now ~2100 lines): extract the trig/inequality/function
-   keyboard menus, graph settings panel, analysis panel and trace controller into `pages/graph/`
-   components (renderer + equation row already extracted).
+1. Finish splitting `GraphingView.ets` (~1790 lines): the graph settings panel is the last large
+   block. Its range fields use `$$` two-way bindings that must stay in the owning component, so
+   extract it only together with its `@State`/focus flow (or keep it and split the trace UI state
+   instead). Menus, analysis panel, renderer, trace locator and equation row are already extracted.
 2. Keep display tokens inside expression/parenthesis mode so unary text survives in history.
 3. Currency rates polish: auto-refresh on entry, background refresh scheduling, richer staleness
    handling on top of the existing `utils/CurrencyRateService.ets` fetch/cache flow.

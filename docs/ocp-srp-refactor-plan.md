@@ -304,14 +304,24 @@ export enum EquationKind { Curve, VerticalLine, HorizontalLine, Equality, Inequa
 |------|------|------|
 | `model/graph/GraphRenderer.ets` | 网格/坐标轴/曲线/隐式等式/不等式绘制，输入 `GraphRenderInput`，输出追踪缓存 | ✅ |
 | `model/graph/ViewportTransform.ets` | 世界↔屏幕变换、1-2-5 网格步长、刻度文本 | ✅ |
-| `model/graph/Viewport.ets`、`PlottableEquation.ets` | 视口与渲染视图接口；`EquationKind` 显式枚举 | ✅ |
+| `model/graph/Viewport.ets`、`PlottableEquation.ets` | 视口与渲染视图接口；`EquationKind` 显式种类常量 | ✅ |
 | `pages/graph/EquationModel.ets`、`EquationRow.ets` | 方程数据类 + 输入行组件（从页面迁出） | ✅ |
 | `GraphingView.ets` | 2897 → **2109** 行；渲染改为调用 renderer，方程种类改用 `kind` 派发 | ✅ |
-| 键盘菜单 / 设置面板 / 分析面板 / 追踪控制器 | 仍留在 `GraphingView.ets`（第 2 批） | ⬜ |
 
-验证：392 个用例全绿（新增 `GraphViewport.test.ets` 3 例）；lint 0 error；build 成功；模拟器（MateBook Pro S / 2in1）实测曲线、缩放、`x = 1` 垂直线、函数分析面板与面板文本均正常。
+**第 2 批完成（同日，2026-11-24）**
 
-> 行为保持的关键点：`drawGraphInternal` 的坐标/采样逻辑原样迁入 renderer；方程种类从「NaN 哨兵 + else-if」改成 `EquationKind`，解析分支一一对应。
+| 模块 | 产出 | 状态 |
+|------|------|------|
+| `model/graph/TraceLocator.ets` | 最近曲线点定位 + 坐标文本（纯函数，5 个用例） | ✅ |
+| `model/graph/GraphKeyboardModel.ets` | 三角/不等式/函数菜单标签、2ⁿᵈ 显示与 token 映射（4 个用例） | ✅ |
+| `pages/graph/AnalysisPanel.ets` | 分析面板组件（@Prop + onClose，展示与计算分离） | ✅ |
+| `pages/graph/GraphCategoryMenu.ets` | 三角/不等式/函数浮层组件（@Prop 状态 + 回调） | ✅ |
+| `GraphingView.ets` | 2109 → **1793** 行 | ✅ |
+| 绘图设置面板 | 保留在页面内：范围输入用 `$$` 双向绑定，必须与 @State/焦点流同组件，单独拆出风险高于收益 | ⬜（有意保留） |
+
+验证：413 个用例全绿；lint 0 error（新增 2 条与既有同类 `@Builder` 性能提示）；build 成功；模拟器实测三角浮层 2ⁿᵈ 切换、不等式菜单插入、函数菜单插入、分析面板（`sin⁻¹(x)` 的 `x ∈ [-1, 1]` / `y ∈ [-π/2, π/2]`）均正常。
+
+> 行为保持的关键点：`drawGraphInternal` 的坐标/采样逻辑原样迁入 renderer；方程种类从「NaN 哨兵 + else-if」改成显式常量，解析分支一一对应。踩坑记录：ArkUI 自定义组件必须写在 `@Builder` 内，直接写在 `bindPopup` 的箭头函数里会编译成普通函数调用，运行时崩溃 `class constructor cannot called without 'new'`（已修复并记入 AGENTS.md）。
 
 
 ### 阶段 3 —— Shell 拆分（4–5 人日）
@@ -391,7 +401,7 @@ export interface ModeController {
 | `Index.ets` 行数 | 1558 | < 700 | 1558 |
 | `Index.ets` `@State` 数 | 84 | < 30 | 84 |
 | `Index.ets` `MODE_*` 引用 | 81 | < 20（其余进描述符/控制器） | 81 |
-| `GraphingView.ets` 行数 | 2897 | < 1000 | **2109**（阶段 2 第 1 批） |
+| `GraphingView.ets` 行数 | 2897 | < 1000 | **1793**（阶段 2 两批后） |
 | `SymbolicAnalysisProvider.ets` 行数 | 488 | < 200 | **166** |
 | 新增一族分析的分析器编辑点 | 5–6 处 | 2 处（新文件 + 登记） | **2 处** |
 | 新增一个模式的编辑点 | ~9 处 | ≤ 3 处 | ~9 处 |

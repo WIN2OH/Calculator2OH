@@ -7,16 +7,23 @@ import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { KeyCode } from '@kit.InputKit';
 import { systemShare } from '@kit.ShareKit';
-import { AnalysisItem, AnalysisGridRow, AnalysisOptions, ANALYSIS_ERROR_TOO_COMPLEX } from '../model/cas/Types';
+import { AnalysisItem, AnalysisOptions, ANALYSIS_ERROR_TOO_COMPLEX } from '../model/cas/Types';
 import { FunctionAnalysisProvider } from '../model/cas/AnalysisProvider';
 import { SymbolicAnalysisProvider } from '../model/cas/SymbolicAnalysisProvider';
 import { presentAnalysis, presentAnalysisError, presentTooComplexNotice } from './AnalysisPresenter';
 import { initializeInputMode, markTouchInput, shouldPersistRowActions } from '../utils/InputMode';
 import { EQUATION_COLORS, EquationItem, MAX_EQUATIONS } from './graph/EquationModel';
 import { EquationRow } from './graph/EquationRow';
+import { AnalysisPanel } from './graph/AnalysisPanel';
+import { GraphCategoryMenu } from './graph/GraphCategoryMenu';
 import { EquationKind } from '../model/graph/PlottableEquation';
 import { Viewport } from '../model/graph/Viewport';
 import { GraphRenderInput, GraphRenderer } from '../model/graph/GraphRenderer';
+import { findNearestCurvePoint, formatTraceLabel, TraceQuery } from '../model/graph/TraceLocator';
+import {
+  keyboardDisplayLabel,
+  keyboardTokenFor,
+} from '../model/graph/GraphKeyboardModel';
 import {
   screenToWorldX as transformScreenToWorldX,
   screenToWorldY as transformScreenToWorldY,
@@ -366,26 +373,6 @@ export struct GraphingView {
     this.drawGraph();
   }
 
-  /** 键盘显示标签 → 追加到表达式的引擎 token */
-  private tokenFor(label: string): string {
-    switch (label) {
-      case 'x²': return '^2';
-      case '1/x': return '1/';
-      case '|x|': return 'abs(';
-      case '√': return 'sqrt(';
-      case 'xʸ': return '^';
-      case '10ˣ': return '10^';
-      case 'log': return 'log(';
-      case 'ln': return 'ln(';
-      case '(−)': return '-';
-      case '=': return '=';
-      case '×': return '*';
-      case '÷': return '/';
-      case '−': return '-';
-      default: return label;
-    }
-  }
-
   private handleKey(label: string, kind: string): void {
     if (kind === 'enter') {
       this.confirmExpression();
@@ -403,7 +390,7 @@ export struct GraphingView {
       this.secondActive = !this.secondActive;
       return;
     }
-    this.appendToActive(this.keyboardTokenFor(label));
+    this.appendToActive(keyboardTokenFor(label, this.secondActive));
   }
 
   // ============ 视图控制 ============
@@ -552,91 +539,16 @@ export struct GraphingView {
   /** 由指针位置计算最近曲线点并更新标记（覆盖层） */
   private updateTraceMarker(): void {
     if (!this.hasTracePointer) return;
-    const point = this.findNearestCurvePoint(this.tracePointerX, this.tracePointerY);
+    const query: TraceQuery = new TraceQuery(this.viewport, this.canvasWidth, this.canvasHeight,
+      this.curveSamples, this.traceSegments, this.equations);
+    const point = findNearestCurvePoint(this.tracePointerX, this.tracePointerY, query);
     if (point === null) {
       this.traceMarker = null;
       return;
     }
     const sx = this.worldToScreenX(point[0], this.canvasWidth);
     const sy = this.worldToScreenY(point[1], this.canvasHeight);
-    this.traceMarker = new TraceMarker(sx, sy, this.formatTraceLabel(point[0], point[1]));
-  }
-
-  /**
-   * 查找所有可见曲线上距指针最近的点（屏幕像素距离）。
-   * 数据源为 drawGraph 时缓存的采样点/线段，直接扫描无需重新求值。
-   * 返回 [x, y] 数学坐标，无可见曲线时返回 null。
-   */
-  private findNearestCurvePoint(mx: number, my: number): number[] | null {
-    const w = this.canvasWidth;
-    const h = this.canvasHeight;
-    const px = this.worldToScreenX(mx, w);
-    const py = this.worldToScreenY(my, h);
-    let bestDist = Number.MAX_VALUE;
-    let bestX = NaN;
-    let bestY = NaN;
-
-    // y=f(x) 曲线采样点
-    for (const s of this.curveSamples) {
-      const dx = this.worldToScreenX(s[0], w) - px;
-      const dy = this.worldToScreenY(s[1], h) - py;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestX = s[0];
-        bestY = s[1];
-      }
-    }
-
-    // 隐式曲线线段：点到线段投影
-    for (const seg of this.traceSegments) {
-      const vx = seg[2] - seg[0];
-      const vy = seg[3] - seg[1];
-      const len2 = vx * vx + vy * vy;
-      let t = len2 > 0 ? ((px - seg[0]) * vx + (py - seg[1]) * vy) / len2 : 0;
-      t = Math.max(0, Math.min(1, t));
-      const qx = seg[0] + t * vx;
-      const qy = seg[1] + t * vy;
-      const dx = qx - px;
-      const dy = qy - py;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestX = this.screenToWorldX(qx);
-        bestY = this.screenToWorldY(qy);
-      }
-    }
-
-    // x = 常数 / y = 常数 直线
-    this.equations.forEach((item: EquationItem) => {
-      if (!item.visible || !item.valid) return;
-      if (item.kind === EquationKind.VerticalLine) {
-        if (item.verticalX < this.viewport.xMin || item.verticalX > this.viewport.xMax) return;
-        const dist = Math.abs(this.worldToScreenX(item.verticalX, w) - px);
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestX = item.verticalX;
-          bestY = my;
-        }
-      } else if (item.kind === EquationKind.HorizontalLine) {
-        if (item.horizontalY < this.viewport.yMin || item.horizontalY > this.viewport.yMax) return;
-        const dist = Math.abs(this.worldToScreenY(item.horizontalY, h) - py);
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestX = mx;
-          bestY = item.horizontalY;
-        }
-      }
-    });
-
-    if (bestDist === Number.MAX_VALUE) return null;
-    return [bestX, bestY];
-  }
-
-  /** 坐标提示文本：x 保留 6 位有效数字，y 保留 15 位小数（对齐 Windows 版样式） */
-  private formatTraceLabel(x: number, y: number): string {
-    const fx = parseFloat(x.toPrecision(6)).toString();
-    return '(' + fx + ', ' + y.toFixed(15) + ')';
+    this.traceMarker = new TraceMarker(sx, sy, formatTraceLabel(point[0], point[1]));
   }
 
   private worldToScreenX(worldX: number, canvasWidth: number): number {
@@ -1396,116 +1308,17 @@ export struct GraphingView {
     return this.getEquation(this.analysisEquationId);
   }
 
-  /**
-   * 函数分析面板：结构对齐原版 KeyGraphFeaturesPanel.xaml
-   * （顶部返回按钮 + 公式、20 号标题、12 号次要标题 + 14 号结果值的条目列表）。
-   */
-  @Builder
-  analysisPanel() {
-    Column() {
-      Row() {
-        Row() {
-          SymbolGlyph($r('sys.symbol.arrow_left'))
-            .fontSize(18)
-            .fontColor([Color.White])
-          Text('ƒ' + (this.analysisItem()?.index ?? 0).toString())
-            .fontSize(16)
-            .fontStyle(FontStyle.Italic)
-            .fontColor(Color.White)
-        }
-        .height(40)
-        .padding({ left: 8, right: 8 })
-        .borderRadius(6)
-        .backgroundColor(this.analysisLineColor())
-        .justifyContent(FlexAlign.Center)
-        .onClick(() => { this.closeAnalysis(); })
-        .bindTips(this.res($r('app.string.graph_a11y_analysis_back')), TIPS_NO_ARROW)
-        .accessibilityText(this.res($r('app.string.graph_a11y_analysis_back')))
-        Text(this.analysisItem()?.text ?? '')
-          .fontSize(14)
-          .fontColor($r('app.color.primary_text'))
-          .layoutWeight(1)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .margin({ left: 10 })
-          .accessibilityText(this.res($r('app.string.graph_analysis_equation_a11y')))
-      }
-      .width('100%')
-      .padding({ left: 4, right: 10, top: 4, bottom: 4 })
-      .backgroundColor($r('app.color.function_background'))
-      .borderRadius(6)
-
-      Text($r('app.string.graph_analysis_title'))
-        .fontSize(20)
-        .fontWeight(FontWeight.Medium)
-        .fontColor($r('app.color.primary_text'))
-        .width('100%')
-        .padding({ left: 12, right: 10, top: 12 })
-
-      if (this.analysisError.length > 0) {
-        Text(this.analysisError)
-          .fontSize(14)
-          .fontColor($r('app.color.primary_text'))
-          .width('100%')
-          .padding({ left: 12, right: 10, top: 10 })
-      } else {
-        Scroll() {
-          Column() {
-            ForEach(this.analysisItems, (item: AnalysisItem) => {
-              Column() {
-                Text(item.title)
-                  .fontSize(12)
-                  .fontColor($r('app.color.secondary_text'))
-                  .width('100%')
-                if (item.gridRows.length > 0) {
-                  ForEach(item.gridRows, (row: AnalysisGridRow) => {
-                    Row() {
-                      Text(row.interval)
-                        .fontSize(14)
-                        .fontColor($r('app.color.primary_text'))
-                        .constraintSize({ minWidth: 64 })
-                      Text(row.direction)
-                        .fontSize(14)
-                        .fontColor($r('app.color.primary_text'))
-                        .margin({ left: 8 })
-                    }
-                    .width('100%')
-                  }, (row: AnalysisGridRow) => row.interval + '|' + row.direction)
-                } else {
-                  ForEach(item.values, (value: string, index: number) => {
-                    Text(value)
-                      .fontSize(14)
-                      .fontColor($r('app.color.primary_text'))
-                      .width('100%')
-                      .margin({ top: 2 })
-                  }, (value: string, index: number) => value + '_' + index.toString())
-                }
-              }
-              .width('100%')
-              .alignItems(HorizontalAlign.Start)
-              .padding({ top: 10, bottom: 10 })
-              .accessibilityGroup(true)
-            }, (item: AnalysisItem) => item.title)
-          }
-          .width('100%')
-          .alignItems(HorizontalAlign.Start)
-          .padding({ left: 12, right: 10, top: 10, bottom: 12 })
-        }
-        .width('100%')
-        .layoutWeight(1)
-        .edgeEffect(EdgeEffect.Spring)
-        .scrollBar(BarState.Auto)
-        .align(Alignment.Top)
-      }
-    }
-    .width('100%')
-    .height('100%')
-  }
-
   @Builder
   expressionInputArea() {
     if (this.analysisEquationId >= 0) {
-      this.analysisPanel();
+      AnalysisPanel({
+        equationText: this.analysisItem()?.text ?? '',
+        equationIndex: this.analysisItem()?.index ?? 0,
+        lineColor: this.analysisLineColor(),
+        items: this.analysisItems,
+        error: this.analysisError,
+        onClose: () => { this.closeAnalysis(); }
+      });
     } else {
       Column({ space: 8 }) {
       // 方程行列表
@@ -1534,6 +1347,42 @@ export struct GraphingView {
 
   // ============ 函数分类行 ============
 
+  // 组件必须在 @Builder 内实例化；直接写在 bindPopup 的箭头函数里会被当成普通函数调用。
+  @Builder
+  trigMenuContent() {
+    GraphCategoryMenu({
+      category: 'trig',
+      trigShift: this.trigShift,
+      trigHyp: this.trigHyp,
+      onToggleShift: () => { this.trigShift = !this.trigShift; },
+      onToggleHyp: () => { this.trigHyp = !this.trigHyp; },
+      onInsert: (token: string) => { this.appendToActive(token); },
+      onClose: () => {
+        this.showTrigMenu = false;
+        this.trigShift = false;
+        this.trigHyp = false;
+      }
+    })
+  }
+
+  @Builder
+  ineqMenuContent() {
+    GraphCategoryMenu({
+      category: 'inequality',
+      onInsert: (token: string) => { this.appendToActive(token); },
+      onClose: () => { this.showIneqMenu = false; }
+    })
+  }
+
+  @Builder
+  funcMenuContent() {
+    GraphCategoryMenu({
+      category: 'func',
+      onInsert: (token: string) => { this.appendToActive(token); },
+      onClose: () => { this.showFuncMenu = false; }
+    })
+  }
+
   @Builder
   categoryRow() {
     Row({ space: 20 }) {
@@ -1553,7 +1402,7 @@ export struct GraphingView {
       .padding({ left: 6, right: 6, top: 4, bottom: 4 })
       .borderRadius(6)
       .bindPopup(this.showTrigMenu, {
-        builder: () => { this.categoryMenuContent('trig'); },
+        builder: () => { this.trigMenuContent(); },
         placement: Placement.Bottom,
         autoCancel: true,
         popupColor: $r('app.color.popup_background'),
@@ -1584,7 +1433,7 @@ export struct GraphingView {
       .padding({ left: 6, right: 6, top: 4, bottom: 4 })
       .borderRadius(6)
       .bindPopup(this.showIneqMenu, {
-        builder: () => { this.categoryMenuContent('inequality'); },
+        builder: () => { this.ineqMenuContent(); },
         placement: Placement.Bottom,
         autoCancel: true,
         popupColor: $r('app.color.popup_background'),
@@ -1616,7 +1465,7 @@ export struct GraphingView {
       .padding({ left: 6, right: 6, top: 4, bottom: 4 })
       .borderRadius(6)
       .bindPopup(this.showFuncMenu, {
-        builder: () => { this.categoryMenuContent('func'); },
+        builder: () => { this.funcMenuContent(); },
         placement: Placement.Bottom,
         autoCancel: true,
         popupColor: $r('app.color.popup_background'),
@@ -1634,171 +1483,6 @@ export struct GraphingView {
     }
     .width('100%')
     .padding({ left: 12, right: 12, top: 6, bottom: 6 });
-  }
-
-  private trigLabel(index: number): string {
-    const base: string[][] = [
-      ['sin', 'cos', 'tan', 'sec', 'csc', 'cot'],
-      ['sinh', 'cosh', 'tanh', 'sech', 'csch', 'coth'],
-      ['sin⁻¹', 'cos⁻¹', 'tan⁻¹', 'sec⁻¹', 'csc⁻¹', 'cot⁻¹'],
-      ['sinh⁻¹', 'cosh⁻¹', 'tanh⁻¹', 'sech⁻¹', 'csch⁻¹', 'coth⁻¹']
-    ];
-    let row = 0;
-    if (this.trigHyp) row += 1;
-    if (this.trigShift) row += 2;
-    return base[row][index];
-  }
-
-  private ineqLabel(index: number): string {
-    const labels: string[] = ['<', '≤', '=', '≥', '>'];
-    return labels[index];
-  }
-
-  private funcLabel(index: number): string {
-    const labels: string[] = ['|x|', '⌊x⌋', '⌈x⌉'];
-    return labels[index];
-  }
-
-  private keyboardDisplayLabel(label: string): string {
-    if (!this.secondActive) return label;
-    switch (label) {
-      case 'x²': return 'x³';
-      case '√': return '³√';
-      case 'xʸ': return 'ˣ√';
-      case '10ˣ': return '2ˣ';
-      case 'log': return 'logᵧx';
-      case 'ln': return 'eˣ';
-      default: return label;
-    }
-  }
-
-  private keyboardTokenFor(label: string): string {
-    if (!this.secondActive) return this.tokenFor(label);
-    switch (label) {
-      case 'x²': return '^3';
-      case '√': return '^(1/3)';
-      case 'xʸ': return '^(1/';
-      case '10ˣ': return '2^';
-      case 'log': return 'log(';
-      case 'ln': return 'exp(';
-      default: return this.tokenFor(label);
-    }
-  }
-
-  @Builder
-  categoryMenuContent(category: string) {
-    if (category === 'trig') {
-      // 三角学：左侧 2nd/hyp 切换列 + 右侧 3×2 函数网格
-      Row({ space: 8 }) {
-        Column({ space: 6 }) {
-          Button(this.trigShift ? '2ⁿᵈ' : '⁻¹')
-            .fontSize(14)
-            .fontColor($r('app.color.primary_text'))
-            .backgroundColor(this.trigShift ? $r('app.color.popup_highlight') : $r('app.color.popup_background'))
-            .borderRadius(5)
-            .borderColor(this.trigHyp ? $r('app.color.popup_highlight') : $r('app.color.button_outline'))
-            .borderWidth(1)
-            .layoutWeight(1)
-            .width('100%')
-            .onClick(() => { this.trigShift = !this.trigShift; });
-          Button('hyp')
-            .fontSize(14)
-            .fontColor($r('app.color.primary_text'))
-            .backgroundColor(this.trigHyp ? $r('app.color.popup_highlight') : $r('app.color.popup_background'))
-            .borderRadius(5)
-            .borderColor(this.trigHyp ? $r('app.color.popup_highlight') : $r('app.color.button_outline'))
-            .borderWidth(1)
-            .layoutWeight(1)
-            .width('100%')
-            .onClick(() => { this.trigHyp = !this.trigHyp; });
-        }
-        .layoutWeight(1)
-        .height('100%');
-
-        ForEach([0, 1, 2], (col: number) => {
-          Column({ space: 6 }) {
-            Button(this.trigLabel(col))
-              .fontSize(14)
-              .fontColor($r('app.color.primary_text'))
-              .backgroundColor($r('app.color.card_background'))
-              .borderRadius(5)
-              .borderColor($r('app.color.button_outline'))
-              .borderWidth(1)
-              .layoutWeight(1)
-              .width('100%')
-              .onClick(() => {
-                this.appendToActive(this.trigLabel(col) + '(');
-                this.showTrigMenu = false;
-                this.trigShift = false;
-                this.trigHyp = false;
-              });
-            Button(this.trigLabel(col + 3))
-              .fontSize(14)
-              .fontColor($r('app.color.primary_text'))
-              .backgroundColor($r('app.color.card_background'))
-              .borderRadius(5)
-              .borderColor($r('app.color.button_outline'))
-              .borderWidth(1)
-              .layoutWeight(1)
-              .width('100%')
-              .onClick(() => {
-                this.appendToActive(this.trigLabel(col + 3) + '(');
-                this.showTrigMenu = false;
-                this.trigShift = false;
-                this.trigHyp = false;
-              });
-          }
-          .layoutWeight(1)
-          .height('100%');
-        }, (col: number) => 'trigcol' + col.toString());
-      }
-      .padding(8)
-      .width(300)
-      .height(96);
-    } else if (category === 'inequality') {
-      Row({ space: 8 }) {
-        ForEach([0, 1, 2, 3, 4], (i: number) => {
-          Button(this.ineqLabel(i))
-            .fontSize(16)
-            .fontColor($r('app.color.primary_text'))
-            .backgroundColor($r('app.color.card_background'))
-            .borderRadius(5)
-            .borderColor($r('app.color.button_outline'))
-            .borderWidth(1)
-            .layoutWeight(1)
-            .height(44)
-            .onClick(() => {
-              this.appendToActive(this.ineqLabel(i));
-              this.showIneqMenu = false;
-            });
-        }, (i: number) => 'ineq' + i.toString());
-      }
-      .padding(8)
-      .width(280)
-    } else {
-      Row({ space: 8 }) {
-        ForEach([0, 1, 2], (i: number) => {
-          Button(this.funcLabel(i))
-            .fontSize(14)
-            .fontColor($r('app.color.primary_text'))
-            .backgroundColor($r('app.color.card_background'))
-            .borderRadius(5)
-            .borderColor($r('app.color.button_outline'))
-            .borderWidth(1)
-            .layoutWeight(1)
-            .height(44)
-            .onClick(() => {
-              const label = this.funcLabel(i);
-              if (label === '|x|') this.appendToActive('abs(');
-              else if (label === '⌊x⌋') this.appendToActive('floor(');
-              else if (label === '⌈x⌉') this.appendToActive('ceil(');
-              this.showFuncMenu = false;
-            });
-        }, (i: number) => 'func' + i.toString());
-      }
-      .padding(8)
-      .width(200)
-    }
   }
 
   // ============ 科学键盘 ============
@@ -1852,7 +1536,7 @@ export struct GraphingView {
   @Builder
   keyboardKey(label: string, kind: string) {
     Row() {
-      Text(kind === 'scientific' ? this.keyboardDisplayLabel(label) : label)
+      Text(kind === 'scientific' ? keyboardDisplayLabel(label, this.secondActive) : label)
         .fontSize(kind === 'enter' ? 20 : 16)
         .padding(kind === 'enter' ? 0 : { left: 8, right: 8, top: 10, bottom: 10 })
         .minFontSize(10)

@@ -34,6 +34,8 @@ import casTrigPowerTest from './CasTrigPower.test';
 import casDispatchOrderTest from './CasDispatchOrder.test';
 import casAnalysisPipelineTest from './CasAnalysisPipeline.test';
 import graphViewportTest from './GraphViewport.test';
+import graphTraceTest from './GraphTrace.test';
+import graphKeyboardTest from './GraphKeyboard.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -72,5 +74,7 @@ export default function testsuite() {
   casDispatchOrderTest();
   casAnalysisPipelineTest();
   graphViewportTest();
+  graphTraceTest();
+  graphKeyboardTest();
 }
 
