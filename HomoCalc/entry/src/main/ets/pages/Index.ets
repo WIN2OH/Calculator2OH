@@ -1,4 +1,3 @@
-import { TIPS_NO_ARROW } from '../utils/Tips';
 import { HistoryMemoryCapable } from '../model/HistoryMemoryCapable';
 import { UNIT_CATEGORIES, UnitCategory, UnitSuggestion } from '../model/UnitConverterEngine';
 import { UNIT_CATEGORY_RES } from './UnitResources';
@@ -12,6 +11,8 @@ import { ConverterView } from './ConverterView';
 import { DateCalcView } from './DateCalcView';
 import { CurrencyConverterView } from './CurrencyConverterView';
 import { GraphingView } from './GraphingView';
+import { AppSideBar } from './shell/AppSideBar';
+import { AppHeader } from './shell/AppHeader';
 import { findCurrencyByCode } from '../model/CurrencyData';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { resStr } from '../utils/ResourceText';
@@ -32,16 +33,12 @@ import {
   MODE_CONVERTER,
   MODE_CURRENCY,
   MODE_SETTINGS,
-  MODE_DESCRIPTORS,
   CURRENCY_DESCRIPTOR,
-  SETTINGS_DESCRIPTOR,
-  ModeDescriptor,
   isRestorableMode,
   supportsHistoryPane,
   modeTitle
 } from './shell/ModeCatalog';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
-import { deviceInfo } from '@kit.BasicServicesKit';
 import {
   AppPreferences,
   AppSettingsData,
@@ -473,186 +470,34 @@ struct Index {
 
   build() {
     SideBarContainer(SideBarContainerType.Overlay) {
-      Column() {
-        Row() {
-          SymbolGlyph($r('sys.symbol.line_3_horizontal'))
-            .fontSize(22)
-            .fontColor([$r('app.color.secondary_text')])
-            .padding({ left: 16, top: 16, bottom: 8 })
-            .onClick(() => { this.showSideBar = false; })
-            .accessibilityText($r('app.string.a11y_close_sidebar'));
-          Blank();
-        }
-        .width('100%');
-        Scroll() {
-          Column() {
-            Text($r('app.string.sidebar_calculator'))
-              .fontSize(12)
-              .fontColor($r('app.color.muted_text'))
-              .width('100%')
-              .padding({ left: 20, top: 16, bottom: 8 });
-            ForEach(MODE_DESCRIPTORS, (mode: ModeDescriptor) => {
-              this.sideBarButton(mode);
-            }, (mode: ModeDescriptor) => mode.key)
-            Text($r('app.string.sidebar_converter'))
-              .fontSize(12)
-              .fontColor($r('app.color.muted_text'))
-              .width('100%')
-              .padding({ left: 20, top: 14, bottom: 4 });
-            this.currencyEntryItem();
-            ForEach(UNIT_CATEGORIES, (cat: UnitCategory) => {
-              this.unitCategoryItem(cat);
-            }, (cat: UnitCategory) => cat.key)
-          }
-          .width('100%')
-          .alignItems(HorizontalAlign.Start);
-        }
-        .edgeEffect(EdgeEffect.Spring)
-        .layoutWeight(1)
-        .width('100%')
-        .align(Alignment.TopStart)
-        .scrollable(ScrollDirection.Vertical)
-        .scrollBar(BarState.Auto);
-        this.sideBarButton(SETTINGS_DESCRIPTOR);
-      }
-      .width(280)
-      .height('100%')
-      .backgroundColor($r('app.color.sidebar_background'))
-      .backdropBlur(100)
-      .padding({ bottom: 16 });
+      AppSideBar({
+        currentMode: this.currentMode,
+        showSettings: this.showSettings,
+        unitCategory: this.unitCategory,
+        onCloseSidebar: () => { this.showSideBar = false; },
+        onSelectMode: (key: string) => { this.enterMode(key); },
+        onSelectUnitCategory: (key: string) => { this.selectUnitCategory(key); }
+      })
 
       Stack() {
       Row() {
       Column() {
-        Row({ space: 8 }) {
-          if (this.showSettings) {
-            // 设置页是独立页面：2in1 下返回按钮置于标题栏图标左侧、贴窗口左上角
-            Row() {
-              SymbolGlyph($r('sys.symbol.arrow_left'))
-                .fontSize(18)
-                .fontColor([$r('app.color.secondary_text')]);
-            }
-            .backgroundColor(this.isBackOnHover ? $r('app.color.function_background') : Color.Transparent)
-            .justifyContent(FlexAlign.Center)
-            .width(48)
-            .height(36)
-            .borderRadius(6)
-            .onClick(() => { this.exitSettings(); })
-            .onHover((event) => {
-              this.isBackOnHover = event;
-            })
-            .accessibilityText($r('app.string.a11y_back'));
-          }
-          Row({ space: 8 }){
-            Image($r('app.media.foreground'))
-              .height(24)
-              .width(24);
-            Text($r('app.string.EntryAbility_label'))
-              .layoutWeight(1)
-              .textAlign(TextAlign.Start)
-          }
-          .align(Alignment.Center)
-          .justifyContent(FlexAlign.Center)
-          .padding({left: this.showSettings ? 0 : 20, top:6})
-        }
-        .alignItems(VerticalAlign.Top)
-        .align(Alignment.Center)
-        .justifyContent(FlexAlign.Center)
-        .visibility(deviceInfo.deviceType == '2in1' && !this.keepOnTop ? Visibility.Visible : Visibility.None)
-        Row() {
-          if (this.showSettings && !this.keepOnTop && deviceInfo.deviceType != '2in1') {
-            // 设置页（手机/平板）：左上角模式切换改为返回按钮，返回进入前的模式
-            Row() {
-              SymbolGlyph($r('sys.symbol.chevron_left'))
-                .fontSize(22)
-                .fontColor([$r('app.color.secondary_text')]);
-            }
-            .justifyContent(FlexAlign.Center)
-            .width(36)
-            .height(30)
-            .borderRadius(6)
-            .onClick(() => { this.exitSettings(); })
-            .accessibilityText($r('app.string.a11y_back'));
-          } else if (!this.showSettings && !this.keepOnTop) {
-            Text('󰄿')
-              .fontSize(24)
-              .fontColor($r('app.color.secondary_text'))
-              .width(36)
-              .textAlign(TextAlign.Center)
-              .onClick(() => { this.showSideBar = !this.showSideBar; })
-              .accessibilityText(this.showSideBar ? $r('app.string.a11y_close_sidebar') : $r('app.string.a11y_open_sidebar'));
-          }
-          Text(this.showSettings ? $r('app.string.settings_title') : (this.currentMode === MODE_CURRENCY ? $r('app.string.mode_currency') : (this.currentMode === MODE_CONVERTER ? this.currentUnitCategoryLabel() : this.currentModeLabel())))
-            .fontSize(20)
-            .fontWeight(FontWeight.Medium)
-            .fontColor($r('app.color.primary_text'))
-            .margin({ left: 8 })
-            .visibility(this.keepOnTop ? Visibility.None : Visibility.Visible);
-          // 2in1 标准模式：置顶简洁模式切换（对齐 Windows 计算器「置顶」按钮）
-          if (deviceInfo.deviceType === '2in1' && this.currentMode === MODE_STANDARD && !this.showSettings) {
-            Row() {
-              SymbolGlyph(this.keepOnTop ? $r('sys.symbol.enlarge_window'): $r('sys.symbol.arrow_right_up_and_square'))
-                .fontSize(18)
-                .fontColor([$r('app.color.secondary_text')]);
-            }
-            .justifyContent(FlexAlign.Center)
-            .width(36)
-            .height(30)
-            .borderRadius(6)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => this.toggleKeepOnTop())
-            .bindTips(this.keepOnTop ? $r('app.string.tooltip_exit_keep_on_top') : $r('app.string.tooltip_keep_on_top'), TIPS_NO_ARROW)
-            .accessibilityText(this.keepOnTop ? $r('app.string.index_exit_keep_on_top') : $r('app.string.index_keep_on_top'));
-          }
-          Blank();
-          // 绘图模式：窄屏下显示视图切换按钮（进入设置等非绘图页面时隐藏）
-          if (this.currentMode === MODE_GRAPHING && !this.isDocked && !this.showSettings) {
-            Row({ space: 0 }) {
-              Row() {
-                SymbolGlyph($r('sys.symbol.twist_transformation'))
-                  .fontSize(18)
-                  .fontColor([this.graphViewMode === 'graph' ? Color.White : $r('app.color.secondary_text')]);
-              }
-              .width(36)
-              .height(30)
-              .borderRadius(6)
-              .justifyContent(FlexAlign.Center)
-              .backgroundColor(this.graphViewMode === 'graph' ? $r('app.color.accent_color') : $r('app.color.function_background'))
-              .onClick(() => { this.graphViewMode = 'graph'; })
-              .bindTips($r('app.string.tooltip_switch_to_graph'), TIPS_NO_ARROW)
-              .accessibilityText($r('app.string.index_graph_view'));
-
-              Text('fx')
-                .fontSize(16)
-                .fontStyle(FontStyle.Italic)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(this.graphViewMode === 'expression' ? Color.White : $r('app.color.secondary_text'))
-                .width(36)
-                .height(30)
-                .textAlign(TextAlign.Center)
-                .borderRadius(6)
-                .backgroundColor(this.graphViewMode === 'expression' ? $r('app.color.accent_color') : $r('app.color.function_background'))
-                .onClick(() => { this.graphViewMode = 'expression'; })
-                .bindTips($r('app.string.tooltip_switch_to_equation'), TIPS_NO_ARROW)
-                .accessibilityText($r('app.string.index_expression_view'));
-            }
-            .borderRadius(6)
-            .borderWidth(1)
-            .borderColor($r('app.color.accent_color'))
-          }
-          if (this.currentSupportsHistoryPane() && !this.isDocked && !this.keepOnTop) {
-            Text('󰏕')
-              .fontSize(23)
-              .fontColor(this.history.length > 0 ? $r('app.color.primary_text') : $r('app.color.muted_text'))
-              .width(40)
-              .textAlign(TextAlign.Center)
-              .onClick(() => this.toggleHistoryPanel())
-              .bindTips($r('app.string.tooltip_history'), TIPS_NO_ARROW);
-          }
-        }
-        .height(54)
-        .width('100%')
-        .padding({ left: 12, right: 8, top: 10 });
+        AppHeader({
+          title: this.headerTitle(),
+          showSettings: this.showSettings,
+          showSideBar: this.showSideBar,
+          keepOnTop: this.keepOnTop,
+          currentMode: this.currentMode,
+          graphViewMode: this.graphViewMode,
+          isDocked: this.isDocked,
+          supportsHistory: this.currentSupportsHistoryPane(),
+          hasHistory: this.history.length > 0,
+          onBack: () => { this.exitSettings(); },
+          onToggleSideBar: () => { this.showSideBar = !this.showSideBar; },
+          onToggleKeepOnTop: () => { this.toggleKeepOnTop(); },
+          onSetGraphViewMode: (mode: string) => { this.graphViewMode = mode; },
+          onToggleHistory: () => { this.toggleHistoryPanel(); }
+        })
 
         if (this.showSettings) {
           SettingsView({
@@ -1085,105 +930,6 @@ struct Index {
     }
   }
 
-  @Builder
-  sideBarButton(mode: ModeDescriptor) {
-    Row() {
-      Column()
-        .width(3)
-        .height(18)
-        .borderRadius(2)
-        .backgroundColor(this.modeIsActive(mode.key) ? $r('app.color.accent_color') : Color.Transparent)
-        .margin({ left: 2, right: 9 });
-      SymbolGlyph(mode.icon)
-        .fontSize(20)
-        .fontColor([$r('app.color.primary_text')])
-        .width(24);
-      Text(mode.label)
-        .fontSize(15)
-        .fontColor($r('app.color.primary_text'))
-        .fontWeight(FontWeight.Regular)
-        .margin({ left: 12 });
-      Blank();
-    }
-    .width('100%')
-    .height(44)
-    .padding({ right: 16 })
-    .backgroundColor(this.modeIsActive(mode.key) ? $r('app.color.active_bar_item_background') : Color.Transparent)
-    .borderRadius(6)
-    .onClick(() => { this.enterMode(mode.key); })
-    .accessibilityText(mode.a11yLabel);
-  }
-
-  @Builder
-  currencyEntryItem() {
-    Row() {
-      Column()
-        .width(3)
-        .height(18)
-        .borderRadius(2)
-        .backgroundColor(this.modeIsActive(MODE_CURRENCY) ? $r('app.color.accent_color') : Color.Transparent)
-        .margin({ left: 2, right: 9 });
-      SymbolGlyph(CURRENCY_DESCRIPTOR.icon)
-        .fontSize(20)
-        .fontColor([$r('app.color.primary_text')])
-        .width(24);
-      Text(CURRENCY_DESCRIPTOR.label)
-        .fontSize(15)
-        .fontColor($r('app.color.primary_text'))
-        .fontWeight(FontWeight.Regular)
-        .margin({ left: 12 });
-      Blank();
-    }
-    .width('100%')
-    .height(44)
-    .padding({ right: 16 })
-    .backgroundColor(this.modeIsActive(MODE_CURRENCY) ? '#0C000000' : Color.Transparent)
-    .borderRadius(6)
-    .onClick(() => { this.enterMode(MODE_CURRENCY); })
-    .accessibilityText(CURRENCY_DESCRIPTOR.a11yLabel);
-  }
-
-  @Builder
-  unitCategoryItem(cat: UnitCategory) {
-    Row() {
-      Column()
-        .width(3)
-        .height(18)
-        .borderRadius(2)
-        .backgroundColor(this.currentMode === MODE_CONVERTER && !this.showSettings && this.unitCategory === cat.key ?
-          $r('app.color.accent_color') : Color.Transparent)
-        .margin({ left: 2, right: 9 });
-      SymbolGlyph(cat.icon)
-        .fontSize(20)
-        .fontColor([$r('app.color.primary_text')])
-        .width(24);
-      Text(UNIT_CATEGORY_RES.get(cat.key) ?? cat.key)
-        .fontSize(15)
-        .fontColor($r('app.color.primary_text'))
-        .fontWeight(FontWeight.Regular)
-        .margin({ left: 12 });
-      Blank();
-    }
-    .width('100%')
-    .height(44)
-    .padding({ right: 16 })
-    .backgroundColor(this.currentMode === MODE_CONVERTER && !this.showSettings && this.unitCategory === cat.key ?
-      '#0C000000' : Color.Transparent)
-    .borderRadius(6)
-    .onClick(() => {
-      this.enterMode(MODE_CONVERTER);
-      if (this.unitController.category.key !== cat.key) {
-        this.setUnitCategory(cat.key);
-      }
-      this.showUnitFromPicker = false;
-      this.showUnitToPicker = false;
-    });
-  }
-
-  private modeIsActive(key: string): boolean {
-    if (key === MODE_SETTINGS) return this.showSettings;
-    return !this.showSettings && this.currentMode === key;
-  }
 
   /** 转换器标题栏分类显示名：unitCategory 存 key，资源化显示；未命中回退原值。 */
   private currentUnitCategoryLabel(): ResourceStr {
@@ -1196,6 +942,24 @@ struct Index {
 
   private currentModeLabel(): ResourceStr {
     return modeTitle(this.currentMode);
+  }
+
+  /** 标题栏文本：设置页优先；转换器显示当前分类名；其余走模式目录 */
+  private headerTitle(): ResourceStr {
+    if (this.showSettings) return $r('app.string.settings_title');
+    if (this.currentMode === MODE_CURRENCY) return CURRENCY_DESCRIPTOR.label;
+    if (this.currentMode === MODE_CONVERTER) return this.currentUnitCategoryLabel();
+    return this.currentModeLabel();
+  }
+
+  /** 侧边栏转换器分类选择：切到转换器模式并同步分类、收起选择器 */
+  private selectUnitCategory(key: string): void {
+    this.enterMode(MODE_CONVERTER);
+    if (this.unitController.category.key !== key) {
+      this.setUnitCategory(key);
+    }
+    this.showUnitFromPicker = false;
+    this.showUnitToPicker = false;
   }
 
   private enterMode(key: string): void {

@@ -373,9 +373,10 @@ export interface ModeController {
 |------|------|------|
 | 3A 控制器层 | `model/modes/` 新增 `CalculatorModeController`、`ProgrammerModeController`、`UnitModeController`、`DateModeController`、`CurrencyModeController`；`pages/shell/ModeCatalog.ets` 收口模式常量/描述符/标题/可恢复判断 | ✅ |
 | Index 去引擎 | Index 不再直接持有 5 个引擎；历史/记忆经 `HistoryMemoryCapable` 统一到 `activeHistoryTarget()`，删除 8 个 `prog*` 重复方法；删除 5 个从未被读取的 `@State`（`memory`/`pendingOperator`/`storedValue`/`waitingForOperand`/`showModeMenu`） | ✅ |
+| 3B 页面框架 | `pages/shell/AppSideBar.ets`（目录渲染 + 选中态 + 分类条目）与 `pages/shell/AppHeader.ets`（品牌行/返回/标题/置顶/绘图视图/历史按钮）从 `Index.build()` 抽出，动作全部回调上行 | ✅ |
 | 门禁 | 新增 `ModeControllers.test.ets` 12 例（角度制循环、进制门禁、± 门禁、汇率行格式、日期结果读取等），总数 424；lint 0 error、build 成功；模拟器回归标准/科学/程序员/转换器/日期/货币/设置 + 冷启动恢复 | ✅ |
 
-Index 行数：1543 → 1312。剩余大头是 `build()` 的视图分支与 79 个 `@State`，留给 3B（AppSideBar/AppHeader 抽离）与 3C（会话状态 store）。
+Index 行数：1543 → 1312（3A）→ **1150**（3B）。剩余大头是 `build()` 的模式分支与 74 个 `@State`，留给 3C（会话状态 store + 快捷键/持久化下沉）。
 
 ### 阶段 4 —— 收口与防回归（1–2 人日）
 

@@ -28,19 +28,29 @@ The migration target is to reproduce the Windows Calculator UI and behavior in H
 | Currency | 货币 | `CurrencyConverterView` | `CurrencyConverterEngine` + `CurrencyData` |
 | Settings | 设置 | `SettingsView` | — |
 
-Navigation is data-driven: `Index.ets` keeps a single `currentMode` string plus
-`MODE_DESCRIPTORS` (label / `sys.symbol` icon / `hasHistoryPane`) and routes with
-`modeIsActive(key)` and one `currentMode === …` branch chain. The old per-mode booleans
-(`scientificMode`, `programmerMode`, …) are gone — do not reintroduce them.
+Navigation is data-driven: `pages/shell/ModeCatalog.ets` holds the mode constants, `MODE_DESCRIPTORS`
+(label / `sys.symbol` icon / `hasHistoryPane`), the title lookup and the restore-eligibility rule.
+`Index.ets` keeps a single `currentMode` string plus one `currentMode === …` branch chain; the sidebar
+(`pages/shell/AppSideBar.ets`) renders from the catalog and reports selections back, and the title bar
+(`pages/shell/AppHeader.ets`) takes a precomputed title. Adding a mode means a catalog entry, a
+`model/modes/*Controller`, a route branch and its view — no label `if` chains in `Index`. The old
+per-mode booleans (`scientificMode`, `programmerMode`, …) are gone — do not reintroduce them.
 
 ## Current implementation status
 
 Two-layer architecture:
 
-- `entry/src/main/ets/pages/` — rendering and state bridging. `Index.ets` (~980 lines) owns
-  `@State`, sidebar navigation, docked history/memory pane, theme/language persistence.
+- `entry/src/main/ets/pages/` — rendering and state bridging. `Index.ets` (~1150 lines) owns the
+  page `@State`, mode routing, docked history/memory pane, theme/language persistence and the keyboard
+  shortcut dispatch. Chrome lives in `pages/shell/`: `ModeCatalog.ets` (mode data), `AppSideBar.ets`
+  (navigation list) and `AppHeader.ets` (brand/back/title/keep-on-top/graph-view/history buttons).
 - `entry/src/main/ets/model/` — pure TypeScript engines with no ArkUI imports, so they can run
-  under Node. State is exposed through `getSnapshot()`-style result objects.
+  under Node. State is exposed through `getSnapshot()`-style result objects. Per-mode business logic
+  lives in `model/modes/` controllers (`CalculatorModeController`, `ProgrammerModeController`,
+  `UnitModeController`, `DateModeController`, `CurrencyModeController`): they own the engine and
+  interpret key tokens / shortcut gates, while `Index` only projects snapshots into `@State`.
+  History/memory calls go through `HistoryMemoryCapable` via `Index.activeHistoryTarget()`, so the
+  pane code never branches on the current mode.
   Function analysis is dispatched by `model/cas/AnalysisPipeline.ets` — an ordered `AnalysisRule`
   table (trig → trig-power → elementary → inverse → quadratic radical → higher radical →
   quadratic log-exp → high-degree log-exp → composite log-exp). Rational functions live in
@@ -111,7 +121,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 39 suites, 413 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 40 suites, 424 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -286,7 +296,8 @@ When adding ArkUI builders or helper methods, avoid naming methods `key`, becaus
 6. Keep user-visible labels and behavior consistent with the Windows reference unless the HarmonyOS
    interaction model or an agreed product decision requires an explicit adaptation — then state the
    divergence in the commit message and in README 已知差异.
-7. Extensibility is data-table driven. A new mode is a `MODE_DESCRIPTORS` entry plus its view; a new
+7. Extensibility is data-table driven. A new mode is a `pages/shell/ModeCatalog.ets` entry, a
+   `model/modes/` controller and one `currentMode === …` route branch plus its view; a new
    unit/operator/category is a table entry in the relevant `model/` file. Do not add special-case
    branches for labels or Chinese-text matching when a table field can carry the data.
 8. ArkTS constraints to respect: `@State` must live inside `@Component` structs (engines stay
@@ -344,9 +355,13 @@ The original Windows Calculator directory previously contained its own nested `.
 
 ## Recommended next work
 
-1. Start the Shell split (phase 3 of `docs/ocp-srp-refactor-plan.md`): `Index.ets` still owns
-   84 `@State` fields and ~81 `MODE_*` references; extract per-mode controllers/session stores.
-   Graphing is fully split now (`GraphingView.ets` ~1410 lines; renderer, viewport math, trace
+1. Continue the Shell split (phase 3C of `docs/ocp-srp-refactor-plan.md`): `Index.ets` is still
+   ~1150 lines with ~74 `@State`; controllers, `ModeCatalog`, `AppSideBar` and `AppHeader` are split
+   out, but per-mode session state (inputs/history/memory) still lives in `Index` and mode switches
+   rely on re-syncing snapshots. Move it into `@Observed` session stores (or per-mode components with
+   page-level storage) while preserving the current "switching modes keeps inputs" behavior, and move
+   the `dispatchShortcut` chain plus `restoreLastPage`/`persistUiState` into `pages/shell/`.
+   Graphing is fully split (`GraphingView.ets` ~1410 lines; renderer, viewport math, trace
    locator, keyboard model, equation row, analysis panel, flyouts and settings panel are separate).
 2. Keep display tokens inside expression/parenthesis mode so unary text survives in history.
 3. Currency rates polish: auto-refresh on entry, background refresh scheduling, richer staleness
