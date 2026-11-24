@@ -7,10 +7,15 @@
  * 周期族文本使用 n₁ ∈ ℤ；其它复合形式返回 null，由数值 provider 兜底。
  */
 
-import { ExprNode, FunctionNode, VariableNode, BinaryNode, NumberNode } from './Ast';
+import { ExprNode, FunctionNode, BinaryNode, NumberNode } from './Ast';
 import { Rational } from './Rational';
 import { parseAffine } from './AffineParameter';
-import { familyFrom, piTimesText, dualPhaseOf, DualPhase } from './TrigAnalysis';
+import {
+  familyIn,
+  periodTextFor,
+  GeneralLinear,
+  parseGeneralLinear,
+} from './TrigAnalysis';
 import { Interval, IntervalSet } from './IntervalSet';
 import {
   AnalysisGridRow,
@@ -93,6 +98,48 @@ function expValueText(r: Rational): string {
 }
 
 /**
+ * x = 0 处 sin/cos(π·pi + rad) 的精确有理值：
+ * 仅在 rad = 0 且相位为 π 的整数倍或半整数倍时存在（值 ∈ {0, ±1}），否则返回 null。
+ */
+function exactTrigAtZero(inner: string, pi: Rational, rad: Rational): Rational | null {
+  if (!rad.isZero()) {
+    return null;
+  }
+  const value: number = pi.toNumber();
+  if (!isFinite(value) || Math.abs(value) > 1000000) {
+    return null;
+  }
+  const floorValue: Rational = new Rational(BigInt(Math.floor(value)));
+  const frac: Rational = pi.subtract(floorValue);
+  const half: Rational = new Rational(1n, 2n);
+  if (frac.isZero()) {
+    const parityIsEven: boolean = floorValue.numerator % 2n === 0n;
+    return inner === 'sin' ? Rational.zero() : new Rational(parityIsEven ? 1n : -1n);
+  }
+  if (frac.equals(half)) {
+    if (inner === 'cos') {
+      return Rational.zero();
+    }
+    const parityIsEven: boolean = floorValue.numerator % 2n === 0n;
+    return new Rational(parityIsEven ? 1n : -1n);
+  }
+  return null;
+}
+
+/** 精确的 ln/log 值文本（y 截距用）；r ≤ 0 时返回 null */
+function exactLogValueText(r: Rational, outer: string): string | null {
+  if (r.toNumber() <= 0) {
+    return null;
+  }
+  return logValueText(r, outer);
+}
+
+/** 精确的 exp 值文本（y 截距用） */
+function exactExpValueText(r: Rational): string {
+  return expValueText(r);
+}
+
+/**
  * abs(kx+c) 的 ln/log/exp：精确仿射变换。
  * kink 在 x₀ = −c/k；|kx+c|=1 的零点为 x = (±1−c)/k（ln/log 相同）。
  * k<0 时单调方向反转；仅 c=0 时为偶函数。
@@ -156,12 +203,11 @@ function absLog(outer: string, innerArg: ExprNode): GraphAnalysisData | null {
   return data;
 }
 
-function trigLog(inner: string, outer: string, k: Rational, pi: Rational,
-  rad: Rational): GraphAnalysisData {
-  if (k.equals(Rational.one()) && pi.isZero() && rad.isZero()) {
+function trigLog(inner: string, outer: string, lin: CompositeLinear): GraphAnalysisData {
+  if (lin.isBare()) {
     return trigLogBare(inner, outer);
   }
-  return trigLogScaled(inner, outer, Rational.one().divide(k), pi, rad);
+  return trigLogScaled(inner, outer, lin);
 }
 
 function trigLogBare(inner: string, outer: string): GraphAnalysisData {
@@ -207,10 +253,8 @@ function trigLogBare(inner: string, outer: string): GraphAnalysisData {
   return data;
 }
 
-/** ln/log(sin/cos(kx))（k ≠ 1）：周期族按 1/k 缩放 */
-/** ln/log(sin/cos(kx + φ))：周期族按 1/k 缩放并平移 −φ/k；k ≠ 1 或 φ ≠ 0 时走此路径 */
-function trigLogScaled(inner: string, outer: string, m: Rational, pi: Rational,
-  rad: Rational): GraphAnalysisData {
+/** ln/log(sin/cos(kx + φ))：周期族按 1/k 缩放并平移 −φ/k；λ = π 时族文本落在纯数字空间 */
+function trigLogScaled(inner: string, outer: string, lin: CompositeLinear): GraphAnalysisData {
   const data: GraphAnalysisData = baseData();
   const overrides: AnalysisTextOverrides = data.overrides as AnalysisTextOverrides;
   data.range = new IntervalSet([
@@ -219,20 +263,17 @@ function trigLogScaled(inner: string, outer: string, m: Rational, pi: Rational,
   overrides.range = '(-∞, 0]';
   overrides.minima = [];
   overrides.inflections = [];
-  const twoM: Rational = m.add(m);
   data.monotoneStatus = MONOTONE_STATUS_OK;
-  overrides.periodicity = piTimesText(twoM);
+  overrides.periodicity = lin.period();
 
   const half: Rational = new Rational(1n, 2n);
   const zero: Rational = Rational.zero();
-  const negMRad: Rational = rad.multiply(m).negate();
-  const mPi: Rational = m.multiply(pi);
   if (inner === 'sin') {
     data.parity = PARITY_NEITHER;
-    const lower: string = familyFrom(twoM, mPi.negate(), negMRad);
-    const upper: string = familyFrom(twoM, m.subtract(mPi), negMRad);
-    const peak: string = familyFrom(twoM, half.multiply(m).subtract(mPi), negMRad);
-    const vertical: string = familyFrom(m, mPi.negate(), negMRad);
+    const lower: string = lin.fam2(zero);
+    const upper: string = lin.fam2(Rational.one());
+    const peak: string = lin.fam2(half);
+    const vertical: string = lin.fam1(zero);
     overrides.domain = lower + ' < x < ' + upper + ', n₁ ∈ ℤ';
     overrides.xIntercepts = ['x = ' + peak + ', n₁ ∈ ℤ'];
     overrides.maxima = ['(' + peak + ', 0), n₁ ∈ ℤ'];
@@ -242,11 +283,11 @@ function trigLogScaled(inner: string, outer: string, m: Rational, pi: Rational,
       new AnalysisGridRow('(' + peak + ', ' + upper + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
     ];
   } else {
-    data.parity = rad.isZero() && pi.denominator === 1n ? PARITY_EVEN : PARITY_NEITHER;
-    const lower: string = familyFrom(twoM, half.multiply(m).negate().subtract(mPi), negMRad);
-    const upper: string = familyFrom(twoM, half.multiply(m).subtract(mPi), negMRad);
-    const peak: string = familyFrom(twoM, mPi.negate(), negMRad);
-    const vertical: string = familyFrom(m, half.multiply(m).subtract(mPi), negMRad);
+    data.parity = lin.isEvenPhase() ? PARITY_EVEN : PARITY_NEITHER;
+    const lower: string = lin.fam2(half.negate());
+    const upper: string = lin.fam2(half);
+    const peak: string = lin.fam2(zero);
+    const vertical: string = lin.fam1(half);
     overrides.domain = lower + ' < x < ' + upper + ', n₁ ∈ ℤ';
     overrides.xIntercepts = ['x = ' + peak + ', n₁ ∈ ℤ'];
     overrides.maxima = ['(' + peak + ', 0), n₁ ∈ ℤ'];
@@ -259,9 +300,22 @@ function trigLogScaled(inner: string, outer: string, m: Rational, pi: Rational,
   if (outer === 'log') {
     overrides.range = '(-∞, 0]';
   }
+  const trigAtZero: Rational | null = exactTrigAtZero(inner, lin.pi, lin.rad);
+  if (trigAtZero !== null) {
+    const exactText: string | null = exactLogValueText(trigAtZero, outer);
+    if (exactText !== null) {
+      data.yIntercept = outer === 'log'
+        ? Math.log(trigAtZero.toNumber()) / Math.LN10 : Math.log(trigAtZero.toNumber());
+      overrides.yIntercepts = ['y = ' + exactText];
+    } else {
+      data.yIntercept = null;
+      overrides.yIntercepts = [];
+    }
+    return data;
+  }
   const innerValue: number = inner === 'sin'
-    ? Math.sin(Math.PI * pi.toNumber() + rad.toNumber())
-    : Math.cos(Math.PI * pi.toNumber() + rad.toNumber());
+    ? Math.sin(Math.PI * lin.pi.toNumber() + lin.rad.toNumber())
+    : Math.cos(Math.PI * lin.pi.toNumber() + lin.rad.toNumber());
   if (innerValue > 1e-12) {
     data.yIntercept = outer === 'log'
       ? Math.log(innerValue) / Math.LN10 : Math.log(innerValue);
@@ -273,13 +327,12 @@ function trigLogScaled(inner: string, outer: string, m: Rational, pi: Rational,
   return data;
 }
 
-/** exp(sin/cos(kx + φ))：值域 [e⁻¹, e]，极值与单调均为周期族（k=1、φ=0 亦走缩放路径） */
-function trigExp(inner: string, k: Rational, pi: Rational, rad: Rational): GraphAnalysisData {
-  return trigExpScaled(inner, Rational.one().divide(k), pi, rad);
+/** exp(sin/cos(kx + φ))：值域 [e⁻¹, e]，极值与单调按 1/k 缩放并平移 −φ/k（k=1、φ=0 亦走缩放路径） */
+function trigExp(inner: string, lin: CompositeLinear): GraphAnalysisData {
+  return trigExpScaled(inner, lin);
 }
 
-/** exp(sin/cos(kx + φ))：值域 [e⁻¹, e]，极值与单调按 1/k 缩放并平移 −φ/k */
-function trigExpScaled(inner: string, m: Rational, pi: Rational, rad: Rational): GraphAnalysisData {
+function trigExpScaled(inner: string, lin: CompositeLinear): GraphAnalysisData {
   const data: GraphAnalysisData = baseData();
   const overrides: AnalysisTextOverrides = data.overrides as AnalysisTextOverrides;
   data.domain = IntervalSet.all();
@@ -288,10 +341,8 @@ function trigExpScaled(inner: string, m: Rational, pi: Rational, rad: Rational):
   ]);
   overrides.range = '[1/e, e]';
   data.monotoneStatus = MONOTONE_STATUS_OK;
-  const twoM: Rational = m.add(m);
-  data.parity = inner === 'cos' && rad.isZero() && pi.denominator === 1n
-    ? PARITY_EVEN : PARITY_NEITHER;
-  overrides.periodicity = piTimesText(twoM);
+  data.parity = inner === 'cos' && lin.isEvenPhase() ? PARITY_EVEN : PARITY_NEITHER;
+  overrides.periodicity = lin.period();
   overrides.xIntercepts = [];
   overrides.inflections = [];
   data.verticalAsymptotes = [];
@@ -302,15 +353,20 @@ function trigExpScaled(inner: string, m: Rational, pi: Rational, rad: Rational):
 
   const half: Rational = new Rational(1n, 2n);
   const zero: Rational = Rational.zero();
-  const negMRad: Rational = rad.multiply(m).negate();
-  const mPi: Rational = m.multiply(pi);
-  if (inner === 'sin') {
-    data.yIntercept = Math.exp(Math.sin(Math.PI * pi.toNumber() + rad.toNumber()));
+  const trigAtZero: Rational | null = exactTrigAtZero(inner, lin.pi, lin.rad);
+  if (trigAtZero !== null) {
+    data.yIntercept = Math.exp(trigAtZero.toNumber());
+    overrides.yIntercepts = ['y = ' + exactExpValueText(trigAtZero)];
+  } else {
+    data.yIntercept = Math.exp(inner === 'sin'
+      ? Math.sin(Math.PI * lin.pi.toNumber() + lin.rad.toNumber())
+      : Math.cos(Math.PI * lin.pi.toNumber() + lin.rad.toNumber()));
     overrides.yIntercepts = null;
-    const peak: string = familyFrom(twoM, half.multiply(m).subtract(mPi), negMRad);
-    const valley: string = familyFrom(twoM, new Rational(3n, 2n).multiply(m).subtract(mPi),
-      negMRad);
-    const lower: string = familyFrom(twoM, half.multiply(m).negate().subtract(mPi), negMRad);
+  }
+  if (inner === 'sin') {
+    const peak: string = lin.fam2(half);
+    const valley: string = lin.fam2(new Rational(3n, 2n));
+    const lower: string = lin.fam2(half.negate());
     overrides.maxima = ['(' + peak + ', e), n₁ ∈ ℤ'];
     overrides.minima = ['(' + valley + ', 1/e), n₁ ∈ ℤ'];
     overrides.monotoneRows = [
@@ -318,11 +374,9 @@ function trigExpScaled(inner: string, m: Rational, pi: Rational, rad: Rational):
       new AnalysisGridRow('(' + peak + ', ' + valley + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
     ];
   } else {
-    data.yIntercept = Math.exp(Math.cos(Math.PI * pi.toNumber() + rad.toNumber()));
-    overrides.yIntercepts = null;
-    const peak: string = familyFrom(twoM, mPi.negate(), negMRad);
-    const valley: string = familyFrom(twoM, m.subtract(mPi), negMRad);
-    const upper: string = familyFrom(twoM, m.add(m).subtract(mPi), negMRad);
+    const peak: string = lin.fam2(zero);
+    const valley: string = lin.fam2(Rational.one());
+    const upper: string = lin.fam2(Rational.one().add(Rational.one()));
     overrides.maxima = ['(' + peak + ', e), n₁ ∈ ℤ'];
     overrides.minima = ['(' + valley + ', 1/e), n₁ ∈ ℤ'];
     overrides.monotoneRows = [
@@ -332,112 +386,75 @@ function trigExpScaled(inner: string, m: Rational, pi: Rational, rad: Rational):
   }
   return data;
 }
-
-/** 内层三角参数 k·x + φ 的有理斜率与双单位相位（0 < k ≤ 12；相位无 e/√n 单位） */
+/**
+ * 复合模块的内层线性参数：k·x + φ（斜率可为有理数或 π 倍数，相位无 e/√n 单位）。
+ * λ = π 时 π 被吸收，族文本落在纯数字空间（如 sin(πx) 的零点 x = n₁）。
+ */
 class CompositeLinear {
+  readonly lambdaIsPi: boolean;
+  readonly unitKind: string;
+  readonly unitIndex: number;
   readonly k: Rational;
   readonly pi: Rational;
   readonly rad: Rational;
+  readonly m: Rational;
 
-  constructor(k: Rational, pi: Rational, rad: Rational) {
-    this.k = k;
-    this.pi = pi;
-    this.rad = rad;
+  constructor(lin: GeneralLinear) {
+    this.lambdaIsPi = lin.lambdaIsPi;
+    this.unitKind = lin.unitKind;
+    this.unitIndex = lin.unitIndex;
+    this.k = lin.k;
+    this.pi = lin.pi;
+    this.rad = lin.rad;
+    this.m = Rational.one().divide(lin.k);
+  }
+
+  /** θ = π·(2n₁ + offset) 的族映射回 x */
+  fam2(offset: Rational): string {
+    return familyIn(this.lambdaIsPi, this.unitKind, this.unitIndex, this.m, this.pi, this.rad,
+      new Rational(2n), offset);
+  }
+
+  /** θ = π·(n₁ + offset) 的族映射回 x */
+  fam1(offset: Rational): string {
+    return familyIn(this.lambdaIsPi, this.unitKind, this.unitIndex, this.m, this.pi, this.rad,
+      Rational.one(), offset);
+  }
+
+  /** 周期 2/k 的文本（λ = π 时为纯数字） */
+  period(): string {
+    return periodTextFor(this.lambdaIsPi, this.unitKind, this.unitIndex,
+      this.m.add(this.m));
+  }
+
+  /** 角频率为 1 且相位为 0 的裸 sin/cos（走手写文本） */
+  isBare(): boolean {
+    return !this.lambdaIsPi && this.unitKind === 'none' && this.k.equals(Rational.one())
+      && this.pi.isZero() && this.rad.isZero();
+  }
+
+  /** cos(kx + φ) 为偶函数：相位为 π 的整数倍 */
+  isEvenPhase(): boolean {
+    return this.rad.isZero() && this.pi.denominator === 1n;
   }
 }
 
+/** 内层线性参数匹配（0 < 斜率 ≤ 12；相位无单位） */
 function compositeLinear(node: ExprNode): CompositeLinear | null {
-  if (node instanceof VariableNode) {
-    return node.name === 'x' ? new CompositeLinear(Rational.one(),
-      Rational.zero(), Rational.zero()) : null;
-  }
-  if (node instanceof BinaryNode && node.operator === '*') {
-    if (node.left instanceof NumberNode && node.right instanceof VariableNode
-      && node.right.name === 'x') {
-      const k: Rational | null = checkedCompositeSlope(node.left.value);
-      return k === null ? null : new CompositeLinear(k, Rational.zero(), Rational.zero());
-    }
-    if (node.right instanceof NumberNode && node.left instanceof VariableNode
-      && node.left.name === 'x') {
-      const k: Rational | null = checkedCompositeSlope(node.right.value);
-      return k === null ? null : new CompositeLinear(k, Rational.zero(), Rational.zero());
-    }
+  const lin: GeneralLinear | null = parseGeneralLinear(node);
+  if (lin === null) {
     return null;
   }
-  if (node instanceof BinaryNode && node.operator === '/') {
-    if (node.left instanceof VariableNode && node.left.name === 'x'
-      && node.right instanceof NumberNode && !node.right.value.isZero()) {
-      const k: Rational | null = checkedCompositeSlope(node.right.value.reciprocal());
-      return k === null ? null : new CompositeLinear(k, Rational.zero(), Rational.zero());
-    }
+  const unitScale: number = lin.unitKind === 'e' ? Math.E
+    : lin.unitKind === 'sqrt' ? Math.sqrt(lin.unitIndex) : 1;
+  const slopeValue: number = (lin.lambdaIsPi ? Math.PI * lin.k.toNumber() : lin.k.toNumber())
+    * unitScale;
+  if (!isFinite(slopeValue) || slopeValue <= 0 || slopeValue > 12) {
     return null;
   }
-  if (node instanceof BinaryNode && (node.operator === '+' || node.operator === '-')) {
-    let kxNode: ExprNode | null = null;
-    let constNode: ExprNode | null = null;
-    let sign: number = 1;
-    if (compositeSlope(node.left) !== null) {
-      kxNode = node.left;
-      constNode = node.right;
-      sign = node.operator === '+' ? 1 : -1;
-    } else if (node.operator === '+' && compositeSlope(node.right) !== null) {
-      kxNode = node.right;
-      constNode = node.left;
-    }
-    if (kxNode === null || constNode === null) {
-      return null;
-    }
-    const k: Rational | null = compositeSlope(kxNode);
-    if (k === null) {
-      return null;
-    }
-    const phase: DualPhase | null = dualPhaseOf(constNode);
-    if (phase === null || phase.unitKind !== 'none'
-      || Math.abs(phase.pi.toNumber()) > 1000000 || phase.pi.denominator > 1000n
-      || Math.abs(phase.rad.toNumber()) > 1000000 || phase.rad.denominator > 1000n) {
-      return null;
-    }
-    const pi: Rational = sign === 1 ? phase.pi : phase.pi.negate();
-    const rad: Rational = sign === 1 ? phase.rad : phase.rad.negate();
-    return new CompositeLinear(k, pi, rad);
-  }
-  return null;
+  return new CompositeLinear(lin);
 }
 
-function compositeSlope(node: ExprNode): Rational | null {
-  if (node instanceof VariableNode) {
-    return node.name === 'x' ? Rational.one() : null;
-  }
-  if (node instanceof BinaryNode && node.operator === '*') {
-    if (node.left instanceof NumberNode && node.right instanceof VariableNode
-      && node.right.name === 'x') {
-      return checkedCompositeSlope(node.left.value);
-    }
-    if (node.right instanceof NumberNode && node.left instanceof VariableNode
-      && node.left.name === 'x') {
-      return checkedCompositeSlope(node.right.value);
-    }
-    return null;
-  }
-  if (node instanceof BinaryNode && node.operator === '/') {
-    if (node.left instanceof VariableNode && node.left.name === 'x'
-      && node.right instanceof NumberNode && !node.right.value.isZero()) {
-      return checkedCompositeSlope(node.right.value.reciprocal());
-    }
-  }
-  return null;
-}
-
-function checkedCompositeSlope(k: Rational): Rational | null {
-  const value: number = k.toNumber();
-  if (!isFinite(value) || value <= 0 || value > 12) {
-    return null;
-  }
-  if (k.denominator > 12n || k.numerator > 144n) {
-    return null;
-  }
-  return k;
-}
 
 /** 内层 sin/cos(kx + φ) ± c 的匹配结果（c ≠ 0 的有理常数） */
 class ShiftedTrig {
@@ -489,19 +506,14 @@ function isExactLogShiftConstant(c: Rational): boolean {
  *   c = 2：定义域 ℝ，零点/极小 fn(θ) = −1（值 0），拐点 fn(θ) = −1/2；
  *   c = 1/2：定义域 fn(θ) > −1/2，零点 fn(θ) = 1/2，渐近线 fn(θ) = −1/2；
  *   c = −1/2：定义域 fn(θ) > 1/2，无零点，渐近线 fn(θ) = 1/2。
- * 外层单调增，单调方向跟随内层导数符号；θ = kx + φ 映射回 x 经 familyFrom。
+ * 外层单调增，单调方向跟随内层导数符号；θ = π·(系数·n₁ + offset) 经 lin 映射回 x。
  */
-function trigLogShift(inner: string, outer: string, k: Rational, pi: Rational,
-  rad: Rational, c: Rational): GraphAnalysisData | null {
-  const m: Rational = Rational.one().divide(k);
-  const twoM: Rational = m.add(m);
-  const negMRad: Rational = rad.multiply(m).negate();
+function trigLogShift(inner: string, outer: string, lin: CompositeLinear,
+  c: Rational): GraphAnalysisData | null {
   const half: Rational = new Rational(1n, 2n);
   const isSin: boolean = inner === 'sin';
-  const fam2 = (a: Rational): string =>
-    familyFrom(twoM, m.multiply(a.subtract(pi)), negMRad);
-  const fam1 = (a: Rational): string =>
-    familyFrom(m, m.multiply(a.subtract(pi)), negMRad);
+  const fam2 = (a: Rational): string => lin.fam2(a);
+  const fam1 = (a: Rational): string => lin.fam1(a);
   const upperR: Rational = c.add(Rational.one());
   const valueText: string = logValueText(upperR, outer);
   const upperNum: number = outer === 'log'
@@ -510,7 +522,7 @@ function trigLogShift(inner: string, outer: string, k: Rational, pi: Rational,
   const data: GraphAnalysisData = baseData();
   const overrides: AnalysisTextOverrides = data.overrides as AnalysisTextOverrides;
   data.monotoneStatus = MONOTONE_STATUS_OK;
-  overrides.periodicity = piTimesText(twoM);
+  overrides.periodicity = lin.period();
   overrides.minima = [];
   overrides.inflections = [];
   const peak: string = fam2(isSin ? half : Rational.zero());
@@ -609,18 +621,31 @@ function trigLogShift(inner: string, outer: string, k: Rational, pi: Rational,
     return null;
   }
 
-  const phiNum: number = Math.PI * pi.toNumber() + rad.toNumber();
-  const innerValue: number = (isSin ? Math.sin(phiNum) : Math.cos(phiNum)) + c.toNumber();
-  if (innerValue > 1e-12) {
-    data.yIntercept = outer === 'log'
-      ? Math.log(innerValue) / Math.LN10 : Math.log(innerValue);
-    overrides.yIntercepts = null;
+  const trigAtZero: Rational | null = exactTrigAtZero(inner, lin.pi, lin.rad);
+  if (trigAtZero !== null) {
+    const exactValue: Rational = trigAtZero.add(c);
+    const exactText: string | null = exactLogValueText(exactValue, outer);
+    if (exactText !== null) {
+      data.yIntercept = outer === 'log'
+        ? Math.log(exactValue.toNumber()) / Math.LN10 : Math.log(exactValue.toNumber());
+      overrides.yIntercepts = ['y = ' + exactText];
+    } else {
+      data.yIntercept = null;
+      overrides.yIntercepts = [];
+    }
   } else {
-    data.yIntercept = null;
-    overrides.yIntercepts = [];
+    const phiNum: number = Math.PI * lin.pi.toNumber() + lin.rad.toNumber();
+    const innerValue: number = (isSin ? Math.sin(phiNum) : Math.cos(phiNum)) + c.toNumber();
+    if (innerValue > 1e-12) {
+      data.yIntercept = outer === 'log'
+        ? Math.log(innerValue) / Math.LN10 : Math.log(innerValue);
+      overrides.yIntercepts = null;
+    } else {
+      data.yIntercept = null;
+      overrides.yIntercepts = [];
+    }
   }
-  data.parity = !isSin && rad.isZero() && pi.denominator === 1n
-    ? PARITY_EVEN : PARITY_NEITHER;
+  data.parity = !isSin && lin.isEvenPhase() ? PARITY_EVEN : PARITY_NEITHER;
   return data;
 }
 
@@ -628,15 +653,10 @@ function trigLogShift(inner: string, outer: string, k: Rational, pi: Rational,
  * exp(sin/cos(kx + φ) + c)，任意有理 c：定义域 ℝ，无零点/渐近线/拐点，
  * 值域 [e^(c−1), e^(c+1)]，极值位于内层极值点，单调跟随内层方向。
  */
-function trigExpShift(inner: string, k: Rational, pi: Rational,
-  rad: Rational, c: Rational): GraphAnalysisData {
-  const m: Rational = Rational.one().divide(k);
-  const twoM: Rational = m.add(m);
-  const negMRad: Rational = rad.multiply(m).negate();
+function trigExpShift(inner: string, lin: CompositeLinear, c: Rational): GraphAnalysisData {
   const half: Rational = new Rational(1n, 2n);
   const isSin: boolean = inner === 'sin';
-  const fam2 = (a: Rational): string =>
-    familyFrom(twoM, m.multiply(a.subtract(pi)), negMRad);
+  const fam2 = (a: Rational): string => lin.fam2(a);
   const data: GraphAnalysisData = baseData();
   const overrides: AnalysisTextOverrides = data.overrides as AnalysisTextOverrides;
   data.domain = IntervalSet.all();
@@ -646,9 +666,8 @@ function trigExpShift(inner: string, k: Rational, pi: Rational,
   overrides.range = '[' + expValueText(c.subtract(Rational.one())) + ', '
     + expValueText(c.add(Rational.one())) + ']';
   data.monotoneStatus = MONOTONE_STATUS_OK;
-  data.parity = !isSin && rad.isZero() && pi.denominator === 1n
-    ? PARITY_EVEN : PARITY_NEITHER;
-  overrides.periodicity = piTimesText(twoM);
+  data.parity = !isSin && lin.isEvenPhase() ? PARITY_EVEN : PARITY_NEITHER;
+  overrides.periodicity = lin.period();
   overrides.xIntercepts = [];
   overrides.inflections = [];
   data.verticalAsymptotes = [];
@@ -674,9 +693,16 @@ function trigExpShift(inner: string, k: Rational, pi: Rational,
       new AnalysisGridRow('(' + valley + ', ' + up + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
     ];
   }
-  const phiNum: number = Math.PI * pi.toNumber() + rad.toNumber();
-  data.yIntercept = Math.exp((isSin ? Math.sin(phiNum) : Math.cos(phiNum)) + c.toNumber());
-  overrides.yIntercepts = null;
+  const trigAtZero: Rational | null = exactTrigAtZero(inner, lin.pi, lin.rad);
+  if (trigAtZero !== null) {
+    const exactValue: Rational = trigAtZero.add(c);
+    data.yIntercept = Math.exp(exactValue.toNumber());
+    overrides.yIntercepts = ['y = ' + exactExpValueText(exactValue)];
+  } else {
+    const phiNum: number = Math.PI * lin.pi.toNumber() + lin.rad.toNumber();
+    data.yIntercept = Math.exp((isSin ? Math.sin(phiNum) : Math.cos(phiNum)) + c.toNumber());
+    overrides.yIntercepts = null;
+  }
   return data;
 }
 
@@ -706,12 +732,10 @@ export function analyzeCompositeLogExp(node: ExprNode, trigUnit: string): GraphA
       return null;
     }
     if (outer === 'exp') {
-      return trigExpShift(shift.inner.name, shiftLinear.k, shiftLinear.pi, shiftLinear.rad,
-        shift.c);
+      return trigExpShift(shift.inner.name, shiftLinear, shift.c);
     }
     if (isExactLogShiftConstant(shift.c)) {
-      return trigLogShift(shift.inner.name, outer, shiftLinear.k, shiftLinear.pi, shiftLinear.rad,
-        shift.c);
+      return trigLogShift(shift.inner.name, outer, shiftLinear, shift.c);
     }
     return null;
   }
@@ -724,7 +748,7 @@ export function analyzeCompositeLogExp(node: ExprNode, trigUnit: string): GraphA
     return null;
   }
   if (outer === 'exp') {
-    return trigExp(node.argument.name, linear.k, linear.pi, linear.rad);
+    return trigExp(node.argument.name, linear);
   }
-  return trigLog(node.argument.name, outer, linear.k, linear.pi, linear.rad);
+  return trigLog(node.argument.name, outer, linear);
 }

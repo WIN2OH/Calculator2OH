@@ -658,7 +658,7 @@ export class DualPhase {
 }
 
 /** 广义线性参数 k·x + φ；斜率 k = unit·λ·K（λ 为 π 或 1），φ = π·P + R（unit = 1） */
-class GeneralLinear {
+export class GeneralLinear {
   readonly lambdaIsPi: boolean;
   readonly unitKind: string;
   readonly unitIndex: number;
@@ -730,7 +730,7 @@ export function familyFrom(coeffA: Rational, offsetPi: Rational, offsetRad: Rati
   return base + sign + offsetRad.abs().toString();
 }
 
-function plainRationalText(value: Rational): string {
+export function plainRationalText(value: Rational): string {
   const text: string = value.toString();
   return text.startsWith('-') ? '−' + text.slice(1) : text;
 }
@@ -809,7 +809,7 @@ function plainFamilyFrom(coeff: Rational, offset: Rational): string {
  * unit = 1 → λ=1 走 familyFrom（π 族 + 弧度偏移）、λ=π 走 plainFamilyFrom；
  * unit = e/√n → λ=π 要求 R = 0（上游保证）；λ=1 时弧度偏移 −R/(unit·K) 作为无 π 的第三项。
  */
-function familyIn(lambdaIsPi: boolean, unitKind: string, unitIndex: number, m: Rational,
+export function familyIn(lambdaIsPi: boolean, unitKind: string, unitIndex: number, m: Rational,
   pi: Rational, rad: Rational, coeffTheta: Rational, offsetTheta: Rational): string {
   const a: Rational = m.multiply(coeffTheta);
   const b: Rational = m.multiply(offsetTheta.subtract(pi));
@@ -834,7 +834,7 @@ function familyIn(lambdaIsPi: boolean, unitKind: string, unitIndex: number, m: R
 }
 
 /** 周期文本：λ=π → 纯数字或带 √n；λ=1 → π 族或 π/unit */
-function periodTextFor(lambdaIsPi: boolean, unitKind: string, unitIndex: number,
+export function periodTextFor(lambdaIsPi: boolean, unitKind: string, unitIndex: number,
   value: Rational): string {
   if (unitKind === 'none') {
     return lambdaIsPi ? plainRationalText(value) : piTimesText(value);
@@ -994,41 +994,120 @@ function validPhase(phase: DualPhase): boolean {
     && Math.abs(phase.rad.toNumber()) <= 1000000 && phase.rad.denominator <= 1000n;
 }
 
-/** π 吸收斜率（λ=π）+ e/√n 单位时相位不得含弧度部分（否则族文本出现 1/π） */
+/**
+ * π 吸收斜率（λ=π）时相位不得含弧度部分：x = (θ − π·P − R)/π 会出现 1/π，
+ * 无法写成纯数字族，直接拒绝交给数值兜底。
+ */
 function generalLinearFrom(lambdaIsPi: boolean, unitKind: string, unitIndex: number,
   k: Rational, pi: Rational, rad: Rational): GeneralLinear | null {
-  if (lambdaIsPi && unitKind !== 'none' && !rad.isZero()) {
+  if (lambdaIsPi && !rad.isZero()) {
     return null;
   }
   return new GeneralLinear(lambdaIsPi, unitKind, unitIndex, k, pi, rad);
 }
 
+/** 广义线性按标量缩放：斜率与相位同时乘 c（保持 λ/单位表示） */
+function scaleGeneralLinear(inner: GeneralLinear, scalar: DualPhase): GeneralLinear | null {
+  if (scalar.unitKind !== 'none') {
+    return null;
+  }
+  if (!scalar.pi.isZero()) {
+    // 标量含 π：inner 斜率须为有理数、相位须无 π 分量，否则出现 π²；
+    // φ = π·s·R，斜率升为 λ = π 的 π·s·k
+    if (inner.lambdaIsPi || !inner.pi.isZero() || !scalar.rad.isZero()) {
+      return null;
+    }
+    return generalLinearFrom(true, inner.unitKind, inner.unitIndex,
+      inner.k.multiply(scalar.pi), inner.rad.multiply(scalar.pi), Rational.zero());
+  }
+  const lambdaIsPi: boolean = inner.lambdaIsPi;
+  const k: Rational = inner.k.multiply(scalar.rad);
+  const pi: Rational = inner.pi.multiply(scalar.rad);
+  const rad: Rational = inner.rad.multiply(scalar.rad);
+  if (!validSlopeRational(lambdaIsPi, inner.unitKind, inner.unitIndex, k)) {
+    return null;
+  }
+  if (Math.abs(pi.toNumber()) > 1000000 || pi.denominator > 1000n
+    || Math.abs(rad.toNumber()) > 1000000 || rad.denominator > 1000n) {
+    return null;
+  }
+  return generalLinearFrom(lambdaIsPi, inner.unitKind, inner.unitIndex, k, pi, rad);
+}
+
+function validSlopeRational(lambdaIsPi: boolean, unitKind: string, unitIndex: number,
+  k: Rational): boolean {
+  const piPart: Rational = lambdaIsPi ? k : Rational.zero();
+  const radPart: Rational = lambdaIsPi ? Rational.zero() : k;
+  return validSlopeDual(new DualPhase(unitKind, unitIndex, piPart, radPart));
+}
+
+/** 线性项叠加常数相位：相位必须无单位，合成后满足规模限制 */
+function combineLinearPhase(lin: GeneralLinear, phase: DualPhase, add: boolean): GeneralLinear | null {
+  const pi: Rational = add ? lin.pi.add(phase.pi) : lin.pi.subtract(phase.pi);
+  const rad: Rational = add ? lin.rad.add(phase.rad) : lin.rad.subtract(phase.rad);
+  if (Math.abs(pi.toNumber()) > 1000000 || pi.denominator > 1000n
+    || Math.abs(rad.toNumber()) > 1000000 || rad.denominator > 1000n) {
+    return null;
+  }
+  return generalLinearFrom(lin.lambdaIsPi, lin.unitKind, lin.unitIndex, lin.k, pi, rad);
+}
+
+const MAX_LINEAR_DEPTH: number = 4;
+
 /** 解析 k·x + φ 的广义形式（斜率可为 π 倍数/有理数/e/√n 倍；相位无单位） */
-function parseGeneralLinear(node: ExprNode): GeneralLinear | null {
+export function parseGeneralLinear(node: ExprNode, depth: number = 0): GeneralLinear | null {
+  if (depth > MAX_LINEAR_DEPTH) {
+    return null;
+  }
   const direct: DualPhase | null = kxDualPart(node);
   if (direct !== null && validSlopeDual(direct)) {
     return generalLinearFrom(!direct.pi.isZero(), direct.unitKind, direct.unitIndex,
       direct.pi.isZero() ? direct.rad : direct.pi, Rational.zero(), Rational.zero());
   }
   if (node instanceof BinaryNode && (node.operator === '+' || node.operator === '-')) {
-    const leftK: DualPhase | null = kxDualPart(node.left);
-    if (leftK !== null && validSlopeDual(leftK)) {
+    const leftLinear: GeneralLinear | null = parseGeneralLinear(node.left, depth + 1);
+    if (leftLinear !== null) {
       const phase: DualPhase | null = dualPhaseOf(node.right);
       if (phase !== null && validPhase(phase)) {
-        const phasePi: Rational = node.operator === '+' ? phase.pi : phase.pi.negate();
-        const phaseRad: Rational = node.operator === '+' ? phase.rad : phase.rad.negate();
-        return generalLinearFrom(!leftK.pi.isZero(), leftK.unitKind, leftK.unitIndex,
-          leftK.pi.isZero() ? leftK.rad : leftK.pi, phasePi, phaseRad);
+        return combineLinearPhase(leftLinear, phase, node.operator === '+');
       }
     }
     if (node.operator === '+') {
-      const rightK: DualPhase | null = kxDualPart(node.right);
-      if (rightK !== null && validSlopeDual(rightK)) {
+      const rightLinear: GeneralLinear | null = parseGeneralLinear(node.right, depth + 1);
+      if (rightLinear !== null) {
         const phase: DualPhase | null = dualPhaseOf(node.left);
         if (phase !== null && validPhase(phase)) {
-          return generalLinearFrom(!rightK.pi.isZero(), rightK.unitKind, rightK.unitIndex,
-            rightK.pi.isZero() ? rightK.rad : rightK.pi, phase.pi, phase.rad);
+          return combineLinearPhase(rightLinear, phase, true);
         }
+      }
+    }
+  }
+  if (node instanceof BinaryNode && node.operator === '*') {
+    // c·(kx + φ)：分配律，支持 π(x+1)、2(x−1) 等写法
+    const leftScalar: DualPhase | null = dualPhaseOf(node.left);
+    if (leftScalar !== null && validPhase(leftScalar)) {
+      const inner: GeneralLinear | null = parseGeneralLinear(node.right, depth + 1);
+      if (inner !== null) {
+        return scaleGeneralLinear(inner, leftScalar);
+      }
+    }
+    const rightScalar: DualPhase | null = dualPhaseOf(node.right);
+    if (rightScalar !== null && validPhase(rightScalar)) {
+      const inner: GeneralLinear | null = parseGeneralLinear(node.left, depth + 1);
+      if (inner !== null) {
+        return scaleGeneralLinear(inner, rightScalar);
+      }
+    }
+  }
+  if (node instanceof BinaryNode && node.operator === '/') {
+    // (kx + φ)/c：c 为纯有理常数
+    const divisor: DualPhase | null = dualPhaseOf(node.right);
+    if (divisor !== null && divisor.unitKind === 'none' && divisor.pi.isZero()
+      && !divisor.rad.isZero()) {
+      const inner: GeneralLinear | null = parseGeneralLinear(node.left, depth + 1);
+      if (inner !== null) {
+        return scaleGeneralLinear(inner,
+          new DualPhase('none', 0, Rational.zero(), Rational.one().divide(divisor.rad)));
       }
     }
   }

@@ -546,5 +546,29 @@ export default function casTrigAnalysisTest() {
       expect(data.yIntercept === null ? 1 : closeTo(data.yIntercept, Math.tan(1), 1e-9))
         .assertTrue();
     });
+    it('analyzes cos(π(x + 1)) through distributive linear parsing', 0, () => {
+      const data = provider.analyze('cos(π(x + 1))', new AnalysisOptions());
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = n₁ − 1/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2n₁ − 1, 1), n₁ ∈ ℤ');
+      expect(data.yIntercept === null ? 1 : closeTo(data.yIntercept, -1, 1e-9)).assertTrue();
+    });
+
+    it('analyzes sin(2x + 1 + 1) by accumulating phases', 0, () => {
+      const data = provider.analyze('sin(2x + 1 + 1)', new AnalysisOptions());
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = πn₁/2 − 1, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('π');
+    });
+
+    it('falls back when an absorbed π slope carries a radian phase', 0, () => {
+      const data = provider.analyze('sin(πx + 1)', new AnalysisOptions());
+      expect(data.overrides === null || data.overrides.xIntercepts === null
+        || data.overrides.xIntercepts.length === 0).assertTrue();
+    });
   });
 }

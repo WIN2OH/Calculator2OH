@@ -361,5 +361,125 @@ export default function casCompositeLogExpTest() {
       expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
         .assertEqual('(π(2n₁ + 1), 1/e), n₁ ∈ ℤ');
     });
+
+    it('analyzes log(cos(πx) + 1) with an absorbed π slope', 0, () => {
+      const data = provider.analyze('log(cos(πx) + 1)', new AnalysisOptions());
+      expect(data.parity).assertEqual(PARITY_EVEN);
+      const overrides = data.overrides;
+      expect(overrideDomain(data)).assertEqual('x ≠ 2n₁ + 1, n₁ ∈ ℤ');
+      expect(overrideRange(data)).assertEqual('(-∞, log 2]');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? ''
+        : overrides.xIntercepts[0]).assertEqual('x = n₁ + 1/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.yIntercepts === null ? ''
+        : overrides.yIntercepts[0]).assertEqual('y = log 2');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2n₁, log 2), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.verticalAsymptotes === null ? ''
+        : overrides.verticalAsymptotes[0]).assertEqual('x = 2n₁ + 1, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2');
+      expect(overrides === null || overrides.monotoneRows === null ? ''
+        : overrides.monotoneRows[0].interval).assertEqual('(2n₁, 2n₁ + 1), n₁ ∈ ℤ');
+      expect(overrides === null || overrides.monotoneRows === null ? ''
+        : overrides.monotoneRows[0].direction).assertEqual(MONOTONE_DECREASING);
+      expect(overrides === null || overrides.monotoneRows === null ? ''
+        : overrides.monotoneRows[1].interval).assertEqual('(2n₁ + 1, 2n₁ + 2), n₁ ∈ ℤ');
+    });
+
+    it('analyzes ln(sin(πx) + 1) with an absorbed π slope', 0, () => {
+      const data = provider.analyze('ln(sin(πx) + 1)', new AnalysisOptions());
+      expect(overrideDomain(data)).assertEqual('x ≠ 2n₁ − 1/2, n₁ ∈ ℤ');
+      expect(overrideRange(data)).assertEqual('(-∞, ln 2]');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? ''
+        : overrides.xIntercepts[0]).assertEqual('x = n₁, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2n₁ + 1/2, ln 2), n₁ ∈ ℤ');
+      expect(data.yIntercept === null ? -99 : data.yIntercept).assertEqual(0);
+    });
+
+    it('analyzes exp(sin(πx) + 1) with an absorbed π slope', 0, () => {
+      const data = provider.analyze('exp(sin(πx) + 1)', new AnalysisOptions());
+      expect(overrideRange(data)).assertEqual('[1, e^2]');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2n₁ + 1/2, e^2), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(2n₁ + 3/2, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.yIntercepts === null ? ''
+        : overrides.yIntercepts[0]).assertEqual('y = e');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2');
+    });
+
+    it('analyzes ln(sin(πx)) without a shift constant', 0, () => {
+      const data = provider.analyze('ln(sin(πx))', new AnalysisOptions());
+      expect(overrideDomain(data)).assertEqual('2n₁ < x < 2n₁ + 1, n₁ ∈ ℤ');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? ''
+        : overrides.xIntercepts[0]).assertEqual('x = 2n₁ + 1/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.verticalAsymptotes === null ? ''
+        : overrides.verticalAsymptotes[0]).assertEqual('x = n₁, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2n₁ + 1/2, 0), n₁ ∈ ℤ');
+      expect(overrides === null || overrides.yIntercepts === null ? 0
+        : overrides.yIntercepts.length).assertEqual(0);
+    });
+
+    it('analyzes ln(cos(2πx) + 2) with scaled π slope and inflections', 0, () => {
+      const data = provider.analyze('ln(cos(2πx) + 2)', new AnalysisOptions());
+      expect(overrideRange(data)).assertEqual('[0, ln 3]');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('1');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? ''
+        : overrides.xIntercepts[0]).assertEqual('x = n₁ + 1/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(n₁ + 1/2, 0), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.inflections === null ? ''
+        : overrides.inflections[0]).assertEqual('(n₁ + 1/3, 0), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.inflections === null ? ''
+        : overrides.inflections[1]).assertEqual('(n₁ + 2/3, 0), n₁ ∈ ℤ');
+    });
+
+    it('analyzes exp(cos(πx)) with an absorbed π slope', 0, () => {
+      const data = provider.analyze('exp(cos(πx))', new AnalysisOptions());
+      expect(data.parity).assertEqual(PARITY_EVEN);
+      expect(overrideRange(data)).assertEqual('[1/e, e]');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2n₁, e), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(2n₁ + 1, 1/e), n₁ ∈ ℤ');
+    });
+
+    it('analyzes ln(sin(πx/2) + 1) with a fractional π slope', 0, () => {
+      const data = provider.analyze('ln(sin(πx/2) + 1)', new AnalysisOptions());
+      expect(overrideDomain(data)).assertEqual('x ≠ 4n₁ − 1, n₁ ∈ ℤ');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('4');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? ''
+        : overrides.xIntercepts[0]).assertEqual('x = 2n₁, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(4n₁ + 1, ln 2), n₁ ∈ ℤ');
+    });
+
+    it('analyzes log(cos(π(x + 1)) + 1) through distributive parsing', 0, () => {
+      const data = provider.analyze('log(cos(π(x + 1)) + 1)', new AnalysisOptions());
+      expect(overrideDomain(data)).assertEqual('x ≠ 2n₁, n₁ ∈ ℤ');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2n₁ − 1, log 2), n₁ ∈ ℤ');
+      expect(overrides === null || overrides.yIntercepts === null ? 0
+        : overrides.yIntercepts.length).assertEqual(0);
+    });
+
+    it('analyzes ln(sin(e*x) + 1) with an irrational slope', 0, () => {
+      const data = provider.analyze('ln(sin(e*x) + 1)', new AnalysisOptions());
+      expect(overrideRange(data)).assertEqual('(-∞, ln 2]');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2π/e');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? ''
+        : overrides.xIntercepts[0]).assertEqual('x = πn₁/e, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2πn₁/e + π/(2e), ln 2), n₁ ∈ ℤ');
+    });
   });
 }
