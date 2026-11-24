@@ -50,7 +50,7 @@ homocalc/
 │       │   ├── model/             # 引擎层：纯 TS 计算逻辑，不含 ArkUI 依赖
 │       │   └── utils/             # LanguageManager 等工具
 │       ├── main/resources/        # base（中文默认）/ dark / en_US / de_DE / es_ES / fr_FR / ja_JP / ko_KR
-│       └── test/                  # hypium 本地单元测试（引擎层，338 个用例）
+│       └── test/                  # hypium 本地单元测试（引擎层，345 个用例）
 ├── calculator/                    # Windows Calculator 参考实现（只读）
 ├── docs/                          # 移植规格文档
 │   ├── date-calculator-spec.md
@@ -102,7 +102,7 @@ devecocli ui layout --device <device-serial-or-name>
 
 ## 测试
 
-引擎层单元测试位于 `HomoCalc/entry/src/test/`，使用 hypium（`@ohos/hypium`），`List.test.ets` 汇总 33 个套件、338 个 `it()` 用例，覆盖表达式求值与优先级、连续运算、除零、进制与位运算、单位换算、日期算法、函数解析与显示格式化。
+引擎层单元测试位于 `HomoCalc/entry/src/test/`，使用 hypium（`@ohos/hypium`），`List.test.ets` 汇总 33 个套件、345 个 `it()` 用例，覆盖表达式求值与优先级、连续运算、除零、进制与位运算、单位换算、日期算法、函数解析与显示格式化。
 
 `devecocli` 没有 `test` 子命令。在 DevEco Studio 里运行是最完整的方式（UI 交互相关的用例必须在这里跑）；日常快速回归可以在仓库根目录用 Node 直接跑同一批套件，无需 DevEco：
 

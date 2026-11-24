@@ -57,8 +57,9 @@ Implemented:
   exact radical/log/inverse-trig domain constraints; `Simplifier` folds exact constants, combines
   polynomial like terms and applies domain-preserving identities; `TrigAnalysis` gives periodic
   families for sin/cos/tan and sec/csc/cot, including kx+φ phase shifts with exact π-fraction
-  families; for sin/cos/tan also rational slopes (0.5x, x/2) and dual-unit phases combining
-  π-fractions with plain radian constants (e.g. sin(x+1));
+  families; for all six also rational slopes (0.5x, x/2), dual-unit phases combining
+  π-fractions with plain radian constants (e.g. sin(x+1)), and π-absorbed slopes (sin(πx),
+  period/zeros in plain-number space, e.g. zeros x = n₁);
   `ElementaryAnalysis` covers sqrt/ln/log/exp/abs for kx+c, `LogExpAnalysis` handles
   quadratic arguments of ln/log/exp, `HighDegreeLogExpAnalysis` handles degree 3–40 polynomial
   arguments, `CompositeLogExpAnalysis` covers ln/log/exp of abs(kx+c) and ln/log/exp of
@@ -83,7 +84,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 33 suites, 338 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 33 suites, 345 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -91,8 +92,8 @@ for rational functions, sqrt of degree ≤40, elementary sqrt/log/exp/abs with k
 and degree 3–40 polynomial ln/log/exp, ln/log/exp of abs(kx+c), ln/log/exp of bare sin(x)/cos(x),
 inverse trig/hyperbolic
 functions with x+c, structural parity for general expressions,
-and sin/cos/tan with rational k (0 < k ≤ 12) plus dual-unit phases (π-fraction and radian
-constants), and sec/csc/cot with kx+φ (integer k, exact π-fraction φ); general nested
+and all six trig functions with rational k (0 < k ≤ 12), dual-unit phases (π-fraction and
+radian constants), and π-absorbed slopes (sin(πx) style); general nested
 compositions (e.g. exp(sin x + 1), ln(cos(2x))) still fall back to sampling. The shared
 `model/cas/Limit.ets` engine proves limits for rational functions, elementary functions and common
 composites (exp/ln/sqrt, exponential decay × polynomial, log/polynomial, exp/polynomial), returns

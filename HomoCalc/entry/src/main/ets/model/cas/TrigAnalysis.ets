@@ -652,13 +652,15 @@ class DualPhase {
   }
 }
 
-/** 广义线性参数 k·x + φ；k 为正有理数，φ 为双单位相位 */
+/** 广义线性参数 k·x + φ；斜率 k = λ·K（λ 为 π 或 1），φ = π·P + R 双单位相位 */
 class GeneralLinear {
+  readonly lambdaIsPi: boolean;
   readonly k: Rational;
   readonly pi: Rational;
   readonly rad: Rational;
 
-  constructor(k: Rational, pi: Rational, rad: Rational) {
+  constructor(lambdaIsPi: boolean, k: Rational, pi: Rational, rad: Rational) {
+    this.lambdaIsPi = lambdaIsPi;
     this.k = k;
     this.pi = pi;
     this.rad = rad;
@@ -718,37 +720,85 @@ function familyFrom(coeffA: Rational, offsetPi: Rational, offsetRad: Rational): 
   return base + sign + offsetRad.abs().toString();
 }
 
-function checkedRationalSlope(k: Rational): Rational | null {
-  const value: number = k.toNumber();
-  if (!isFinite(value) || value <= 0 || value > MAX_TRIG_SLOPE) {
-    return null;
-  }
-  if (k.denominator > 12n || k.numerator > 144n) {
-    return null;
-  }
-  return k;
+function plainRationalText(value: Rational): string {
+  const text: string = value.toString();
+  return text.startsWith('-') ? '−' + text.slice(1) : text;
 }
 
-/** 识别 k·x / x·k / x/k（k 为正有理数） */
-function kxRationalPart(node: ExprNode): Rational | null {
+/** λ = π 时斜率吸收 π，族文本落在纯数字空间：x = a·n₁ + b（a,b 为有理数） */
+function plainFamilyFrom(coeff: Rational, offset: Rational): string {
+  const numerator: number = Number(coeff.numerator);
+  const denominator: number = Number(coeff.denominator);
+  const base: string = denominator === 1
+    ? (numerator === 1 ? 'n₁' : numerator.toString() + 'n₁')
+    : (numerator === 1 ? 'n₁/' + denominator.toString()
+      : numerator.toString() + 'n₁/' + denominator.toString());
+  if (offset.isZero()) {
+    return base;
+  }
+  const sign: string = offset.numerator < 0n ? ' − ' : ' + ';
+  return base + sign + plainRationalText(offset.abs());
+}
+
+/**
+ * θ 空间族 θ = coeffTheta·n₁ + offsetTheta 映射到 x = (θ − φ)/(λ·K)：
+ * λ = 1 → familyFrom（π 族 + 弧度偏移）；λ = π → π 被吸收，纯数字族（要求 φ 无弧度部分）。
+ */
+function familyIn(lambdaIsPi: boolean, m: Rational, pi: Rational, rad: Rational,
+  coeffTheta: Rational, offsetTheta: Rational): string {
+  if (lambdaIsPi) {
+    return plainFamilyFrom(coeffTheta.multiply(m), offsetTheta.subtract(pi).multiply(m));
+  }
+  return familyFrom(coeffTheta.multiply(m), offsetTheta.subtract(pi).multiply(m),
+    rad.multiply(m).negate());
+}
+
+/** 校验双单位斜率：π 倍数与弧度系数不得同时出现；0 < k ≤ 12 */
+function validSlopeDual(k: DualPhase): boolean {
+  if (!k.pi.isZero() && !k.rad.isZero()) {
+    return false;
+  }
+  const value: number = Math.PI * k.pi.toNumber() + k.rad.toNumber();
+  if (!isFinite(value) || value <= 0 || value > MAX_TRIG_SLOPE) {
+    return false;
+  }
+  if (k.pi.denominator > 12n || bigAbs(k.pi.numerator) > 48n) {
+    return false;
+  }
+  if (k.rad.denominator > 12n || bigAbs(k.rad.numerator) > 144n) {
+    return false;
+  }
+  return true;
+}
+
+/** 识别 k·x / x·k / x/k / (π/2)·x / πx / 2πx 等线性斜率（双单位标量 × x） */
+function kxDualPart(node: ExprNode): DualPhase | null {
   if (node instanceof VariableNode) {
-    return node.name === 'x' ? Rational.one() : null;
+    return node.name === 'x' ? new DualPhase(Rational.zero(), Rational.one()) : null;
   }
   if (node instanceof BinaryNode && node.operator === '*') {
-    if (node.left instanceof NumberNode && node.right instanceof VariableNode
-      && node.right.name === 'x') {
-      return checkedRationalSlope(node.left.value);
+    if (node.right instanceof VariableNode && node.right.name === 'x') {
+      const scalar: DualPhase | null = dualPhaseOf(node.left);
+      if (scalar !== null) {
+        return scalar;
+      }
     }
-    if (node.right instanceof NumberNode && node.left instanceof VariableNode
-      && node.left.name === 'x') {
-      return checkedRationalSlope(node.right.value);
+    if (node.left instanceof VariableNode && node.left.name === 'x') {
+      const scalar: DualPhase | null = dualPhaseOf(node.right);
+      if (scalar !== null) {
+        return scalar;
+      }
     }
     return null;
   }
   if (node instanceof BinaryNode && node.operator === '/') {
-    if (node.left instanceof VariableNode && node.left.name === 'x'
-      && node.right instanceof NumberNode && !node.right.value.isZero()) {
-      return checkedRationalSlope(node.right.value.reciprocal());
+    if (node.right instanceof NumberNode && !node.right.value.isZero()) {
+      const left: DualPhase | null = kxDualPart(node.left);
+      if (left === null) {
+        return null;
+      }
+      return new DualPhase(left.pi.divide(node.right.value),
+        left.rad.divide(node.right.value));
     }
   }
   return null;
@@ -813,28 +863,31 @@ function validDualPhase(pi: Rational, rad: Rational): boolean {
     && Math.abs(rad.toNumber()) <= 1000000 && rad.denominator <= 1000n;
 }
 
-/** 解析 k·x + φ 的广义形式（有理斜率；π 分数与弧度常数可混合） */
+/** 解析 k·x + φ 的广义形式（斜率可为 π 倍数或有理数；相位 π 分数与弧度常数可混合） */
 function parseGeneralLinear(node: ExprNode): GeneralLinear | null {
-  const direct: Rational | null = kxRationalPart(node);
-  if (direct !== null) {
-    return new GeneralLinear(direct, Rational.zero(), Rational.zero());
+  const direct: DualPhase | null = kxDualPart(node);
+  if (direct !== null && validSlopeDual(direct)) {
+    return new GeneralLinear(!direct.pi.isZero(), direct.pi.isZero() ? direct.rad : direct.pi,
+      Rational.zero(), Rational.zero());
   }
   if (node instanceof BinaryNode && (node.operator === '+' || node.operator === '-')) {
-    const leftK: Rational | null = kxRationalPart(node.left);
-    if (leftK !== null) {
+    const leftK: DualPhase | null = kxDualPart(node.left);
+    if (leftK !== null && validSlopeDual(leftK)) {
       const phase: DualPhase | null = dualPhaseOf(node.right);
       if (phase !== null && validDualPhase(phase.pi, phase.rad)) {
-        return node.operator === '+'
-          ? new GeneralLinear(leftK, phase.pi, phase.rad)
-          : new GeneralLinear(leftK, phase.pi.negate(), phase.rad.negate());
+        const phasePi: Rational = node.operator === '+' ? phase.pi : phase.pi.negate();
+        const phaseRad: Rational = node.operator === '+' ? phase.rad : phase.rad.negate();
+        return new GeneralLinear(!leftK.pi.isZero(),
+          leftK.pi.isZero() ? leftK.rad : leftK.pi, phasePi, phaseRad);
       }
     }
     if (node.operator === '+') {
-      const rightK: Rational | null = kxRationalPart(node.right);
-      if (rightK !== null) {
+      const rightK: DualPhase | null = kxDualPart(node.right);
+      if (rightK !== null && validSlopeDual(rightK)) {
         const phase: DualPhase | null = dualPhaseOf(node.left);
         if (phase !== null && validDualPhase(phase.pi, phase.rad)) {
-          return new GeneralLinear(rightK, phase.pi, phase.rad);
+          return new GeneralLinear(!rightK.pi.isZero(),
+            rightK.pi.isZero() ? rightK.rad : rightK.pi, phase.pi, phase.rad);
         }
       }
     }
@@ -842,101 +895,194 @@ function parseGeneralLinear(node: ExprNode): GeneralLinear | null {
   return null;
 }
 
-/** 广义 k·x + φ（有理斜率 + 双单位相位）的 sin/cos/tan 周期族 */
-function buildGeneralTrig(name: string, k: Rational, pi: Rational, rad: Rational,
-  data: GraphAnalysisData, overrides: AnalysisTextOverrides): void {
-  const tan: boolean = name === 'tan';
+/** 广义 k·x + φ 的六个三角函数周期族；λ = π 时 π 被吸收，族文本落在纯数字空间 */
+function buildGeneralTrig(name: string, lambdaIsPi: boolean, k: Rational, pi: Rational,
+  rad: Rational, data: GraphAnalysisData, overrides: AnalysisTextOverrides): void {
   const m: Rational = Rational.one().divide(k);
   const twoM: Rational = m.add(m);
-  const mPi: Rational = m.multiply(pi);
-  const mRad: Rational = m.multiply(rad);
-  const negMRad: Rational = mRad.negate();
   const half: Rational = new Rational(1n, 2n);
   const one: Rational = Rational.one();
+  const two: Rational = new Rational(2n);
+  const threeHalf: Rational = new Rational(3n, 2n);
+  const fiveHalf: Rational = new Rational(5n, 2n);
 
   const phasePiMultiple: boolean = rad.isZero() && isIntegerRational(pi);
   const phaseHalfPiOdd: boolean = rad.isZero() && isIntegerRational(pi.subtract(half));
+  const periodValue: Rational = name === 'tan' || name === 'cot' ? m : twoM;
 
   data.monotoneStatus = MONOTONE_STATUS_OK;
   overrides.horizontalAsymptotes = [];
   overrides.obliqueAsymptotes = [];
-  overrides.periodicity = piTimesText(tan ? m : twoM);
+  overrides.periodicity = lambdaIsPi ? plainRationalText(periodValue) : piTimesText(periodValue);
 
-  if (tan) {
+  if (name === 'sin' || name === 'csc') {
+    const zeroX: string = familyIn(lambdaIsPi, m, pi, rad, one, Rational.zero());
+    const maxX: string = familyIn(lambdaIsPi, m, pi, rad, two, half);
+    const minX: string = familyIn(lambdaIsPi, m, pi, rad, two, threeHalf);
+    if (name === 'sin') {
+      data.domain = IntervalSet.all();
+      data.range = IntervalSet.closed(-1, 1);
+      overrides.domain = 'x ∈ ℝ';
+      overrides.range = 'y ∈ [-1, 1]';
+      overrides.verticalAsymptotes = [];
+      overrides.xIntercepts = ['x = ' + zeroX + ', n₁ ∈ ℤ'];
+      overrides.inflections = ['(' + zeroX + ', 0), n₁ ∈ ℤ'];
+      overrides.maxima = ['(' + maxX + ', 1), n₁ ∈ ℤ'];
+      overrides.minima = ['(' + minX + ', −1), n₁ ∈ ℤ'];
+      const minXPlus: string = familyIn(lambdaIsPi, m, pi, rad, two, fiveHalf);
+      overrides.monotoneRows = [
+        new AnalysisGridRow('(' + maxX + ', ' + minX + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
+        new AnalysisGridRow('(' + minX + ', ' + minXPlus + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
+      ];
+      data.parity = phasePiMultiple ? PARITY_ODD
+        : phaseHalfPiOdd ? PARITY_EVEN : PARITY_NEITHER;
+      const value: number = Math.sin(Math.PI * pi.toNumber() + rad.toNumber());
+      data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
+      overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
+      return;
+    }
+    // csc：渐近线在 sin 零点，极小 +1 在 sin 极大，极大 −1 在 sin 极小
     data.domain = null;
-    data.range = IntervalSet.all();
-    data.parity = phasePiMultiple || phaseHalfPiOdd ? PARITY_ODD : PARITY_NEITHER;
-    overrides.range = 'y ∈ ℝ';
-    const asymptote: string = familyFrom(m, half.multiply(m).subtract(mPi), negMRad);
-    const zeroX: string = familyFrom(m, mPi.negate(), negMRad);
-    overrides.domain = 'x ≠ ' + asymptote + ', n₁ ∈ ℤ';
-    overrides.xIntercepts = ['x = ' + zeroX + ', n₁ ∈ ℤ'];
-    overrides.verticalAsymptotes = ['x = ' + asymptote + ', n₁ ∈ ℤ'];
-    overrides.inflections = ['(' + zeroX + ', 0), n₁ ∈ ℤ'];
-    overrides.minima = [];
-    overrides.maxima = [];
+    data.range = new IntervalSet([
+      new Interval(Number.NEGATIVE_INFINITY, -1, false, true),
+      new Interval(1, Number.POSITIVE_INFINITY, true, false),
+    ]);
+    overrides.range = 'y ∈ (-∞, -1] ∪ [1, ∞)';
+    overrides.domain = 'x ≠ ' + zeroX + ', n₁ ∈ ℤ';
+    overrides.verticalAsymptotes = ['x = ' + zeroX + ', n₁ ∈ ℤ'];
+    overrides.xIntercepts = [];
+    overrides.inflections = [];
+    overrides.minima = ['(' + maxX + ', 1), n₁ ∈ ℤ'];
+    overrides.maxima = ['(' + minX + ', −1), n₁ ∈ ℤ'];
+    const startX: string = familyIn(lambdaIsPi, m, pi, rad, two, Rational.zero());
+    const oneX: string = familyIn(lambdaIsPi, m, pi, rad, two, one);
+    const twoX: string = familyIn(lambdaIsPi, m, pi, rad, two, two);
     overrides.monotoneRows = [
-      new AnalysisGridRow('(' + familyFrom(m, half.multiply(m).negate().subtract(mPi), negMRad)
-        + ', ' + asymptote + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
+      new AnalysisGridRow('(' + startX + ', ' + maxX + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
+      new AnalysisGridRow('(' + maxX + ', ' + oneX + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
+      new AnalysisGridRow('(' + oneX + ', ' + minX + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
+      new AnalysisGridRow('(' + minX + ', ' + twoX + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
     ];
-    if (phaseHalfPiOdd) {
+    data.parity = phasePiMultiple ? PARITY_ODD
+      : phaseHalfPiOdd ? PARITY_EVEN : PARITY_NEITHER;
+    const sine: number = Math.sin(Math.PI * pi.toNumber() + rad.toNumber());
+    if (Math.abs(sine) < 1e-12) {
       data.yIntercept = null;
       overrides.yIntercepts = [];
     } else {
-      const value: number = Math.tan(Math.PI * pi.toNumber() + rad.toNumber());
-      data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
-      overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
+      data.yIntercept = 1 / sine;
+      overrides.yIntercepts = ['y = ' + formatTrigValue(data.yIntercept)];
     }
     return;
   }
 
-  data.domain = IntervalSet.all();
-  data.range = IntervalSet.closed(-1, 1);
-  overrides.domain = 'x ∈ ℝ';
-  overrides.range = 'y ∈ [-1, 1]';
-  overrides.verticalAsymptotes = [];
-
-  if (name === 'sin') {
-    const maximumX: string = familyFrom(twoM, half.multiply(m).subtract(mPi), negMRad);
-    const minimumX: string = familyFrom(twoM, new Rational(3n, 2n).multiply(m).subtract(mPi),
-      negMRad);
-    const minimumXPlus: string = familyFrom(twoM, new Rational(5n, 2n).multiply(m).subtract(mPi),
-      negMRad);
-    const zeroX: string = familyFrom(m, mPi.negate(), negMRad);
-    overrides.xIntercepts = ['x = ' + zeroX + ', n₁ ∈ ℤ'];
-    overrides.inflections = ['(' + zeroX + ', 0), n₁ ∈ ℤ'];
-    overrides.maxima = ['(' + maximumX + ', 1), n₁ ∈ ℤ'];
-    overrides.minima = ['(' + minimumX + ', −1), n₁ ∈ ℤ'];
+  if (name === 'cos' || name === 'sec') {
+    const zeroX: string = familyIn(lambdaIsPi, m, pi, rad, one, half);
+    const maxX: string = familyIn(lambdaIsPi, m, pi, rad, two, Rational.zero());
+    const minX: string = familyIn(lambdaIsPi, m, pi, rad, two, one);
+    if (name === 'cos') {
+      data.domain = IntervalSet.all();
+      data.range = IntervalSet.closed(-1, 1);
+      overrides.domain = 'x ∈ ℝ';
+      overrides.range = 'y ∈ [-1, 1]';
+      overrides.verticalAsymptotes = [];
+      overrides.xIntercepts = ['x = ' + zeroX + ', n₁ ∈ ℤ'];
+      overrides.inflections = ['(' + zeroX + ', 0), n₁ ∈ ℤ'];
+      overrides.maxima = ['(' + maxX + ', 1), n₁ ∈ ℤ'];
+      overrides.minima = ['(' + minX + ', −1), n₁ ∈ ℤ'];
+      const minXPlus: string = familyIn(lambdaIsPi, m, pi, rad, two, two);
+      overrides.monotoneRows = [
+        new AnalysisGridRow('(' + maxX + ', ' + minX + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
+        new AnalysisGridRow('(' + minX + ', ' + minXPlus + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
+      ];
+      data.parity = phasePiMultiple ? PARITY_EVEN
+        : phaseHalfPiOdd ? PARITY_ODD : PARITY_NEITHER;
+      const value: number = Math.cos(Math.PI * pi.toNumber() + rad.toNumber());
+      data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
+      overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
+      return;
+    }
+    // sec：渐近线在 cos 零点，极小 +1 在 cos 极大，极大 −1 在 cos 极小
+    data.domain = null;
+    data.range = new IntervalSet([
+      new Interval(Number.NEGATIVE_INFINITY, -1, false, true),
+      new Interval(1, Number.POSITIVE_INFINITY, true, false),
+    ]);
+    overrides.range = 'y ∈ (-∞, -1] ∪ [1, ∞)';
+    overrides.domain = 'x ≠ ' + zeroX + ', n₁ ∈ ℤ';
+    overrides.verticalAsymptotes = ['x = ' + zeroX + ', n₁ ∈ ℤ'];
+    overrides.xIntercepts = [];
+    overrides.inflections = [];
+    overrides.minima = ['(' + maxX + ', 1), n₁ ∈ ℤ'];
+    overrides.maxima = ['(' + minX + ', −1), n₁ ∈ ℤ'];
+    const oneX: string = familyIn(lambdaIsPi, m, pi, rad, two, one);
+    const threeHalfX: string = familyIn(lambdaIsPi, m, pi, rad, two, threeHalf);
+    const twoX: string = familyIn(lambdaIsPi, m, pi, rad, two, two);
     overrides.monotoneRows = [
-      new AnalysisGridRow('(' + maximumX + ', ' + minimumX + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
-      new AnalysisGridRow('(' + minimumX + ', ' + minimumXPlus + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
+      new AnalysisGridRow('(' + maxX + ', ' + zeroX + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
+      new AnalysisGridRow('(' + zeroX + ', ' + minX + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
+      new AnalysisGridRow('(' + minX + ', ' + threeHalfX + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
+      new AnalysisGridRow('(' + threeHalfX + ', ' + twoX + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
     ];
-    data.parity = phasePiMultiple ? PARITY_ODD
-      : phaseHalfPiOdd ? PARITY_EVEN : PARITY_NEITHER;
-    const value: number = Math.sin(Math.PI * pi.toNumber() + rad.toNumber());
-    data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
-    overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
+    data.parity = phasePiMultiple ? PARITY_EVEN
+      : phaseHalfPiOdd ? PARITY_ODD : PARITY_NEITHER;
+    const cosine: number = Math.cos(Math.PI * pi.toNumber() + rad.toNumber());
+    if (Math.abs(cosine) < 1e-12) {
+      data.yIntercept = null;
+      overrides.yIntercepts = [];
+    } else {
+      data.yIntercept = 1 / cosine;
+      overrides.yIntercepts = ['y = ' + formatTrigValue(data.yIntercept)];
+    }
     return;
   }
 
-  // cos
-  const maximumX: string = familyFrom(twoM, mPi.negate(), negMRad);
-  const minimumX: string = familyFrom(twoM, m.subtract(mPi), negMRad);
-  const minimumXPlus: string = familyFrom(twoM, m.add(m).subtract(mPi), negMRad);
-  const zeroX: string = familyFrom(m, half.multiply(m).subtract(mPi), negMRad);
+  // tan / cot
+  const isTan: boolean = name === 'tan';
+  data.domain = null;
+  data.range = IntervalSet.all();
+  data.parity = phasePiMultiple || phaseHalfPiOdd ? PARITY_ODD : PARITY_NEITHER;
+  overrides.range = 'y ∈ ℝ';
+  const asymptote: string = isTan
+    ? familyIn(lambdaIsPi, m, pi, rad, one, half)
+    : familyIn(lambdaIsPi, m, pi, rad, one, Rational.zero());
+  const zeroX: string = isTan
+    ? familyIn(lambdaIsPi, m, pi, rad, one, Rational.zero())
+    : familyIn(lambdaIsPi, m, pi, rad, one, half);
+  overrides.domain = 'x ≠ ' + asymptote + ', n₁ ∈ ℤ';
   overrides.xIntercepts = ['x = ' + zeroX + ', n₁ ∈ ℤ'];
+  overrides.verticalAsymptotes = ['x = ' + asymptote + ', n₁ ∈ ℤ'];
   overrides.inflections = ['(' + zeroX + ', 0), n₁ ∈ ℤ'];
-  overrides.maxima = ['(' + maximumX + ', 1), n₁ ∈ ℤ'];
-  overrides.minima = ['(' + minimumX + ', −1), n₁ ∈ ℤ'];
+  overrides.minima = [];
+  overrides.maxima = [];
+  const rowStart: string = isTan
+    ? familyIn(lambdaIsPi, m, pi, rad, one, half.negate())
+    : familyIn(lambdaIsPi, m, pi, rad, one, Rational.zero());
+  const rowEnd: string = isTan ? asymptote
+    : familyIn(lambdaIsPi, m, pi, rad, one, one);
   overrides.monotoneRows = [
-    new AnalysisGridRow('(' + maximumX + ', ' + minimumX + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
-    new AnalysisGridRow('(' + minimumX + ', ' + minimumXPlus + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
+    new AnalysisGridRow('(' + rowStart + ', ' + rowEnd + '), n₁ ∈ ℤ',
+      isTan ? MONOTONE_INCREASING : MONOTONE_DECREASING),
   ];
-  data.parity = phasePiMultiple ? PARITY_EVEN
-    : phaseHalfPiOdd ? PARITY_ODD : PARITY_NEITHER;
-  const value: number = Math.cos(Math.PI * pi.toNumber() + rad.toNumber());
-  data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
-  overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
+  if (isTan && phaseHalfPiOdd) {
+    data.yIntercept = null;
+    overrides.yIntercepts = [];
+  } else if (!isTan && phasePiMultiple) {
+    data.yIntercept = null;
+    overrides.yIntercepts = [];
+  } else {
+    const sine: number = Math.sin(Math.PI * pi.toNumber() + rad.toNumber());
+    if (isTan) {
+      const value: number = Math.tan(Math.PI * pi.toNumber() + rad.toNumber());
+      data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
+      overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
+    } else {
+      const cosine: number = Math.cos(Math.PI * pi.toNumber() + rad.toNumber());
+      const value: number = cosine / sine;
+      data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
+      overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
+    }
+  }
 }
 
 /** 三角函数解析式分析；不匹配返回 null */
@@ -956,19 +1102,21 @@ export function analyzeSimpleTrig(node: ExprNode): GraphAnalysisData | null {
   data.overrides = overrides;
 
   if (linear === null) {
-    if (name === 'sin' || name === 'cos' || name === 'tan') {
-      const general: GeneralLinear | null = parseGeneralLinear(node.argument);
-      if (general !== null) {
-        buildGeneralTrig(name, general.k, general.pi, general.rad, data, overrides);
+    const general: GeneralLinear | null = parseGeneralLinear(node.argument);
+    if (general !== null) {
+      buildGeneralTrig(name, general.lambdaIsPi, general.k, general.pi, general.rad,
+        data, overrides);
+      return data;
+    }
+    const affine = parseAffine(node.argument);
+    if (affine !== null) {
+      const slopeValue: number = affine.slope.toNumber();
+      if (isFinite(slopeValue) && slopeValue > 0 && slopeValue <= MAX_TRIG_SLOPE
+        && affine.slope.denominator <= 12n && affine.slope.numerator <= 144n
+        && validDualPhase(Rational.zero(), affine.offset)) {
+        buildGeneralTrig(name, false, affine.slope, Rational.zero(), affine.offset,
+          data, overrides);
         return data;
-      }
-      const affine = parseAffine(node.argument);
-      if (affine !== null) {
-        const slopeR: Rational | null = checkedRationalSlope(affine.slope);
-        if (slopeR !== null && validDualPhase(Rational.zero(), affine.offset)) {
-          buildGeneralTrig(name, slopeR, Rational.zero(), affine.offset, data, overrides);
-          return data;
-        }
       }
     }
     return null;

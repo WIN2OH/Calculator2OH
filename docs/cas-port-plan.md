@@ -369,7 +369,7 @@ export class GraphAnalysisResult {
 | M1-2 求导/极值/值域（首条切片） | 完成（有理函数） | `DerivativeAnalysis.ets`：f′ 分子实根 → 极值/单调区间，f″ 分子变号 → 拐点；值域由各单调支端点极限取并（含极点侧 ±∞、无穷远水平极限与开闭端），`x^3` 单调区间合并为 `(−∞, ∞) 上升`，`1/x` 值域为 `(−∞, 0) ∪ (0, ∞)` |
 | M1-1 化简（首条切片） | 完成 | `Simplifier.ets`：精确常量折叠、中性元素、多项式同类项合并、sin²+cos²=1、ln(exp(g))=g、sqrt(g²)=\|g\|；只做保定义域改写，`x/x`、`(x²-1)/(x-1)` 仍保留孔洞 |
 | M1-3 定义域（根式/对数/反三角） | 完成（首条切片） | `DomainAnalysis.ets` 收集分母 ≠0、偶次根 ≥0、ln/log >0、asin/acos ∈[-1,1]、acosh ≥1、atanh \|x\|<1、csch/coth ≠0；`sqrt(x)` → `[0, ∞)`，`ln(x)` → `(0, ∞)`；sec/csc/cot/asec/acsc 仍回退数值 |
-| 三角分析（sin/cos/tan/sec/csc/cot） | 完成（整数倍/裸 x/相位平移/有理斜率/弧度相位） | `TrigAnalysis.ets` + `AnalysisTextOverrides`：六个三角函数支持 `kx + φ`（k=1..12，φ 为精确 π 分数）；`sin/cos/tan` 还支持有理斜率（`0.5x`、`x/2`、`1.5x`）与双单位相位（π 分数与弧度常数混合，如 `sin(x+1)`、`sin(2x+3)`），零点/极值/拐点/单调区间给出 `x = πn₁ − 1`、`π(4n₁ + 1)/4 − 3/2` 等精确族文本；`sin/cos/tan` 与 `sec/csc/cot` 的周期族文本、周期条目与奇偶性 |
+| 三角分析（sin/cos/tan/sec/csc/cot） | 完成（整数倍/裸 x/相位平移/有理斜率/弧度相位/π 吸收斜率） | `TrigAnalysis.ets` + `AnalysisTextOverrides`：六个三角函数支持 `kx + φ`（k=1..12，φ 为精确 π 分数）、有理斜率（`0.5x`、`x/2`、`1.5x`）、双单位相位（π 分数与弧度常数混合，如 `sin(x+1)`、`sin(2x+3)`）以及 π 吸收斜率（`sin(πx)`、`sin(πx/2)`、`sin(2πx)`，族文本落入纯数字空间：零点 `x = n₁`、极大 `(2n₁ + 1/2, 1)`、周期 `2`，与原版一致）；sec/csc/cot 的渐近线/极值/单调区间同样按广义参数给出；相位 ≥ π 的极值翻转 bug 已修复（mod 2π 归一） |
 | 初等函数分析（sqrt/ln/log/exp/abs） | 完成（裸 x 与 x+c） | `ElementaryAnalysis.ets`：`sqrt(x+1)` 定义域 `x ≥ -1`、值域 `y ≥ 0`、零点/极小值 `(-1,0)`；`ln(x-1)` 定义域 `x > 1`、垂直渐近线 `x = 1`；`exp(x+1)`、`abs(x-2)` 同样走符号路径 |
 | 二次参数 `ln/log/exp` | 完成 | `LogExpAnalysis.ets`：按判别式/顶点给出定义域、值域、零点、极值、垂直/水平渐近线、奇偶性与单调区间；`ln(x²+1)` → 定义域 ℝ、值域 `y ≥ 0`、极小 `(0,0)`；`ln(1-x²)` → 定义域 `[-1,1]`、值域 `(-∞,0]`、极大 `(0,0)`；`exp(x²)` → 值域 `[1,∞)`，`exp(-x²)` → 值域 `(0,1]`、水平渐近线 `y=0` |
 | 反三角/双曲/反双曲（裸 x 与 x+c） | 完成 | `InverseAnalysis.ets`：18 个函数（asin/acos/atan/asec/acsc/acot、sinh/cosh/tanh/sech/csch/coth、asinh/acosh/atanh/asech/acsch/acoth）支持裸 x 与 `x+c`；平移时定义域、零点、极值、拐点、垂直渐近线与单调区间整体平移，值域不变 |
@@ -444,7 +444,7 @@ export class GraphAnalysisResult {
 ## 10. 建议的下一步（可直接开工）
 
 0. 基线已合入精度对齐分支（`cf21124`）：`Decimal.ets`、15 位显示策略与 `ProgrammerEngine` 的 BigInt 可直接复用；先跑 `lint + build` 锁住基线。
-1. ✅ 已完成 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets`，`node HomoCalc/tools/run-tests.mjs` 当时 173/173（当前 338/338）。
+1. ✅ 已完成 `model/cas/` 骨架：`Types.ets`、`Rational.ets`、`IntervalSet.ets`，`node HomoCalc/tools/run-tests.mjs` 当时 173/173（当前 345/345）。
 2. ✅ 已完成解析器与求值器：`Ast.ets`、`Parser.ets`、`Evaluator.ets`；`FunctionPlotterEngine` 同步支持 sec/csc/cot、反三角、双曲，图形键盘不再插入无法解析的表达式。
 3. ✅ 已完成 provider 抽象：`AnalysisProvider.ets` + `NumericAnalysisProvider.ets` + `pages/AnalysisPresenter.ets`，`GraphingView` 已切换到统一接口且面板输出不变（M0-6）。
 4. ✅ 已完成格式化复用（M0-7）：`model/cas/Format.ets` 统一数值文本规则，`CalculatorEngine` 与 `AnalysisPresenter` 复用 `Decimal` 的 15 位显示策略；面板采样值用 6 位有效数字并保留近零吸附。

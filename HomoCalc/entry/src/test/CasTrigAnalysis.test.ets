@@ -354,5 +354,128 @@ export default function casTrigAnalysisTest() {
       expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
         .assertEqual('(π(4n₁ + 1)/2, −1), n₁ ∈ ℤ');
     });
+
+    it('analyzes sin(πx) with an absorbed π slope', 0, () => {
+      const data = provider.analyze('sin(πx)', new AnalysisOptions());
+      expect(data.parity).assertEqual('odd');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = n₁, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2n₁ + 1/2, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(2n₁ + 3/2, −1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.inflections === null ? '' : overrides.inflections[0])
+        .assertEqual('(n₁, 0), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2');
+      expect(data.yIntercept === null ? 1 : data.yIntercept).assertEqual(0);
+    });
+
+    it('analyzes sin(πx/2) and sin(2πx) with absorbed π slopes', 0, () => {
+      const half = provider.analyze('sin(πx/2)', new AnalysisOptions());
+      const halfOverrides = half.overrides;
+      expect(halfOverrides === null ? '' : halfOverrides.xIntercepts === null ? ''
+        : halfOverrides.xIntercepts[0]).assertEqual('x = 2n₁, n₁ ∈ ℤ');
+      expect(halfOverrides === null ? '' : halfOverrides.maxima === null ? ''
+        : halfOverrides.maxima[0]).assertEqual('(4n₁ + 1, 1), n₁ ∈ ℤ');
+      expect(halfOverrides === null ? '' : halfOverrides.periodicity).assertEqual('4');
+
+      const double = provider.analyze('sin(2πx)', new AnalysisOptions());
+      const doubleOverrides = double.overrides;
+      expect(doubleOverrides === null ? '' : doubleOverrides.xIntercepts === null ? ''
+        : doubleOverrides.xIntercepts[0]).assertEqual('x = n₁/2, n₁ ∈ ℤ');
+      expect(doubleOverrides === null ? '' : doubleOverrides.maxima === null ? ''
+        : doubleOverrides.maxima[0]).assertEqual('(n₁ + 1/4, 1), n₁ ∈ ℤ');
+      expect(doubleOverrides === null ? '' : doubleOverrides.periodicity).assertEqual('1');
+    });
+
+    it('analyzes sin(πx + π/2) as an even shifted family', 0, () => {
+      const data = provider.analyze('sin(πx + π/2)', new AnalysisOptions());
+      expect(data.parity).assertEqual('even');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = n₁ − 1/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2n₁, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2');
+    });
+
+    it('analyzes cos(πx) and tan(πx) with absorbed π slopes', 0, () => {
+      const cosine = provider.analyze('cos(πx)', new AnalysisOptions());
+      expect(cosine.parity).assertEqual('even');
+      const cosOverrides = cosine.overrides;
+      expect(cosOverrides === null ? '' : cosOverrides.xIntercepts === null ? ''
+        : cosOverrides.xIntercepts[0]).assertEqual('x = n₁ + 1/2, n₁ ∈ ℤ');
+      expect(cosOverrides === null ? '' : cosOverrides.maxima === null ? ''
+        : cosOverrides.maxima[0]).assertEqual('(2n₁, 1), n₁ ∈ ℤ');
+      expect(cosOverrides === null ? '' : cosOverrides.periodicity).assertEqual('2');
+
+      const tangent = provider.analyze('tan(πx)', new AnalysisOptions());
+      expect(tangent.parity).assertEqual('odd');
+      const tanOverrides = tangent.overrides;
+      expect(tanOverrides === null ? '' : tanOverrides.domain)
+        .assertEqual('x ≠ n₁ + 1/2, n₁ ∈ ℤ');
+      expect(tanOverrides === null ? '' : tanOverrides.xIntercepts === null ? ''
+        : tanOverrides.xIntercepts[0]).assertEqual('x = n₁, n₁ ∈ ℤ');
+      expect(tanOverrides === null ? '' : tanOverrides.periodicity).assertEqual('1');
+    });
+
+    it('analyzes sec(πx) with absorbed π slope', 0, () => {
+      const data = provider.analyze('sec(πx)', new AnalysisOptions());
+      expect(data.parity).assertEqual('even');
+      expect(data.domain === null).assertTrue();
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.domain)
+        .assertEqual('x ≠ n₁ + 1/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(2n₁, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2n₁ + 1, −1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2');
+      expect(data.yIntercept === null ? 0 : data.yIntercept).assertEqual(1);
+      expect(overrides === null || overrides.monotoneRows === null ? -1 : overrides.monotoneRows.length)
+        .assertEqual(4);
+    });
+
+    it('analyzes csc(πx) and csc(x + 1)', 0, () => {
+      const piSlope = provider.analyze('csc(πx)', new AnalysisOptions());
+      expect(piSlope.parity).assertEqual('odd');
+      expect(piSlope.yIntercept === null).assertTrue();
+      const piOverrides = piSlope.overrides;
+      expect(piOverrides === null ? '' : piOverrides.domain).assertEqual('x ≠ n₁, n₁ ∈ ℤ');
+      expect(piOverrides === null ? '' : piOverrides.minima === null ? '' : piOverrides.minima[0])
+        .assertEqual('(2n₁ + 1/2, 1), n₁ ∈ ℤ');
+      expect(piOverrides === null ? '' : piOverrides.maxima === null ? '' : piOverrides.maxima[0])
+        .assertEqual('(2n₁ + 3/2, −1), n₁ ∈ ℤ');
+      expect(piOverrides === null ? '' : piOverrides.periodicity).assertEqual('2');
+
+      const shifted = provider.analyze('csc(x + 1)', new AnalysisOptions());
+      expect(shifted.parity).assertEqual('neither');
+      const shiftedOverrides = shifted.overrides;
+      expect(shiftedOverrides === null ? '' : shiftedOverrides.domain)
+        .assertEqual('x ≠ πn₁ − 1, n₁ ∈ ℤ');
+      expect(shiftedOverrides === null ? '' : shiftedOverrides.minima === null ? ''
+        : shiftedOverrides.minima[0]).assertEqual('(π(4n₁ + 1)/2 − 1, 1), n₁ ∈ ℤ');
+      expect(shiftedOverrides === null ? '' : shiftedOverrides.maxima === null ? ''
+        : shiftedOverrides.maxima[0]).assertEqual('(π(4n₁ + 3)/2 − 1, −1), n₁ ∈ ℤ');
+      expect(shiftedOverrides === null ? '' : shiftedOverrides.periodicity).assertEqual('2π');
+      expect(shifted.yIntercept === null ? 0
+        : closeTo(shifted.yIntercept, 1 / Math.sin(1), 1e-9)).assertTrue();
+    });
+
+    it('analyzes cot(πx) with absorbed π slope', 0, () => {
+      const data = provider.analyze('cot(πx)', new AnalysisOptions());
+      expect(data.parity).assertEqual('odd');
+      expect(data.yIntercept === null).assertTrue();
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.domain).assertEqual('x ≠ n₁, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = n₁ + 1/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.inflections === null ? '' : overrides.inflections[0])
+        .assertEqual('(n₁ + 1/2, 0), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('1');
+      expect(overrides === null || overrides.monotoneRows === null ? ''
+        : overrides.monotoneRows[0].direction).assertEqual(MONOTONE_DECREASING);
+    });
   });
 }
