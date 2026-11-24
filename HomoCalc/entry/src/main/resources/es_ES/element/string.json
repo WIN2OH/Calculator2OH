@@ -372,10 +372,6 @@
     {"name": "currency_refresh", "value": "Actualizar tipos"},
     {"name": "currency_refresh_ok", "value": "Tipos actualizados"},
     {"name": "currency_refresh_fail", "value": "Error al actualizar los tipos"},
-    {"name": "settings_rate_source", "value": "Fuente de tipos de cambio"},
-    {"name": "settings_rate_source_desc", "value": "Personaliza la URL de datos de tipos de cambio"},
-    {"name": "settings_rate_source_save", "value": "Guardar"},
-    {"name": "settings_rate_source_reset", "value": "Restablecer"},
     {"name": "currency_data_charges", "value": "Pueden aplicarse cargos de datos."}
   ]
 }

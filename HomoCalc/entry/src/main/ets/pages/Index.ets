@@ -125,8 +125,7 @@ struct Index {
   @State unitInput: string = '0';
   @State unitOutput: string = '0';
   @State unitSuggested: UnitSuggestion[] = [];
-  /** 货币：自定义汇率更新源 URL（设置页可改）与刷新状态 */
-  @State currencyRateSource: string = DEFAULT_RATE_SOURCE_URL;
+  /** 货币：在线刷新状态（汇率源固定为 CurrencyRateService 的默认地址） */
   @State currencyRefreshing: boolean = false;
   @State showUnitFromPicker: boolean = false;
   @State showUnitToPicker: boolean = false;
@@ -212,8 +211,7 @@ struct Index {
       this.appTheme = settings.theme;
       this.applyColorMode(settings.theme);
 
-      // 货币汇率：读取自定义更新源与上次在线缓存
-      this.currencyRateSource = settings.rateSource;
+      // 货币汇率：读取上次在线缓存
       if (settings.rateCacheJson.length > 0 && settings.rateCacheUpdatedAt.length > 0) {
         this.currencyEngine.applyRatesFromJson(settings.rateCacheJson, settings.rateCacheUpdatedAt);
         this.syncCurrencyState();
@@ -1499,25 +1497,12 @@ struct Index {
     this.isRateOld = this.currencyEngine.isRateOlderThanWeek();
   }
 
-  /** 设置页：更新自定义汇率源 URL 并持久化 */
-  private handleRateSourceChange(url: string): void {
-    const trimmed = url.trim();
-    if (this.currencyRateSource === trimmed) return;
-    this.currencyRateSource = trimmed;
-    try {
-      const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      AppPreferences.saveRateSource(ctx, trimmed);
-    } catch (err) {
-      console.error(`Failed to save rate source: ${err}`);
-    }
-  }
-
-  /** 货币：按当前更新源拉取在线汇率，成功后应用、缓存并重算 */
+  /** 货币：拉取在线汇率（固定默认源），成功后应用、缓存并重算 */
   private async refreshCurrencyRates(): Promise<void> {
     if (this.currencyRefreshing) return;
     this.currencyRefreshing = true;
     try {
-      const result = await fetchRatesFrom(this.currencyRateSource.trim().length > 0 ? this.currencyRateSource : DEFAULT_RATE_SOURCE_URL);
+      const result = await fetchRatesFrom(DEFAULT_RATE_SOURCE_URL);
       const mgr = getContext(this).resourceManager;
       if (result.ok && result.rates !== null) {
         this.currencyEngine.applyRates(result.rates, result.updatedAt);

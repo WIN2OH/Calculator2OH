@@ -372,10 +372,6 @@
     {"name": "currency_refresh", "value": "Wechselkurse aktualisieren"},
     {"name": "currency_refresh_ok", "value": "Kurse aktualisiert"},
     {"name": "currency_refresh_fail", "value": "Kurse konnten nicht aktualisiert werden"},
-    {"name": "settings_rate_source", "value": "Wechselkursquelle"},
-    {"name": "settings_rate_source_desc", "value": "URL der Online-Wechselkursdaten anpassen"},
-    {"name": "settings_rate_source_save", "value": "Speichern"},
-    {"name": "settings_rate_source_reset", "value": "Zurücksetzen"},
     {"name": "currency_data_charges", "value": "Es können Datenkosten anfallen."}
   ]
 }

@@ -1,12 +1,10 @@
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
-import { DEFAULT_RATE_SOURCE_URL } from '../utils/CurrencyRateService';
 
 /** Preferences 存储名与键名：主题、货币汇率缓存、页面恢复 */
 const THEME_PREFS_NAME = 'app_settings';
 const KEY_THEME = 'app_theme';
-// 货币汇率：自定义更新源 URL 与上次在线结果的缓存
-const KEY_RATE_SOURCE = 'currency_rate_source';
+// 货币汇率：上次在线结果的缓存
 const KEY_RATE_CACHE = 'currency_rates_cache';
 const KEY_RATE_UPDATED = 'currency_rates_updated';
 // 页面恢复：上次所在模式 + 转换器类别 + 货币币种对（对齐原版退出重开回到上次页面）
@@ -15,10 +13,9 @@ const KEY_LAST_UNIT_CATEGORY = 'last_unit_category';
 const KEY_LAST_CURRENCY_FROM = 'last_currency_from';
 const KEY_LAST_CURRENCY_TO = 'last_currency_to';
 
-/** 启动设置载入结果：主题稳定 key + 汇率源/缓存原始值 */
+/** 启动设置载入结果：主题稳定 key + 汇率缓存原始值 */
 export class AppSettingsData {
   theme: string = 'system';
-  rateSource: string = DEFAULT_RATE_SOURCE_URL;
   rateCacheJson: string = '';
   rateCacheUpdatedAt: string = '';
 }
@@ -53,7 +50,7 @@ export class AppPreferences {
     return value;
   }
 
-  /** 读取主题（含旧值迁移回写）与货币汇率自定义源/上次在线缓存 */
+  /** 读取主题（含旧值迁移回写）与货币汇率上次在线缓存 */
   static async loadSettings(ctx: common.UIAbilityContext): Promise<AppSettingsData> {
     const prefs = await preferences.getPreferences(ctx, THEME_PREFS_NAME);
     const rawTheme = await prefs.get(KEY_THEME, 'system') as string;
@@ -65,7 +62,6 @@ export class AppPreferences {
     }
     const data = new AppSettingsData();
     data.theme = theme;
-    data.rateSource = await prefs.get(KEY_RATE_SOURCE, DEFAULT_RATE_SOURCE_URL) as string;
     data.rateCacheJson = await prefs.get(KEY_RATE_CACHE, '') as string;
     data.rateCacheUpdatedAt = await prefs.get(KEY_RATE_UPDATED, '') as string;
     return data;
@@ -75,13 +71,6 @@ export class AppPreferences {
   static async saveTheme(ctx: common.UIAbilityContext, theme: string): Promise<void> {
     const prefs = await preferences.getPreferences(ctx, THEME_PREFS_NAME);
     await prefs.put(KEY_THEME, theme);
-    await prefs.flush();
-  }
-
-  /** 保存货币自定义汇率更新源 URL（设置页可改） */
-  static async saveRateSource(ctx: common.UIAbilityContext, sourceUrl: string): Promise<void> {
-    const prefs = await preferences.getPreferences(ctx, THEME_PREFS_NAME);
-    await prefs.put(KEY_RATE_SOURCE, sourceUrl);
     await prefs.flush();
   }
 

@@ -372,10 +372,6 @@
     {"name": "currency_refresh", "value": "환율 업데이트"},
     {"name": "currency_refresh_ok", "value": "환율이 업데이트되었습니다"},
     {"name": "currency_refresh_fail", "value": "환율 업데이트 실패"},
-    {"name": "settings_rate_source", "value": "환율 업데이트 소스"},
-    {"name": "settings_rate_source_desc", "value": "온라인 환율 데이터 URL 사용자 지정"},
-    {"name": "settings_rate_source_save", "value": "저장"},
-    {"name": "settings_rate_source_reset", "value": "기본값으로 초기화"},
     {"name": "currency_data_charges", "value": "데이터 요금이 부과될 수 있습니다."}
   ]
 }

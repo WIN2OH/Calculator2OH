@@ -151,7 +151,7 @@ bump app.json5 → devecocli check lint + devecocli build → commit & push main
 
 ## 已知差异与限制
 
-- 货币模式内置静态汇率快照，支持在线更新：汇率信息行有刷新按钮（`ohos.permission.INTERNET`），默认源 `https://open.er-api.com/v6/latest/USD`，可在设置的「汇率更新源」中自定义返回 USD 基准汇率 JSON 的地址；上次结果会缓存并在重启后恢复，未更新前界面标注数据时效。
+- 货币模式内置静态汇率快照，支持在线更新：汇率信息行有刷新按钮（`ohos.permission.INTERNET`），固定使用 `https://open.er-api.com/v6/latest/USD` 作为 USD 基准汇率源；上次结果会缓存并在重启后恢复，未更新前界面标注数据时效。
 - 绘图模式覆盖常用函数与不等式、最近点追踪，尚未达到 Windows 版 GraphControl 的全部交互（如完整参数化方程）。
 - 绘图页在 2in1 上默认沿用桌面端的 hover 方程行操作按钮；未检测到鼠标/触控板，或本次应用会话内使用过触摸后，操作按钮改为常驻，直到应用重启重新判断，避免只能悬停才能打开函数分析。
 - 函数分析面板的文案与版式对齐 Windows 原版 `KeyGraphFeaturesPanel.xaml`（返回按钮 + 公式、20 号标题、12 号次要标题 + 14 号结果值、单调区间网格）；有理函数（多项式、分式、整数次幂）的定义域/零点/奇偶性/渐近线/极值/拐点/单调区间已符号化精确求解，二次根式与三次至四十次根式、二次参数的 `ln/log/exp`、反三角/双曲/反双曲函数的裸 x 与 `x+c` 形式，以及一般复合表达式的结构奇偶性也已精确求解；`sin/cos/tan/sec/csc/cot(kx+φ)`（φ 为 π 的精确分数）按相位平移给出周期族结果，其余表达式仍由数值采样估算，不保证与 Windows 完全一致。水平渐近线与有理函数值域端点由 `model/cas/Limit.ets` 极限引擎统一给出；该引擎覆盖有理函数、常见初等函数与复合形式（如 `x·e^{-x}`、`sin(x)/x`、`1/(1+e^{-x})`），未覆盖形式显式返回未知，不用采样冒充极限结论。符号化改造路线见 [`docs/cas-port-plan.md`](docs/cas-port-plan.md)。

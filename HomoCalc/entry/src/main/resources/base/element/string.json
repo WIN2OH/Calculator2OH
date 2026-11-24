@@ -372,10 +372,6 @@
     {"name": "currency_refresh", "value": "更新汇率"},
     {"name": "currency_refresh_ok", "value": "汇率已更新"},
     {"name": "currency_refresh_fail", "value": "汇率更新失败"},
-    {"name": "settings_rate_source", "value": "汇率更新源"},
-    {"name": "settings_rate_source_desc", "value": "自定义货币汇率在线数据地址，返回以 USD 为基准的汇率 JSON"},
-    {"name": "settings_rate_source_save", "value": "保存"},
-    {"name": "settings_rate_source_reset", "value": "恢复默认"},
     {"name": "currency_data_charges", "value": "可能会收取数据费用。"}
   ]
 }
