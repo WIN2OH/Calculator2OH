@@ -184,5 +184,44 @@ export default function casCompositeLogExpTest() {
         : overrides.verticalAsymptotes[0]).assertEqual('x = 2πn₁, n₁ ∈ ℤ');
       expect(overrides === null ? '' : overrides.periodicity).assertEqual('4π');
     });
+
+    it('analyzes ln(sin(2x + 1)) with an inner radian phase', 0, () => {
+      const data = provider.analyze('ln(sin(2x + 1))', new AnalysisOptions());
+      expect(data.parity).assertEqual(PARITY_NEITHER);
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.domain)
+        .assertEqual('πn₁ − 1/2 < x < π(2n₁ + 1)/2 − 1/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = π(4n₁ + 1)/4 − 1/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π(4n₁ + 1)/4 − 1/2, 0), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.verticalAsymptotes === null ? ''
+        : overrides.verticalAsymptotes[0]).assertEqual('x = πn₁/2 − 1/2, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('π');
+      expect(data.yIntercept === null ? -1
+        : closeTo(data.yIntercept, Math.log(Math.sin(1)), 1e-9)).assertTrue();
+    });
+
+    it('analyzes exp(sin(2x + 1)) with an inner radian phase', 0, () => {
+      const data = provider.analyze('exp(sin(2x + 1))', new AnalysisOptions());
+      expect(data.parity).assertEqual(PARITY_NEITHER);
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('π');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π(4n₁ + 1)/4 − 1/2, e), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.minima === null ? '' : overrides.minima[0])
+        .assertEqual('(π(4n₁ + 3)/4 − 1/2, 1/e), n₁ ∈ ℤ');
+      expect(data.yIntercept === null ? -1
+        : closeTo(data.yIntercept, Math.exp(Math.sin(1)), 1e-9)).assertTrue();
+    });
+
+    it('analyzes ln(cos(2x - 1)) with an inner radian phase', 0, () => {
+      const data = provider.analyze('ln(cos(2x - 1))', new AnalysisOptions());
+      expect(data.parity).assertEqual(PARITY_NEITHER);
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('π');
+      expect(data.yIntercept === null ? -1
+        : closeTo(data.yIntercept, Math.log(Math.cos(1)), 1e-9)).assertTrue();
+    });
   });
 }

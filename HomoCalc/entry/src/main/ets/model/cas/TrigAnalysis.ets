@@ -643,7 +643,7 @@ function buildPhaseShifted(name: string, slope: number, phase: Rational,
 
 /** 双单位常数相位：φ = π·pi + rad */
 /** 双单位标量：值 = unit·(π·pi + rad)；unit 为 1、e 或 √n（基础无理数） */
-class DualPhase {
+export class DualPhase {
   readonly unitKind: string;
   readonly unitIndex: number;
   readonly pi: Rational;
@@ -757,7 +757,8 @@ function termText(hasPi: boolean, unitKind: string, unitIndex: number,
   if (!isFinite(cNum) || !isFinite(cDen)) {
     return '';
   }
-  if (cNum !== 1 || (!hasPi && unitKind === 'none' && !hasN)) {
+  const numWouldBeEmpty: boolean = !hasPi && unitKind !== 'sqrt' && !hasN;
+  if (cNum !== 1 || numWouldBeEmpty) {
     numParts.push(cNum.toString());
   }
   if (hasPi) {
@@ -806,7 +807,7 @@ function plainFamilyFrom(coeff: Rational, offset: Rational): string {
 /**
  * θ 空间族 θ = coeffTheta·n₁ + offsetTheta 映射到 x = (θ − φ)/(unit·λ·K)：
  * unit = 1 → λ=1 走 familyFrom（π 族 + 弧度偏移）、λ=π 走 plainFamilyFrom；
- * unit = e/√n → 上游已要求 R = 0，文本带单位分母（e）或分子（√n）。
+ * unit = e/√n → λ=π 要求 R = 0（上游保证）；λ=1 时弧度偏移 −R/(unit·K) 作为无 π 的第三项。
  */
 function familyIn(lambdaIsPi: boolean, unitKind: string, unitIndex: number, m: Rational,
   pi: Rational, rad: Rational, coeffTheta: Rational, offsetTheta: Rational): string {
@@ -823,6 +824,11 @@ function familyIn(lambdaIsPi: boolean, unitKind: string, unitIndex: number, m: R
   if (!b.isZero()) {
     text += b.numerator < 0n ? ' − ' : ' + ';
     text += termText(hasPi, unitKind, unitIndex, b.abs(), false);
+  }
+  const radTerm: Rational = rad.multiply(m);
+  if (!radTerm.isZero()) {
+    text += radTerm.numerator < 0n ? ' + ' : ' − ';
+    text += termText(false, unitKind, unitIndex, radTerm.abs(), false);
   }
   return text;
 }
@@ -892,8 +898,8 @@ function kxDualPart(node: ExprNode): DualPhase | null {
   return null;
 }
 
-/** 常数表达式 → 双单位相位（π 倍数部分 + 弧度部分） */
-function dualPhaseOf(node: ExprNode): DualPhase | null {
+/** 常数表达式 → 双单位标量（π 倍数部分 + 弧度部分 + e/√n 单位；供复合模块复用） */
+export function dualPhaseOf(node: ExprNode): DualPhase | null {
   if (node instanceof ConstantNode) {
     if (node.name === 'pi') {
       return new DualPhase('none', 0, Rational.one(), Rational.zero());
@@ -988,11 +994,20 @@ function validPhase(phase: DualPhase): boolean {
     && Math.abs(phase.rad.toNumber()) <= 1000000 && phase.rad.denominator <= 1000n;
 }
 
+/** π 吸收斜率（λ=π）+ e/√n 单位时相位不得含弧度部分（否则族文本出现 1/π） */
+function generalLinearFrom(lambdaIsPi: boolean, unitKind: string, unitIndex: number,
+  k: Rational, pi: Rational, rad: Rational): GeneralLinear | null {
+  if (lambdaIsPi && unitKind !== 'none' && !rad.isZero()) {
+    return null;
+  }
+  return new GeneralLinear(lambdaIsPi, unitKind, unitIndex, k, pi, rad);
+}
+
 /** 解析 k·x + φ 的广义形式（斜率可为 π 倍数/有理数/e/√n 倍；相位无单位） */
 function parseGeneralLinear(node: ExprNode): GeneralLinear | null {
   const direct: DualPhase | null = kxDualPart(node);
   if (direct !== null && validSlopeDual(direct)) {
-    return new GeneralLinear(!direct.pi.isZero(), direct.unitKind, direct.unitIndex,
+    return generalLinearFrom(!direct.pi.isZero(), direct.unitKind, direct.unitIndex,
       direct.pi.isZero() ? direct.rad : direct.pi, Rational.zero(), Rational.zero());
   }
   if (node instanceof BinaryNode && (node.operator === '+' || node.operator === '-')) {
@@ -1002,7 +1017,7 @@ function parseGeneralLinear(node: ExprNode): GeneralLinear | null {
       if (phase !== null && validPhase(phase)) {
         const phasePi: Rational = node.operator === '+' ? phase.pi : phase.pi.negate();
         const phaseRad: Rational = node.operator === '+' ? phase.rad : phase.rad.negate();
-        return new GeneralLinear(!leftK.pi.isZero(), leftK.unitKind, leftK.unitIndex,
+        return generalLinearFrom(!leftK.pi.isZero(), leftK.unitKind, leftK.unitIndex,
           leftK.pi.isZero() ? leftK.rad : leftK.pi, phasePi, phaseRad);
       }
     }
@@ -1011,7 +1026,7 @@ function parseGeneralLinear(node: ExprNode): GeneralLinear | null {
       if (rightK !== null && validSlopeDual(rightK)) {
         const phase: DualPhase | null = dualPhaseOf(node.left);
         if (phase !== null && validPhase(phase)) {
-          return new GeneralLinear(!rightK.pi.isZero(), rightK.unitKind, rightK.unitIndex,
+          return generalLinearFrom(!rightK.pi.isZero(), rightK.unitKind, rightK.unitIndex,
             rightK.pi.isZero() ? rightK.rad : rightK.pi, phase.pi, phase.rad);
         }
       }

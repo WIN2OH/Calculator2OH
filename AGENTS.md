@@ -63,7 +63,7 @@ Implemented:
   `ElementaryAnalysis` covers sqrt/ln/log/exp/abs for kx+c, `LogExpAnalysis` handles
   quadratic arguments of ln/log/exp, `HighDegreeLogExpAnalysis` handles degree 3–40 polynomial
   arguments, `CompositeLogExpAnalysis` covers ln/log/exp of abs(kx+c) and ln/log/exp of
-  sin(kx)/cos(kx) with rational inner slopes (e.g. ln(sin(2x))),
+  sin(kx)/cos(kx) with rational inner slopes and radian phases (e.g. ln(sin(2x + 1))),
   `InverseAnalysis` covers inverse trig, hyperbolic and
   inverse-hyperbolic functions with bare x or x+c, `RadicalAnalysis` covers sqrt(ax²+bx+c),
   `HigherRadicalAnalysis` covers sqrt of degree 3–40 polynomials, and `ParityAnalysis` derives
@@ -84,7 +84,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 33 suites, 352 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 33 suites, 358 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -94,7 +94,7 @@ inverse trig/hyperbolic
 functions with x+c, structural parity for general expressions,
 and all six trig functions with rational k (0 < k ≤ 12), dual-unit phases (π-fraction and
 radian constants), and π-absorbed slopes (sin(πx) style); general nested
-compositions (e.g. exp(sin x + 1), ln(sin(2x) + 1)) still fall back to sampling. The shared
+compositions (e.g. exp(sin x + 1), ln(sin(2x) + √2)) still fall back to sampling. The shared
 `model/cas/Limit.ets` engine proves limits for rational functions, elementary functions and common
 composites (exp/ln/sqrt, exponential decay × polynomial, log/polynomial, exp/polynomial), returns
 `unknown` for uncovered forms instead of sampling, and backs horizontal asymptotes plus the rational

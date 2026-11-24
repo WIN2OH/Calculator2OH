@@ -514,5 +514,37 @@ export default function casTrigAnalysisTest() {
       expect(overrides === null ? '' : overrides.periodicity).assertEqual('2π√5/5');
       expect(data.parity).assertEqual('odd');
     });
+
+    it('analyzes sin(ex + 1) with e slope and radian phase', 0, () => {
+      const data = provider.analyze('sin(e*x + 1)', new AnalysisOptions());
+      expect(data.parity).assertEqual('neither');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = πn₁/e − 1/e, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(2πn₁/e + π/(2e) − 1/e, 1), n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2π/e');
+      expect(data.yIntercept === null ? 1 : closeTo(data.yIntercept, Math.sin(1), 1e-9))
+        .assertTrue();
+    });
+
+    it('analyzes sin(√5x + 1) with sqrt slope and radian phase', 0, () => {
+      const data = provider.analyze('sin(√5*x + 1)', new AnalysisOptions());
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = π√5n₁/5 − √5/5, n₁ ∈ ℤ');
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('2π√5/5');
+      expect(data.parity).assertEqual('neither');
+    });
+
+    it('analyzes tan(ex + 1) with e slope and radian phase', 0, () => {
+      const data = provider.analyze('tan(e*x + 1)', new AnalysisOptions());
+      expect(data.parity).assertEqual('neither');
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.domain)
+        .assertEqual('x ≠ πn₁/e + π/(2e) − 1/e, n₁ ∈ ℤ');
+      expect(data.yIntercept === null ? 1 : closeTo(data.yIntercept, Math.tan(1), 1e-9))
+        .assertTrue();
+    });
   });
 }
