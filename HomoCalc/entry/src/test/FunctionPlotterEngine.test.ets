@@ -256,5 +256,30 @@ export default function functionPlotterEngineTest() {
       expect(Math.abs(engine.evaluateAt(0)) < 1e-9).assertTrue();
       expect(engine.parseExpression('ln⁻¹(x)')).assertFalse();
     });
+
+    it('accepts power-written trig forms sin^2(x) and sin²(x)', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('sin^2(x)')).assertTrue();
+      expect(Math.abs(engine.evaluateAt(Math.PI / 2) - 1) < 1e-9).assertTrue();
+      expect(Math.abs(engine.evaluateAt(0)) < 1e-9).assertTrue();
+      expect(engine.parseExpression('sin²(x) + 0')).assertTrue();
+      expect(Math.abs(engine.evaluateAt(Math.PI / 2) - 1) < 1e-9).assertTrue();
+      expect(engine.parseExpression('cos³(x)')).assertTrue();
+      expect(Math.abs(engine.evaluateAt(0) - 1) < 1e-9).assertTrue();
+      // 与括号写法等价
+      const squared = new FunctionPlotterEngine();
+      expect(squared.parseExpression('(sin(x))^2')).assertTrue();
+      expect(Math.abs(squared.evaluateAt(1) - Math.pow(Math.sin(1), 2)) < 1e-9).assertTrue();
+      expect(engine.parseExpression('sin^2(x)')).assertTrue();
+      expect(Math.abs(engine.evaluateAt(1) - squared.evaluateAt(1)) < 1e-9).assertTrue();
+    });
+
+    it('treats superscript digits as powers for variables and numbers', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('x²')).assertTrue();
+      expect(engine.evaluateAt(3)).assertEqual(9);
+      expect(engine.parseExpression('2²')).assertTrue();
+      expect(engine.evaluateAt(0)).assertEqual(4);
+    });
   });
 }

@@ -41,6 +41,9 @@ const SUPPORTED_FUNCTIONS: string[] = [
   'ln', 'log', 'sqrt', 'abs', 'exp', 'floor', 'ceil', 'round', 'sign',
 ];
 
+/** 上标数字表：索引即数值，用于 x² / sin²(x) 这类写法（与 CAS 解析器一致） */
+const SUPERSCRIPT_DIGITS: string = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+
 export class FunctionPlotterEngine {
   private expression: string = '';
   private tokens: Token[] = [];
@@ -158,6 +161,23 @@ export class FunctionPlotterEngine {
         continue;
       }
 
+      // 上标数字：x² / sin²(x) → ^ 加数字
+      const superscriptIndex: number = SUPERSCRIPT_DIGITS.indexOf(char);
+      if (superscriptIndex >= 0) {
+        let digits = '';
+        while (i < expr.length) {
+          const index: number = SUPERSCRIPT_DIGITS.indexOf(expr[i]);
+          if (index < 0) {
+            break;
+          }
+          digits += index.toString();
+          i++;
+        }
+        tokens.push(new Token('operator', '^'));
+        tokens.push(new Token('number', digits));
+        continue;
+      }
+
       // 常量 e 和函数 exp
       if (char === 'e' || char === 'E') {
         if (i + 2 < expr.length && expr.substring(i, i + 3).toLowerCase() === 'exp') {
@@ -237,7 +257,11 @@ export class FunctionPlotterEngine {
       const next = tokens[i + 1];
       const currNeedsMul = curr.type === 'number' || curr.type === 'constant' || curr.type === 'variable' || (curr.type === 'parenthesis' && curr.value === ')');
       const nextNeedsMul = next.type === 'variable' || next.type === 'constant' || next.type === 'function' || (next.type === 'parenthesis' && next.value === '(');
-      if (currNeedsMul && nextNeedsMul) {
+      // sin^2(x)：幂次后的括号是参数列表，不是隐式乘法
+      const powerArgument = next.type === 'parenthesis' && next.value === '('
+        && curr.type === 'number' && i >= 2
+        && tokens[i - 1].value === '^' && tokens[i - 2].type === 'function';
+      if (currNeedsMul && nextNeedsMul && !powerArgument) {
         result.push(new Token('operator', '*'));
       }
     }
@@ -374,6 +398,36 @@ export class FunctionPlotterEngine {
     if (token.type === 'function') {
       const funcName = token.value;
       let endPos = pos + 1;
+
+      // sin^2(x) / sin²(x)：幂作用于函数整体，等价于 (sin(x))^2
+      if (endPos < tokens.length && tokens[endPos].value === '^') {
+        let expPos = endPos + 1;
+        let negative = false;
+        if (expPos < tokens.length && tokens[expPos].value === '-') {
+          negative = true;
+          expPos++;
+        }
+        if (expPos < tokens.length && tokens[expPos].type === 'number') {
+          let exponent = parseFloat(tokens[expPos].value);
+          if (negative) {
+            exponent = -exponent;
+          }
+          const argStart = expPos + 1;
+          if (argStart < tokens.length && tokens[argStart].value === '(') {
+            const arg = this.evalAddSub(tokens, argStart + 1, x);
+            let closePos = arg.end;
+            if (closePos < tokens.length && tokens[closePos].value === ')') {
+              closePos++;
+            } else {
+              this.syntaxError = true;
+            }
+            const base = this.applyFunction(funcName, arg.value);
+            return new EvalResult(Math.pow(base, exponent), closePos);
+          }
+          this.syntaxError = true;
+          return new EvalResult(NaN, argStart);
+        }
+      }
 
       // 期望左括号
       if (endPos < tokens.length && tokens[endPos].value === '(') {
@@ -692,6 +746,33 @@ export class FunctionPlotterEngine {
     if (token.type === 'function') {
       const funcName = token.value;
       let endPos = pos + 1;
+
+      // sin^2(x) / sin²(x)：幂作用于函数整体
+      if (endPos < tokens.length && tokens[endPos].value === '^') {
+        let expPos = endPos + 1;
+        let negative = false;
+        if (expPos < tokens.length && tokens[expPos].value === '-') {
+          negative = true;
+          expPos++;
+        }
+        if (expPos < tokens.length && tokens[expPos].type === 'number') {
+          let exponent = parseFloat(tokens[expPos].value);
+          if (negative) {
+            exponent = -exponent;
+          }
+          const argStart = expPos + 1;
+          if (argStart < tokens.length && tokens[argStart].value === '(') {
+            const arg = this.evalAddSubWithY(tokens, argStart + 1, x, y);
+            let closePos = arg.end;
+            if (closePos < tokens.length && tokens[closePos].value === ')') {
+              closePos++;
+            }
+            const base = this.applyFunction(funcName, arg.value);
+            return new EvalResult(Math.pow(base, exponent), closePos);
+          }
+          return new EvalResult(NaN, argStart);
+        }
+      }
 
       if (endPos < tokens.length && tokens[endPos].value === '(') {
         endPos++;

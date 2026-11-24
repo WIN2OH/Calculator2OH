@@ -101,7 +101,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 37 suites, 402 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 37 suites, 404 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -178,7 +178,9 @@ Two complementary loops — prefer the cheap one first, then confirm on device:
    click the row's clear (X) first when replacing content. A text with **no space** but shell
    metacharacters (`(sin(x))^2`) is *not* quoted by hdc and breaks the remote shell — append a
    space (`(sin(x)) ^2`) to force quoting; the expression parsers ignore spaces.
-   The parser also accepts `sin^2(x)` / `sin²(x)` / `x²` as power forms.
+   Both the analyzer parser and `FunctionPlotterEngine` accept `sin^2(x)` / `sin²(x)` / `x²`
+   as power forms (superscript digits are normalized to `^n`), so the expression analyses and
+   plots with the same spelling.
 
 `devecocli` has no `test` subcommand. Run the hypium engine tests in `entry/src/test/` with
 `node HomoCalc/tools/run-tests.mjs` (Node 25, no DevEco needed; it copies `.ets` → `.ts` into a
