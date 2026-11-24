@@ -367,6 +367,16 @@ export interface ModeController {
 
 风险：ArkUI V1 的 `@Observed`/`@ObjectLink` 只能观察一层属性；嵌套对象需要逐层 `@Observed`。若 spike 证明会话对象方案在 `SideBarContainer` + 条件渲染下不稳定，退化方案是「每个模式一个独立 `@Component`，状态用 `AppStorage`/`LocalStorage` 持久化到页面级」，仍能达成 Index 瘦身目标。
 
+**进展（2026-11-24）**
+
+| 批次 | 内容 | 结果 |
+|------|------|------|
+| 3A 控制器层 | `model/modes/` 新增 `CalculatorModeController`、`ProgrammerModeController`、`UnitModeController`、`DateModeController`、`CurrencyModeController`；`pages/shell/ModeCatalog.ets` 收口模式常量/描述符/标题/可恢复判断 | ✅ |
+| Index 去引擎 | Index 不再直接持有 5 个引擎；历史/记忆经 `HistoryMemoryCapable` 统一到 `activeHistoryTarget()`，删除 8 个 `prog*` 重复方法；删除 5 个从未被读取的 `@State`（`memory`/`pendingOperator`/`storedValue`/`waitingForOperand`/`showModeMenu`） | ✅ |
+| 门禁 | 新增 `ModeControllers.test.ets` 12 例（角度制循环、进制门禁、± 门禁、汇率行格式、日期结果读取等），总数 424；lint 0 error、build 成功；模拟器回归标准/科学/程序员/转换器/日期/货币/设置 + 冷启动恢复 | ✅ |
+
+Index 行数：1543 → 1312。剩余大头是 `build()` 的视图分支与 79 个 `@State`，留给 3B（AppSideBar/AppHeader 抽离）与 3C（会话状态 store）。
+
 ### 阶段 4 —— 收口与防回归（1–2 人日）
 
 1. **令牌表化**：`EngineText` 与 `AnalysisPresenter` 的错误码/特性位改成 `Map<string, Resource>` 与位掩码数组表，新增项只加一行；

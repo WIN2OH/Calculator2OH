@@ -1,10 +1,7 @@
 import { TIPS_NO_ARROW } from '../utils/Tips';
-import { CalculatorEngine } from '../model/CalculatorEngine';
-import { ProgrammerEngine } from '../model/ProgrammerEngine';
 import { HistoryMemoryCapable } from '../model/HistoryMemoryCapable';
-import { UnitConverterEngine, UNIT_CATEGORIES, UnitCategory, UnitSuggestion } from '../model/UnitConverterEngine';
-import { UNIT_CATEGORY_RES, UNIT_NAME_RES } from './UnitResources';
-import { DateCalcEngine } from '../model/DateCalcEngine';
+import { UNIT_CATEGORIES, UnitCategory, UnitSuggestion } from '../model/UnitConverterEngine';
+import { UNIT_CATEGORY_RES } from './UnitResources';
 import { groupDecimalDigits } from '../model/NumberDisplay';
 import { SettingsView } from './SettingsView';
 import { HistoryPanel } from './HistoryPanel';
@@ -15,13 +12,34 @@ import { ConverterView } from './ConverterView';
 import { DateCalcView } from './DateCalcView';
 import { CurrencyConverterView } from './CurrencyConverterView';
 import { GraphingView } from './GraphingView';
-import { CurrencyConverterEngine } from '../model/CurrencyConverterEngine';
 import { findCurrencyByCode } from '../model/CurrencyData';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { resStr } from '../utils/ResourceText';
 import { markTouchInput } from '../utils/InputMode';
 import { DEFAULT_RATE_SOURCE_URL, fetchRatesFrom } from '../utils/CurrencyRateService';
 import { resolveShortcut, isDigitAction, CALC_KEY_ACTIONS } from '../utils/KeyboardShortcuts';
+import { CalculatorModeController } from '../model/modes/CalculatorModeController';
+import { ProgrammerModeController } from '../model/modes/ProgrammerModeController';
+import { UnitModeController } from '../model/modes/UnitModeController';
+import { DateModeController } from '../model/modes/DateModeController';
+import { CurrencyModeController } from '../model/modes/CurrencyModeController';
+import {
+  MODE_STANDARD,
+  MODE_SCIENTIFIC,
+  MODE_GRAPHING,
+  MODE_PROGRAMMER,
+  MODE_DATE,
+  MODE_CONVERTER,
+  MODE_CURRENCY,
+  MODE_SETTINGS,
+  MODE_DESCRIPTORS,
+  CURRENCY_DESCRIPTOR,
+  SETTINGS_DESCRIPTOR,
+  ModeDescriptor,
+  isRestorableMode,
+  supportsHistoryPane,
+  modeTitle
+} from './shell/ModeCatalog';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import {
@@ -32,59 +50,14 @@ import {
 } from './AppPreferences';
 import { WindowTopMostController } from './WindowTopMostController';
 
-const MODE_STANDARD = 'standard';
-const MODE_SCIENTIFIC = 'scientific';
-const MODE_GRAPHING = 'graphing';
-const MODE_PROGRAMMER = 'programmer';
-const MODE_DATE = 'date';
-const MODE_CONVERTER = 'converter';
-const MODE_CURRENCY = 'currency';
-const MODE_SETTINGS = 'settings';
-
-interface ModeDescriptor {
-  key: string;
-  label: ResourceStr;
-  a11yLabel: Resource;
-  icon: Resource;
-  hasHistoryPane: boolean;
-}
-
-const MODE_DESCRIPTORS: ModeDescriptor[] = [
-  { key: MODE_STANDARD, label: $r('app.string.mode_standard'), a11yLabel: $r('app.string.a11y_mode_standard'), icon: $r('sys.symbol.calculator'), hasHistoryPane: true },
-  { key: MODE_SCIENTIFIC, label: $r('app.string.mode_scientific'), a11yLabel: $r('app.string.a11y_mode_scientific'), icon: $r('sys.symbol.code_lab'), hasHistoryPane: true },
-  { key: MODE_GRAPHING, label: $r('app.string.mode_graphing'), a11yLabel: $r('app.string.a11y_mode_graphing'), icon: $r('sys.symbol.twist_transformation'), hasHistoryPane: false },
-  { key: MODE_PROGRAMMER, label: $r('app.string.mode_programmer'), a11yLabel: $r('app.string.a11y_mode_programmer'), icon: $r('sys.symbol.code_square'), hasHistoryPane: true },
-  { key: MODE_DATE, label: $r('app.string.mode_date'), a11yLabel: $r('app.string.a11y_mode_date'), icon: $r('sys.symbol.calendar'), hasHistoryPane: false },
-];
-
-const CURRENCY_DESCRIPTOR: ModeDescriptor = {
-  key: MODE_CURRENCY,
-  label: $r('app.string.mode_currency'),
-  a11yLabel: $r('app.string.a11y_mode_currency'),
-  icon: $r('sys.symbol.yuansign_arrow_2_circlepath'),
-  hasHistoryPane: false
-};
-
-const SETTINGS_DESCRIPTOR: ModeDescriptor = {
-  key: MODE_SETTINGS,
-  label: $r('app.string.settings_title'),
-  a11yLabel: $r('app.string.a11y_mode_settings'),
-  icon: $r('sys.symbol.gearshape'),
-  hasHistoryPane: false
-};
-
 @Entry
 @Component
 struct Index {
   @State display: string = '0';
   @State expression: string = '';
   @State history: string[] = [];
-  @State memory: number = 0;
   @State memoryStack: string[] = [];
   @State hasMemory: boolean = false;
-  @State pendingOperator: string = '';
-  @State storedValue: number = 0;
-  @State waitingForOperand: boolean = true;
   @State showHistoryPanel: boolean = false;
   @State isHistorySheetOpen: boolean = false;
   @State isDocked: boolean = false;
@@ -101,7 +74,6 @@ struct Index {
   @State trigHyp: boolean = false;
   @State showTrigFlyout: boolean = false;
   @State showFuncFlyout: boolean = false;
-  @State showModeMenu: boolean = false;
   @State graphViewMode: string = 'graph';
   /** 绘图缩放命令通道：Ctrl+加/减号 → 生成唯一请求字符串（含方向）触发 GraphingView @Watch */
   @State graphZoomRequest: string = '';
@@ -164,26 +136,26 @@ struct Index {
   @State showToPicker: boolean = false;
   @State isBackOnHover: boolean = false;
 
-  private standardEngine: CalculatorEngine = new CalculatorEngine();
-  private scientificEngine: CalculatorEngine = new CalculatorEngine();
+  private standardController: CalculatorModeController = new CalculatorModeController();
+  private scientificController: CalculatorModeController = new CalculatorModeController();
+  private programmerController: ProgrammerModeController = new ProgrammerModeController();
+  private unitController: UnitModeController = new UnitModeController();
+  private dateController: DateModeController = new DateModeController();
+  private currencyController: CurrencyModeController = new CurrencyModeController();
 
-  /** 当前活跃的计算器引擎：标准与科学各自维护独立的历史与记忆 */
-  private activeEngine(): CalculatorEngine {
-    return this.currentMode === MODE_SCIENTIFIC ? this.scientificEngine : this.standardEngine;
+  /** 当前活跃的计算器控制器：标准与科学各自维护独立的历史与记忆 */
+  private activeCalculator(): CalculatorModeController {
+    return this.currentMode === MODE_SCIENTIFIC ? this.scientificController : this.standardController;
   }
 
-  /** 当前模式承载历史/记忆的引擎：程序员模式用 ProgrammerEngine，其余计算器模式用 activeEngine。
-   *  经 HistoryMemoryCapable 接口多态分发，免去调用处的模式特判。 */
-  private activeHistoryEngine(): HistoryMemoryCapable {
+  /** 当前模式承载历史/记忆的控制器：程序员模式用程序员控制器，其余用活跃计算器。
+   *  经 HistoryMemoryCapable 接口多态分发，免去历史面板调用处的模式特判。 */
+  private activeHistoryTarget(): HistoryMemoryCapable {
     if (this.currentMode === MODE_PROGRAMMER) {
-      return this.programmerEngine;
+      return this.programmerController;
     }
-    return this.activeEngine();
+    return this.activeCalculator();
   }
-  private programmerEngine: ProgrammerEngine = new ProgrammerEngine();
-  private unitEngine: UnitConverterEngine = new UnitConverterEngine();
-  private dateEngine: DateCalcEngine = new DateCalcEngine();
-  private currencyEngine: CurrencyConverterEngine = new CurrencyConverterEngine();
 
   /** 旧版本主题迁移映射已下沉 AppPreferences.normalizeThemeValue，此处仅应用稳定 key */
   private applyColorMode(theme: string): void {
@@ -213,7 +185,7 @@ struct Index {
 
       // 货币汇率：读取上次在线缓存
       if (settings.rateCacheJson.length > 0 && settings.rateCacheUpdatedAt.length > 0) {
-        this.currencyEngine.applyRatesFromJson(settings.rateCacheJson, settings.rateCacheUpdatedAt);
+        this.currencyController.applyRatesFromJson(settings.rateCacheJson, settings.rateCacheUpdatedAt);
         this.syncCurrencyState();
       }
     } catch (err) {
@@ -239,8 +211,8 @@ struct Index {
     this.restoreLastPage();
 
     // 引擎历史记录等复合字符串中的错误令牌本地化（语言切换需重启，注入一次即可）
-    this.standardEngine.setLocalizer(this.engineErrorLocalizer);
-    this.scientificEngine.setLocalizer(this.engineErrorLocalizer);
+    this.standardController.setLocalizer(this.engineErrorLocalizer);
+    this.scientificController.setLocalizer(this.engineErrorLocalizer);
 
     // 加载保存的语言设置并应用
     LanguageManager.getInstance().loadLanguageSetting().then((setting: LanguageSetting) => {
@@ -267,23 +239,21 @@ struct Index {
       // 全部读出后再应用：enterMode 内部会持久化，必须先取值防止自覆盖
       this.restoringPage = true;
       try {
-        const isMainMode = MODE_DESCRIPTORS.some((m: ModeDescriptor): boolean => m.key === saved.mode)
-          || saved.mode === MODE_CONVERTER || saved.mode === MODE_CURRENCY;
-        if (isMainMode) {
+        if (isRestorableMode(saved.mode)) {
           // enterMode 会做对应模式的引擎状态同步；设置页是临时覆盖层，不持久化
           this.enterMode(saved.mode);
         }
         if (saved.unitCategory.length > 0 && UNIT_CATEGORIES.some((c: UnitCategory): boolean => c.key === saved.unitCategory)) {
-          this.unitEngine.selectCategory(saved.unitCategory);
+          this.unitController.selectCategory(saved.unitCategory);
           this.syncUnitState();
         }
         let currencyChanged = false;
         if (findCurrencyByCode(saved.currencyFrom) !== undefined) {
-          this.currencyEngine.selectFromCurrency(saved.currencyFrom);
+          this.currencyController.selectFromCurrency(saved.currencyFrom);
           currencyChanged = true;
         }
         if (findCurrencyByCode(saved.currencyTo) !== undefined) {
-          this.currencyEngine.selectToCurrency(saved.currencyTo);
+          this.currencyController.selectToCurrency(saved.currencyTo);
           currencyChanged = true;
         }
         if (currencyChanged) {
@@ -422,19 +392,19 @@ struct Index {
   private dispatchProgrammerShortcut(action: string): boolean {
     switch (action) {
       case 'MS':
-        this.progMemoryStore();
+        this.memoryStore();
         return true;
       case 'MR':
-        this.progMemoryRecall();
+        this.recallMemory();
         return true;
       case 'M+':
-        this.progMemoryAdd();
+        this.memoryAdd();
         return true;
       case 'M-':
-        this.progMemorySubtract();
+        this.memorySubtract();
         return true;
       case 'MC':
-        this.progMemoryClear();
+        this.clearMemory();
         return true;
       case 'history':
         this.toggleHistoryPanel();
@@ -466,24 +436,12 @@ struct Index {
       case '.':
         return false;
       default:
-        if (this.isProgrammerInputEnabled(action)) {
+        if (this.programmerController.isInputEnabled(action)) {
           this.handleProgrammerKey(action, 'number');
           return true;
         }
         return false;
     }
-  }
-
-  /** 程序员模式键盘输入合法性：与按键面板 isKeyEnabled 一致（数值小于当前进制才可用） */
-  private isProgrammerInputEnabled(action: string): boolean {
-    if (!isDigitAction(action)) {
-      const isHexLetter = action.length === 1 && action >= 'A' && action <= 'F';
-      if (!isHexLetter || this.progRadix !== 16) {
-        return false;
-      }
-    }
-    const value: number = parseInt(action, 16);
-    return !isNaN(value) && value < this.progRadix;
   }
 
   /** 转换器/货币模式快捷键分发（数字输入面板） */
@@ -764,12 +722,12 @@ struct Index {
           isDocked: this.isDocked,
           isHistorySheetOpen: this.isHistorySheetOpen,
           sidePaneTab: this.sidePaneTab,
-          onMemoryClear: () => this.progMemoryClear(),
-          onMemoryRecall: () => this.progMemoryRecall(),
-          onMemoryAdd: () => this.progMemoryAdd(),
-          onMemorySubtract: () => this.progMemorySubtract(),
-          onMemoryStore: () => this.progMemoryStore(),
-          onOpenMemoryPanel: () => this.progOpenMemoryPanel(),
+          onMemoryClear: () => this.clearMemory(),
+          onMemoryRecall: () => this.recallMemory(),
+          onMemoryAdd: () => this.memoryAdd(),
+          onMemorySubtract: () => this.memorySubtract(),
+          onMemoryStore: () => this.memoryStore(),
+          onOpenMemoryPanel: () => this.openMemoryPanel(),
           onRestoreHistory: (index: number) => this.restoreHistoryItem(index),
           onClearHistory: () => this.clearHistory(),
           onClearMemory: () => this.clearMemory()
@@ -777,7 +735,7 @@ struct Index {
       } else if (this.currentMode === MODE_CONVERTER) {
         ConverterView({
           unitCategory: this.unitCategory,
-          allowNegative: this.unitEngine.category.allowNegative,
+          allowNegative: this.unitController.category.allowNegative,
           unitFrom: this.unitFrom,
           unitTo: this.unitTo,
           unitInput: this.unitInput,
@@ -802,7 +760,7 @@ struct Index {
           onCloseToPicker: () => { this.showUnitToPicker = false; },
           onToggleActiveSide: (side: string) => {
             this.unitActiveSide = side;
-            this.unitEngine.setActiveSide(side);
+            this.unitController.setActiveSide(side);
           }
         })
       } else if (this.currentMode === MODE_DATE) {
@@ -832,25 +790,25 @@ struct Index {
             }
           },
           onSetFrom: (d: Date) => {
-            this.dateEngine.setFromDate(d);
+            this.dateController.setFromDate(d);
             this.dateFrom = d;
             this.syncDateState();
           },
           onSetTo: (d: Date) => {
-            this.dateEngine.setToDate(d);
+            this.dateController.setToDate(d);
             this.dateTo = d;
             this.syncDateState();
           },
           onSetOffsetFrom: (d: Date) => {
-            this.dateEngine.setOffsetFromDate(d);
+            this.dateController.setOffsetFromDate(d);
             this.dateOffsetFrom = d;
             this.syncDateState();
           },
-          onSetYearOffset: (v: number) => { this.dateEngine.setYearOffset(v); this.syncDateState(); },
-          onSetMonthOffset: (v: number) => { this.dateEngine.setMonthOffset(v); this.syncDateState(); },
-          onSetDayOffset: (v: number) => { this.dateEngine.setDayOffset(v); this.syncDateState(); },
+          onSetYearOffset: (v: number) => { this.dateController.setYearOffset(v); this.syncDateState(); },
+          onSetMonthOffset: (v: number) => { this.dateController.setMonthOffset(v); this.syncDateState(); },
+          onSetDayOffset: (v: number) => { this.dateController.setDayOffset(v); this.syncDateState(); },
           onSetAdd: (isAdd: boolean) => {
-            this.dateEngine.setAddDirection(isAdd);
+            this.dateController.setAddDirection(isAdd);
             this.dateIsAdd = isAdd;
             this.syncDateState();
           }
@@ -984,7 +942,7 @@ struct Index {
     });
   }
   private handleKey(label: string): void {
-    this.activeEngine().press(label);
+    this.activeCalculator().handleKey(label, '');
     this.syncEngineState();
   }
 
@@ -1008,54 +966,32 @@ struct Index {
   }
 
   private handleScientificRowKey(label: string, kind: string): void {
-    if (label === '2nd') return;
-    if (label === '(') {
-      this.activeEngine().pressParenthesis(true);
-      this.syncEngineState();
-      return;
-    }
-    if (label === ')') {
-      this.activeEngine().pressParenthesis(false);
-      this.syncEngineState();
-      return;
-    }
-    if (kind === 'scientific') {
-      this.activeEngine().pressScientific(label);
-      this.syncEngineState();
-      return;
-    }
-    this.handleKey(label);
+    this.activeCalculator().handleKey(label, kind);
+    this.syncEngineState();
   }
 
   private toggleAngleMode(): void {
-    const modes: string[] = ['DEG', 'RAD', 'GRAD'];
-    const nextMode: string = modes[(modes.indexOf(this.angleMode) + 1) % modes.length];
-    this.activeEngine().setAngleMode(nextMode);
-    this.angleMode = nextMode;
+    this.angleMode = this.activeCalculator().cycleAngleMode();
   }
 
   private toggleScientificNotation(): void {
-    this.activeEngine().toggleScientificNotation();
+    this.activeCalculator().toggleScientificNotation();
     this.syncEngineState();
   }
 
   private syncEngineState(): void {
-    const snapshot = this.activeEngine().getSnapshot();
+    const snapshot = this.activeCalculator().getSnapshot();
     this.display = snapshot.display;
     this.expression = snapshot.expression;
     this.history = snapshot.history;
-    this.memory = snapshot.memory;
     this.memoryStack = snapshot.memoryStack.map((v: number): string => groupDecimalDigits(v.toString()));
     this.hasMemory = snapshot.hasMemory;
-    this.pendingOperator = snapshot.pendingOperator;
-    this.storedValue = snapshot.storedValue;
-    this.waitingForOperand = snapshot.waitingForOperand;
     this.isScientificNotation = snapshot.scientificNotation;
   }
 
   private memoryStore(): void {
-    this.activeEngine().memoryStore();
-    this.syncEngineState();
+    this.activeHistoryTarget().memoryStore();
+    this.syncActiveHistoryState();
   }
 
   private openMemoryPanel(): void {
@@ -1068,16 +1004,18 @@ struct Index {
   }
 
   private memoryAdd(): void {
-    this.activeEngine().memoryAdd();
-    this.syncEngineState();
+    this.activeHistoryTarget().memoryAdd();
+    this.syncActiveHistoryState();
   }
+
   private memorySubtract(): void {
-    this.activeEngine().memorySubtract();
-    this.syncEngineState();
+    this.activeHistoryTarget().memorySubtract();
+    this.syncActiveHistoryState();
   }
+
   private recallMemory(): void {
-    this.activeEngine().memoryRecall();
-    this.syncEngineState();
+    this.activeHistoryTarget().memoryRecall();
+    this.syncActiveHistoryState();
   }
   private toggleHistoryPanel(): void {
     if (this.isDocked) {
@@ -1123,61 +1061,27 @@ struct Index {
   }
 
   private clearHistory(): void {
-    this.activeHistoryEngine().clearHistory();
+    this.activeHistoryTarget().clearHistory();
     this.syncActiveHistoryState();
   }
 
   private restoreHistoryItem(index: number): void {
-    this.activeHistoryEngine().restoreHistoryItem(index);
+    this.activeHistoryTarget().restoreHistoryItem(index);
     this.syncActiveHistoryState();
     this.showHistoryPanel = false;
   }
 
   private clearMemory(): void {
-    this.activeHistoryEngine().memoryClear();
+    this.activeHistoryTarget().memoryClear();
     this.syncActiveHistoryState();
   }
 
-  /** 按 当前模式 同步对应引擎快照到 @State（历史/记忆操作后刷新面板数据） */
+  /** 按当前模式同步对应控制器快照到 @State（历史/记忆操作后刷新面板数据） */
   private syncActiveHistoryState(): void {
     if (this.currentMode === MODE_PROGRAMMER) {
       this.syncProgrammerState();
     } else {
       this.syncEngineState();
-    }
-  }
-
-  private progMemoryStore(): void {
-    this.programmerEngine.memoryStore();
-    this.syncProgrammerState();
-  }
-
-  private progMemoryAdd(): void {
-    this.programmerEngine.memoryAdd();
-    this.syncProgrammerState();
-  }
-
-  private progMemorySubtract(): void {
-    this.programmerEngine.memorySubtract();
-    this.syncProgrammerState();
-  }
-
-  private progMemoryRecall(): void {
-    this.programmerEngine.memoryRecall();
-    this.syncProgrammerState();
-  }
-
-  private progMemoryClear(): void {
-    this.programmerEngine.memoryClear();
-    this.syncProgrammerState();
-  }
-
-  private progOpenMemoryPanel(): void {
-    this.sidePaneTab = 'memory';
-    if (this.isDocked) {
-      this.showHistoryPanel = true;
-    } else {
-      this.isHistorySheetOpen = true;
     }
   }
 
@@ -1268,7 +1172,7 @@ struct Index {
     .borderRadius(6)
     .onClick(() => {
       this.enterMode(MODE_CONVERTER);
-      if (this.unitEngine.category.key !== cat.key) {
+      if (this.unitController.category.key !== cat.key) {
         this.setUnitCategory(cat.key);
       }
       this.showUnitFromPicker = false;
@@ -1287,16 +1191,11 @@ struct Index {
   }
 
   private currentSupportsHistoryPane(): boolean {
-    if (this.showSettings) return false;
-    const mode = MODE_DESCRIPTORS.find((m: ModeDescriptor) => m.key === this.currentMode);
-    return mode !== undefined && mode.hasHistoryPane;
+    return !this.showSettings && supportsHistoryPane(this.currentMode);
   }
 
   private currentModeLabel(): ResourceStr {
-    if (this.currentMode === MODE_CURRENCY) return CURRENCY_DESCRIPTOR.label;
-    if (this.currentMode === MODE_CONVERTER) return $r('app.string.mode_converter');
-    const mode = MODE_DESCRIPTORS.find((m: ModeDescriptor) => m.key === this.currentMode);
-    return mode === undefined ? MODE_DESCRIPTORS[0].label : mode.label;
+    return modeTitle(this.currentMode);
   }
 
   private enterMode(key: string): void {
@@ -1327,7 +1226,6 @@ struct Index {
     this.showToPicker = false;
     this.showUnitFromPicker = false;
     this.showUnitToPicker = false;
-    this.showModeMenu = false;
     this.showHistoryPanel = false;
     this.persistUiState();
   }
@@ -1339,50 +1237,12 @@ struct Index {
   }
 
   private handleProgrammerKey(label: string, kind: string): void {
-    if (kind === 'bitwise') {
-      if (label === 'Not') {
-        this.programmerEngine.pressNot();
-      } else {
-        this.programmerEngine.pressOperator(label);
-      }
-      this.syncProgrammerState();
-      return;
-    }
-    if (kind === 'operator') {
-      if (label === 'C') {
-        this.programmerEngine.clear();
-      } else if (label === 'CE') {
-        this.programmerEngine.clearEntry();
-      } else if (label === '⌫') {
-        this.programmerEngine.backspace();
-      } else if (label === '±') {
-        this.programmerEngine.negate();
-      } else if (label === '(') {
-        this.programmerEngine.pressParenthesis(true);
-      } else if (label === ')') {
-        this.programmerEngine.pressParenthesis(false);
-      } else if (label === '.') {
-        return;
-      } else {
-        this.programmerEngine.pressOperator(label);
-      }
-      this.syncProgrammerState();
-      return;
-    }
-    if (kind === 'equals') {
-      this.programmerEngine.pressEquals();
-      this.syncProgrammerState();
-      return;
-    }
-    if (kind === 'number') {
-      if (label === '.') return;
-      this.programmerEngine.inputDigit(label);
-      this.syncProgrammerState();
-    }
+    this.programmerController.handleKey(label, kind);
+    this.syncProgrammerState();
   }
 
   private syncProgrammerState(): void {
-    const snapshot = this.programmerEngine.getSnapshot();
+    const snapshot = this.programmerController.getSnapshot();
     this.progDisplay = snapshot.display;
     this.progExpression = snapshot.expression;
     this.progHistory = snapshot.history;
@@ -1399,35 +1259,27 @@ struct Index {
   }
 
   private setProgRadix(radix: number): void {
-    this.programmerEngine.setRadix(radix);
+    this.programmerController.setRadix(radix);
     this.syncProgrammerState();
   }
 
   private setProgBitWidth(width: number): void {
-    this.programmerEngine.setBitWidth(width);
+    this.programmerController.setBitWidth(width);
     this.syncProgrammerState();
   }
 
   private toggleProgBit(bitPos: number): void {
-    this.programmerEngine.toggleBit(bitPos);
+    this.programmerController.toggleBit(bitPos);
     this.syncProgrammerState();
   }
 
   private handleUnitKey(label: string, kind: string): void {
-    if (label === '⌫') {
-      this.unitEngine.backspace();
-    } else if (label === 'C' || label === 'CE') {
-      this.unitEngine.clearInput();
-    } else if (label === '±' && this.unitEngine.category.allowNegative) {
-      this.unitEngine.negate();
-    } else if (kind === 'number') {
-      this.unitEngine.pressDigit(label);
-    }
+    this.unitController.handleKey(label, kind);
     this.syncUnitState();
   }
 
   private syncUnitState(): void {
-    const snapshot = this.unitEngine.getSnapshot();
+    const snapshot = this.unitController.getSnapshot();
     this.unitCategory = snapshot.categoryKey;
     this.unitFrom = snapshot.fromKey;
     this.unitTo = snapshot.toKey;
@@ -1437,14 +1289,14 @@ struct Index {
   }
 
   private syncDateState(): void {
-    const diff = this.dateEngine.getDiffResult();
+    const diff = this.dateController.getDiffResult();
     this.dateDiffYears = diff.years;
     this.dateDiffMonths = diff.months;
     this.dateDiffWeeks = diff.weeks;
     this.dateDiffDays = diff.days;
     this.dateDiffTotalDays = diff.totalDays;
     this.dateDiffSame = diff.sameDates;
-    const offset = this.dateEngine.getOffsetResult();
+    const offset = this.dateController.getOffsetResult();
     this.dateOffsetOutOfBound = offset.outOfBound;
     if (offset.resultDate !== null) {
       this.dateOffsetResultY = offset.resultDate.getFullYear();
@@ -1454,47 +1306,38 @@ struct Index {
   }
 
   private setUnitCategory(key: string): void {
-    this.unitEngine.selectCategory(key);
+    this.unitController.selectCategory(key);
     this.syncUnitState();
     this.persistUiState();
   }
 
   private setUnitFrom(key: string): void {
-    this.unitEngine.selectFromUnit(key);
+    this.unitController.selectFromUnit(key);
     this.syncUnitState();
     this.showUnitFromPicker = false;
   }
 
   private setUnitTo(key: string): void {
-    this.unitEngine.selectToUnit(key);
+    this.unitController.selectToUnit(key);
     this.syncUnitState();
     this.showUnitToPicker = false;
   }
 
   private handleCurrencyKey(label: string, kind: string): void {
-    if (label === '⌫') {
-      this.currencyEngine.backspace();
-    } else if (label === 'C' || label === 'CE') {
-      this.currencyEngine.clearInput();
-    } else if (label === '±') {
-      this.currencyEngine.negate();
-    } else if (kind === 'number') {
-      this.currencyEngine.pressDigit(label);
-    }
+    this.currencyController.handleKey(label, kind);
     this.syncCurrencyState();
   }
 
   private syncCurrencyState(): void {
-    const snapshot = this.currencyEngine.getSnapshot();
+    const snapshot = this.currencyController.getSnapshot();
     this.fromCurrencyCode = snapshot.fromCurrency.code;
     this.toCurrencyCode = snapshot.toCurrency.code;
     this.currencyInput = snapshot.input;
     this.currencyOutput = snapshot.output;
-    this.exchangeRateText =
-      `1 ${snapshot.fromCurrency.code} = ${this.currencyEngine.formatExchangeRate(this.currencyEngine.getExchangeRate())} ${snapshot.toCurrency.code}`;
-    this.currencyUpdatedAt = this.currencyEngine.getFormattedTimestamp();
+    this.exchangeRateText = this.currencyController.exchangeRateText();
+    this.currencyUpdatedAt = this.currencyController.formattedTimestamp();
     this.isCurrencyOffline = snapshot.isOffline;
-    this.isRateOld = this.currencyEngine.isRateOlderThanWeek();
+    this.isRateOld = this.currencyController.isRateOlderThanWeek();
   }
 
   /** 货币：拉取在线汇率（固定默认源），成功后应用、缓存并重算 */
@@ -1505,11 +1348,11 @@ struct Index {
       const result = await fetchRatesFrom(DEFAULT_RATE_SOURCE_URL);
       const mgr = getContext(this).resourceManager;
       if (result.ok && result.rates !== null) {
-        this.currencyEngine.applyRates(result.rates, result.updatedAt);
+        this.currencyController.applyRates(result.rates, result.updatedAt);
         this.syncCurrencyState();
         try {
           const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-          AppPreferences.saveRateCache(ctx, this.currencyEngine.exportRatesJson(), result.updatedAt);
+          AppPreferences.saveRateCache(ctx, this.currencyController.exportRatesJson(), result.updatedAt);
         } catch (cacheErr) {
           console.error(`Failed to cache rates: ${cacheErr}`);
         }
@@ -1527,14 +1370,14 @@ struct Index {
   }
 
   private setFromCurrency(code: string): void {
-    this.currencyEngine.selectFromCurrency(code);
+    this.currencyController.selectFromCurrency(code);
     this.syncCurrencyState();
     this.persistUiState();
     this.showFromPicker = false;
   }
 
   private setToCurrency(code: string): void {
-    this.currencyEngine.selectToCurrency(code);
+    this.currencyController.selectToCurrency(code);
     this.syncCurrencyState();
     this.persistUiState();
     this.showToPicker = false;
