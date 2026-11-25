@@ -205,6 +205,9 @@ export default function casDispatchOrderTest() {
         new DispatchCase('tan(x)', 'Trig'),
         new DispatchCase('sec(x)', 'Trig'),
         new DispatchCase('sin(x+1)', 'Trig'),
+        new DispatchCase('sin(sqrt(2)*x)', 'Trig'),
+        new DispatchCase('sin(x+e)', 'Trig'),
+        new DispatchCase('tan(e*x)', 'Trig'),
         new DispatchCase('(sin(x))^2', 'Pow'),
         new DispatchCase('cos(2*x)^3', 'Pow'),
         new DispatchCase('sqrt(x)', 'Elem'),
@@ -268,6 +271,10 @@ export default function casDispatchOrderTest() {
     it('pins representative panel texts for trig, inverse and composite families', 0, () => {
       const cases: SignatureCase[] = [
         new SignatureCase('sin(x)', 'Trig', '2π', 'x ∈ ℝ', 'y ∈ [-1, 1]', 'x = πn₁, n₁ ∈ ℤ'),
+        new SignatureCase('sin(sqrt(2)*x)', 'Trig', 'π√2', 'x ∈ ℝ', 'y ∈ [-1, 1]',
+          'x = π√2n₁/2, n₁ ∈ ℤ'),
+        new SignatureCase('sin(x+e)', 'Trig', '2π', 'x ∈ ℝ', 'y ∈ [-1, 1]',
+          'x = πn₁ − e, n₁ ∈ ℤ'),
         new SignatureCase('tan(x)', 'Trig', 'π', 'x ≠ π/2 + πn₁, n₁ ∈ ℤ', 'y ∈ ℝ', 'x = πn₁, n₁ ∈ ℤ'),
         new SignatureCase('(sin(x))^2', 'Pow', 'π', 'x ∈ ℝ', 'y ∈ [0, 1]', 'x = πn₁, n₁ ∈ ℤ'),
         new SignatureCase('sec(x)', 'Trig', '2π', 'x ≠ π/2 + πn₁, n₁ ∈ ℤ', 'y ∈ (-∞, -1] ∪ [1, ∞)', ''),

@@ -160,8 +160,12 @@ export default function casDomainAnalysisTest() {
       expect(familyOf('sin(tan(x/2))')).assertEqual('x ≠ π(2n₁ + 1), ∀n₁ ∈ ℤ');
       expect(familyOf('sin(cot(x/2))')).assertEqual('x ≠ 2πn₁, ∀n₁ ∈ ℤ');
       expect(familyOf('sin(tan(x + π/2))')).assertEqual('x ≠ πn₁, ∀n₁ ∈ ℤ');
-      // 原始弧度常数相位与极点族嵌套暂不支持
-      expect(familyOf('sin(tan(x + 1))')).assertEqual('');
+      // 原始弧度相位与无理斜率也进入通用精确路径
+      expect(familyOf('sin(tan(x + 1))')).assertEqual('x ≠ π(2n₁ + 1)/2 − 1, ∀n₁ ∈ ℤ');
+      expect(familyOf('sin(tan(sqrt(2)*x))'))
+        .assertEqual('x ≠ π√2n₁/2 + π√2/4, ∀n₁ ∈ ℤ');
+      expect(familyOf('sin(tan(e*x))')).assertEqual('x ≠ πn₁/e + π/(2e), ∀n₁ ∈ ℤ');
+      // 极点族嵌套暂不支持
       expect(familyOf('sin(tan(tan(x)))')).assertEqual('');
     });
 

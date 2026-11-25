@@ -137,7 +137,7 @@ export function analyzeTrigPower(node: ExprNode): GraphAnalysisData | null {
 
   const fam = (coeff: Rational, offset: Rational): string =>
     familyIn(linear.lambdaIsPi, linear.unitKind, linear.unitIndex, m, linear.pi, linear.rad,
-      coeff, offset);
+      coeff, offset, linear.phaseUnitKind, linear.phaseUnitIndex, linear.phaseUnitCoeff);
 
   const data: GraphAnalysisData = new GraphAnalysisData();
   const overrides: AnalysisTextOverrides = new AnalysisTextOverrides();
@@ -157,8 +157,10 @@ export function analyzeTrigPower(node: ExprNode): GraphAnalysisData | null {
     isEven ? m : two.multiply(m));
 
   // 奇偶性：相位为 π 整数倍时 sin^n/cos^n 保持原奇偶；相位为半整数倍时互换 sin↔cos
-  const phasePiMultiple: boolean = linear.rad.isZero() && linear.pi.denominator === 1n;
-  const phaseHalfPiOdd: boolean = linear.rad.isZero()
+  const phaseUnitFree: boolean = linear.phaseUnitKind === 'none';
+  const phasePiMultiple: boolean = phaseUnitFree && linear.rad.isZero()
+    && linear.pi.denominator === 1n;
+  const phaseHalfPiOdd: boolean = phaseUnitFree && linear.rad.isZero()
     && linear.pi.subtract(half).denominator === 1n;
   let parity: string = PARITY_NEITHER;
   if (isEven) {
@@ -241,13 +243,18 @@ export function analyzeTrigPower(node: ExprNode): GraphAnalysisData | null {
     overrides.inflections = [];
   }
 
-  const exactBase: Rational | null = exactPhaseValue(parsed.baseName, linear.pi, linear.rad);
+  const exactBase: Rational | null = linear.phaseUnitKind === 'none'
+    ? exactPhaseValue(parsed.baseName, linear.pi, linear.rad)
+    : null;
   if (exactBase !== null) {
     const value: Rational = rationalPower(exactBase, power);
     data.yIntercept = value.toNumber();
     overrides.yIntercepts = ['y = ' + signedValueText(value)];
   } else {
-    const phase: number = Math.PI * linear.pi.toNumber() + linear.rad.toNumber();
+    const phase: number = Math.PI * linear.pi.toNumber() + linear.rad.toNumber()
+      + (linear.phaseUnitKind === 'e' ? Math.E * linear.phaseUnitCoeff.toNumber()
+        : linear.phaseUnitKind === 'sqrt'
+          ? Math.sqrt(linear.phaseUnitIndex) * linear.phaseUnitCoeff.toNumber() : 0);
     const base: number = isSin ? Math.sin(phase) : Math.cos(phase);
     const value: number = Math.pow(base, power);
     data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;

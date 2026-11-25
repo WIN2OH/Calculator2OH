@@ -387,7 +387,7 @@ function trigExpScaled(inner: string, lin: CompositeLinear): GraphAnalysisData {
   return data;
 }
 /**
- * 复合模块的内层线性参数：k·x + φ（斜率可为有理数或 π 倍数，相位无 e/√n 单位）。
+ * 复合模块的内层线性参数：k·x + φ（斜率可为有理数/π 倍数/e/√n；相位可带一个 e/√n 项）。
  * λ = π 时 π 被吸收，族文本落在纯数字空间（如 sin(πx) 的零点 x = n₁）。
  */
 class CompositeLinear {
@@ -397,6 +397,9 @@ class CompositeLinear {
   readonly k: Rational;
   readonly pi: Rational;
   readonly rad: Rational;
+  readonly phaseUnitKind: string;
+  readonly phaseUnitIndex: number;
+  readonly phaseUnitCoeff: Rational;
   readonly m: Rational;
 
   constructor(lin: GeneralLinear) {
@@ -406,19 +409,22 @@ class CompositeLinear {
     this.k = lin.k;
     this.pi = lin.pi;
     this.rad = lin.rad;
+    this.phaseUnitKind = lin.phaseUnitKind;
+    this.phaseUnitIndex = lin.phaseUnitIndex;
+    this.phaseUnitCoeff = lin.phaseUnitCoeff;
     this.m = Rational.one().divide(lin.k);
   }
 
   /** θ = π·(2n₁ + offset) 的族映射回 x */
   fam2(offset: Rational): string {
     return familyIn(this.lambdaIsPi, this.unitKind, this.unitIndex, this.m, this.pi, this.rad,
-      new Rational(2n), offset);
+      new Rational(2n), offset, this.phaseUnitKind, this.phaseUnitIndex, this.phaseUnitCoeff);
   }
 
   /** θ = π·(n₁ + offset) 的族映射回 x */
   fam1(offset: Rational): string {
     return familyIn(this.lambdaIsPi, this.unitKind, this.unitIndex, this.m, this.pi, this.rad,
-      Rational.one(), offset);
+      Rational.one(), offset, this.phaseUnitKind, this.phaseUnitIndex, this.phaseUnitCoeff);
   }
 
   /** 周期 2/k 的文本（λ = π 时为纯数字） */
@@ -430,12 +436,12 @@ class CompositeLinear {
   /** 角频率为 1 且相位为 0 的裸 sin/cos（走手写文本） */
   isBare(): boolean {
     return !this.lambdaIsPi && this.unitKind === 'none' && this.k.equals(Rational.one())
-      && this.pi.isZero() && this.rad.isZero();
+      && this.pi.isZero() && this.rad.isZero() && this.phaseUnitKind === 'none';
   }
 
   /** cos(kx + φ) 为偶函数：相位为 π 的整数倍 */
   isEvenPhase(): boolean {
-    return this.rad.isZero() && this.pi.denominator === 1n;
+    return this.phaseUnitKind === 'none' && this.rad.isZero() && this.pi.denominator === 1n;
   }
 }
 

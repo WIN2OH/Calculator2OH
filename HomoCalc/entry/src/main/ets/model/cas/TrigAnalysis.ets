@@ -287,24 +287,32 @@ export function poleDomainFamily(name: string, argument: ExprNode): string | nul
 
   // 纯有理斜率 k（无相位）：x = π(n + c)/k，c = 1/2（tan/sec）或 0（cot/csc）
   const affine: AffineParameter | null = parseAffine(argument);
-  if (affine === null || !affine.offset.isZero()) {
+  if (affine !== null && affine.offset.isZero()) {
+    const slopeValue: number = affine.slope.toNumber();
+    if (isFinite(slopeValue) && slopeValue > 0 && slopeValue <= MAX_TRIG_SLOPE
+      && affine.slope.denominator <= 12n && affine.slope.numerator <= 144n) {
+      // k = p/q：x = π·q·(n + c)/p；c = a₁/b₁ → 文本 π(q·b₁·n + q·a₁)/(b₁·p)
+      const p: number = Number(affine.slope.numerator);
+      const q: number = Number(affine.slope.denominator);
+      const constNum: number = halfPiOdd ? q : 0;          // q·a₁，c = 1/2 或 0
+      const constDen: number = halfPiOdd ? 2 : 1;          // b₁
+      const familyDen: number = constDen * p;              // b₁·p
+      const text: string = familyText(q * constDen, constNum, familyDen);
+      return text.length > 0 ? 'x ≠ ' + text + ', ∀n₁ ∈ ℤ' : null;
+    }
+  }
+
+  // 更一般的精确系数斜率（e、√n、π 吸收或组合系数；相位可带 e/√n 项）
+  const general: GeneralLinear | null = parseGeneralLinear(argument);
+  if (general === null) {
     return null;
   }
-  const slopeValue: number = affine.slope.toNumber();
-  if (!isFinite(slopeValue) || slopeValue <= 0 || slopeValue > MAX_TRIG_SLOPE) {
-    return null;
-  }
-  if (affine.slope.denominator > 12n || affine.slope.numerator > 144n) {
-    return null;
-  }
-  // k = p/q：x = π·q·(n + c)/p；c = a₁/b₁ → 文本 π(q·b₁·n + q·a₁)/(b₁·p)
-  const p: number = Number(affine.slope.numerator);
-  const q: number = Number(affine.slope.denominator);
-  const constNum: number = halfPiOdd ? q : 0;          // q·a₁，c = 1/2 或 0
-  const constDen: number = halfPiOdd ? 2 : 1;          // b₁
-  const familyDen: number = constDen * p;              // b₁·p
-  const text: string = familyText(q * constDen, constNum, familyDen);
-  return text.length > 0 ? 'x ≠ ' + text + ', ∀n₁ ∈ ℤ' : null;
+  const mValue: Rational = Rational.one().divide(general.k);
+  const halfPi: Rational = new Rational(1n, 2n);
+  const family: string = familyIn(general.lambdaIsPi, general.unitKind, general.unitIndex,
+    mValue, general.pi, general.rad, Rational.one(), halfPiOdd ? halfPi : Rational.zero(),
+    general.phaseUnitKind, general.phaseUnitIndex, general.phaseUnitCoeff);
+  return family.length > 0 ? 'x ≠ ' + family + ', ∀n₁ ∈ ℤ' : null;
 }
 
 /** π(an₁ + b)/d 的文本；自动约分并省略不必要的括号（供复合模块复用）。
@@ -710,7 +718,8 @@ export class DualPhase {
   }
 }
 
-/** 广义线性参数 k·x + φ；斜率 k = unit·λ·K（λ 为 π 或 1），φ = π·P + R（unit = 1） */
+/** 广义线性参数 k·x + φ；斜率 k = unit·λ·K（λ 为 π 或 1），
+ *  φ = π·pi + rad + phaseUnit·phaseUnitCoeff（相位可带一个 e/√n 项） */
 export class GeneralLinear {
   readonly lambdaIsPi: boolean;
   readonly unitKind: string;
@@ -718,15 +727,22 @@ export class GeneralLinear {
   readonly k: Rational;
   readonly pi: Rational;
   readonly rad: Rational;
+  readonly phaseUnitKind: string;
+  readonly phaseUnitIndex: number;
+  readonly phaseUnitCoeff: Rational;
 
   constructor(lambdaIsPi: boolean, unitKind: string, unitIndex: number, k: Rational,
-    pi: Rational, rad: Rational) {
+    pi: Rational, rad: Rational, phaseUnitKind: string = 'none',
+    phaseUnitIndex: number = 0, phaseUnitCoeff: Rational = Rational.zero()) {
     this.lambdaIsPi = lambdaIsPi;
     this.unitKind = unitKind;
     this.unitIndex = unitIndex;
     this.k = k;
     this.pi = pi;
     this.rad = rad;
+    this.phaseUnitKind = phaseUnitKind;
+    this.phaseUnitIndex = phaseUnitIndex;
+    this.phaseUnitCoeff = phaseUnitCoeff;
   }
 }
 
@@ -798,18 +814,30 @@ function unitValue(kind: string, index: number): number {
   return 1;
 }
 
+/** 相位在 x = 0 处的数值：π·pi + rad + U·phaseUnitCoeff */
+function phaseNumber(pi: Rational, rad: Rational, phaseUnitKind: string,
+  phaseUnitIndex: number, phaseUnitCoeff: Rational): number {
+  return Math.PI * pi.toNumber() + rad.toNumber()
+    + unitValue(phaseUnitKind, phaseUnitIndex) * phaseUnitCoeff.toNumber();
+}
+
 /**
  * 项文本：值 = [coeff]·[π?]·[√n?]·[n₁?] / [e?] 或 / [n]。
  * coeff 分子进分子、分母进分母；√n 有理化进分子（分母乘 n）；e 留在分母。
+ * 有理系数与单位分母一起约分（如 2π√2/2 → π√2）。
  */
 function termText(hasPi: boolean, unitKind: string, unitIndex: number,
   coeff: Rational, hasN: boolean): string {
-  const numParts: string[] = [];
-  const cNum: number = Number(coeff.numerator);
-  const cDen: number = Number(coeff.denominator);
-  if (!isFinite(cNum) || !isFinite(cDen)) {
+  const rawNum: number = Number(coeff.numerator);
+  const rawDen: number = Number(coeff.denominator);
+  if (!isFinite(rawNum) || !isFinite(rawDen) || rawDen === 0) {
     return '';
   }
+  const unitDen: number = unitKind === 'sqrt' ? unitIndex : 1;
+  const divisor: number = gcd(Math.abs(rawNum), rawDen * unitDen);
+  const cNum: number = rawNum / divisor;
+  const cDen: number = (rawDen * unitDen) / divisor;
+  const numParts: string[] = [];
   const numWouldBeEmpty: boolean = !hasPi && unitKind !== 'sqrt' && !hasN;
   if (cNum !== 1 || numWouldBeEmpty) {
     numParts.push(cNum.toString());
@@ -830,8 +858,6 @@ function termText(hasPi: boolean, unitKind: string, unitIndex: number,
       denParts.push(cDen.toString());
     }
     denParts.push('e');
-  } else if (unitKind === 'sqrt') {
-    denParts.push((unitIndex * cDen).toString());
   } else if (cDen !== 1) {
     denParts.push(cDen.toString());
   }
@@ -840,6 +866,29 @@ function termText(hasPi: boolean, unitKind: string, unitIndex: number,
   }
   const denText: string = denParts.join('');
   return num + '/' + (denParts.length > 1 ? '(' + denText + ')' : denText);
+}
+
+/** 相位单位项文本：coeff·U（U = e 或 √n），如 'e'、'e/2'、'2√2' */
+function phaseUnitText(unitKind: string, unitIndex: number, coeff: Rational): string {
+  if (unitKind === 'none') {
+    return plainRationalText(coeff);
+  }
+  const cNum: number = Number(coeff.numerator);
+  const cDen: number = Number(coeff.denominator);
+  if (!isFinite(cNum) || !isFinite(cDen) || cDen === 0) {
+    return '';
+  }
+  const unit: string = unitKind === 'e' ? 'e' : '√' + unitIndex.toString();
+  if (cNum === 1 && cDen === 1) {
+    return unit;
+  }
+  if (cNum === 1) {
+    return unit + '/' + cDen.toString();
+  }
+  if (cDen === 1) {
+    return cNum.toString() + unit;
+  }
+  return cNum.toString() + unit + '/' + cDen.toString();
 }
 
 /** λ = π 时斜率吸收 π，族文本落在纯数字空间：x = a·n₁ + b（a,b 为有理数） */
@@ -863,27 +912,50 @@ function plainFamilyFrom(coeff: Rational, offset: Rational): string {
  * unit = e/√n → λ=π 要求 R = 0（上游保证）；λ=1 时弧度偏移 −R/(unit·K) 作为无 π 的第三项。
  */
 export function familyIn(lambdaIsPi: boolean, unitKind: string, unitIndex: number, m: Rational,
-  pi: Rational, rad: Rational, coeffTheta: Rational, offsetTheta: Rational): string {
+  pi: Rational, rad: Rational, coeffTheta: Rational, offsetTheta: Rational,
+  phaseUnitKind: string = 'none', phaseUnitIndex: number = 0,
+  phaseUnitCoeff: Rational = Rational.zero()): string {
   const a: Rational = m.multiply(coeffTheta);
   const b: Rational = m.multiply(offsetTheta.subtract(pi));
+  let text: string;
   if (unitKind === 'none') {
     if (lambdaIsPi) {
+      // λ = π 时相位单位项已被 generalLinearFrom 拒绝
       return plainFamilyFrom(a, b);
     }
-    return familyFrom(a, b, rad.multiply(m).negate());
+    text = familyFrom(a, b, rad.multiply(m).negate());
+  } else {
+    const hasPi: boolean = !lambdaIsPi;
+    text = termText(hasPi, unitKind, unitIndex, a, true);
+    if (!b.isZero()) {
+      text += b.numerator < 0n ? ' − ' : ' + ';
+      text += termText(hasPi, unitKind, unitIndex, b.abs(), false);
+    }
+    const radTerm: Rational = rad.multiply(m);
+    if (!radTerm.isZero()) {
+      text += radTerm.numerator < 0n ? ' + ' : ' − ';
+      text += termText(false, unitKind, unitIndex, radTerm.abs(), false);
+    }
   }
-  const hasPi: boolean = !lambdaIsPi;
-  let text: string = termText(hasPi, unitKind, unitIndex, a, true);
-  if (!b.isZero()) {
-    text += b.numerator < 0n ? ' − ' : ' + ';
-    text += termText(hasPi, unitKind, unitIndex, b.abs(), false);
+  return appendPhaseUnitText(text, m, unitKind, unitIndex,
+    phaseUnitKind, phaseUnitIndex, phaseUnitCoeff);
+}
+
+/** 追加相位单位项 −U·C·m；斜率单位与相位单位相同时退化为有理偏移（e/(e·k) = 1/k） */
+function appendPhaseUnitText(text: string, m: Rational, unitKind: string, unitIndex: number,
+  phaseUnitKind: string, phaseUnitIndex: number, phaseUnitCoeff: Rational): string {
+  if (phaseUnitKind === 'none' || phaseUnitCoeff.isZero()) {
+    return text;
   }
-  const radTerm: Rational = rad.multiply(m);
-  if (!radTerm.isZero()) {
-    text += radTerm.numerator < 0n ? ' + ' : ' − ';
-    text += termText(false, unitKind, unitIndex, radTerm.abs(), false);
+  const term: Rational = m.multiply(phaseUnitCoeff);
+  if (term.isZero()) {
+    return text;
   }
-  return text;
+  const sign: string = term.numerator < 0n ? ' + ' : ' − ';
+  if (unitKind === phaseUnitKind && unitIndex === phaseUnitIndex) {
+    return text + sign + plainRationalText(term.abs());
+  }
+  return text + sign + phaseUnitText(phaseUnitKind, phaseUnitIndex, term.abs());
 }
 
 /** 周期文本：λ=π → 纯数字或带 √n；λ=1 → π 族或 π/unit */
@@ -1038,25 +1110,34 @@ export function dualPhaseOf(node: ExprNode): DualPhase | null {
   return null;
 }
 
-/** 相位必须无单位（π 分数与弧度常数可混合） */
+/** 相位须无单位（π 分数与弧度常数可混合），或带一个不含 π 的 e/√n 项 */
 function validPhase(phase: DualPhase): boolean {
-  if (phase.unitKind !== 'none') {
-    return false;
+  if (phase.unitKind === 'none') {
+    return Math.abs(phase.pi.toNumber()) <= 1000000 && phase.pi.denominator <= 1000n
+      && Math.abs(phase.rad.toNumber()) <= 1000000 && phase.rad.denominator <= 1000n;
   }
-  return Math.abs(phase.pi.toNumber()) <= 1000000 && phase.pi.denominator <= 1000n
+  // 单位相位项：只接受系数形式 c·e / c·√n（πe 这类没有简洁族文本）
+  return phase.pi.isZero() && !phase.rad.isZero()
     && Math.abs(phase.rad.toNumber()) <= 1000000 && phase.rad.denominator <= 1000n;
 }
 
 /**
- * π 吸收斜率（λ=π）时相位不得含弧度部分：x = (θ − π·P − R)/π 会出现 1/π，
- * 无法写成纯数字族，直接拒绝交给数值兜底。
+ * π 吸收斜率（λ=π）时相位不得含弧度部分或 e/√n 单位项：x = (θ − π·P − R − U·C)/π 会出现
+ * 1/π 或 U/π，无法写成简洁族文本，直接拒绝交给数值兜底。
  */
 function generalLinearFrom(lambdaIsPi: boolean, unitKind: string, unitIndex: number,
-  k: Rational, pi: Rational, rad: Rational): GeneralLinear | null {
-  if (lambdaIsPi && !rad.isZero()) {
+  k: Rational, pi: Rational, rad: Rational, phaseUnitKind: string = 'none',
+  phaseUnitIndex: number = 0, phaseUnitCoeff: Rational = Rational.zero()): GeneralLinear | null {
+  if (lambdaIsPi && (!rad.isZero() || phaseUnitKind !== 'none')) {
     return null;
   }
-  return new GeneralLinear(lambdaIsPi, unitKind, unitIndex, k, pi, rad);
+  // 斜率单位与相位单位不同时族文本只能容纳一个单位（如 sin(√2·x + e) 不可表达）
+  if (unitKind !== 'none' && phaseUnitKind !== 'none'
+    && (unitKind !== phaseUnitKind || unitIndex !== phaseUnitIndex)) {
+    return null;
+  }
+  return new GeneralLinear(lambdaIsPi, unitKind, unitIndex, k, pi, rad,
+    phaseUnitKind, phaseUnitIndex, phaseUnitCoeff);
 }
 
 /** 广义线性按标量缩放：斜率与相位同时乘 c（保持 λ/单位表示） */
@@ -1066,8 +1147,9 @@ function scaleGeneralLinear(inner: GeneralLinear, scalar: DualPhase): GeneralLin
   }
   if (!scalar.pi.isZero()) {
     // 标量含 π：inner 斜率须为有理数、相位须无 π 分量，否则出现 π²；
-    // φ = π·s·R，斜率升为 λ = π 的 π·s·k
-    if (inner.lambdaIsPi || !inner.pi.isZero() || !scalar.rad.isZero()) {
+    // φ = π·s·R，斜率升为 λ = π 的 π·s·k；相位单位项会产生 U·π，不支持
+    if (inner.lambdaIsPi || !inner.pi.isZero() || !scalar.rad.isZero()
+      || inner.phaseUnitKind !== 'none') {
       return null;
     }
     return generalLinearFrom(true, inner.unitKind, inner.unitIndex,
@@ -1077,14 +1159,18 @@ function scaleGeneralLinear(inner: GeneralLinear, scalar: DualPhase): GeneralLin
   const k: Rational = inner.k.multiply(scalar.rad);
   const pi: Rational = inner.pi.multiply(scalar.rad);
   const rad: Rational = inner.rad.multiply(scalar.rad);
+  const phaseUnitCoeff: Rational = inner.phaseUnitCoeff.multiply(scalar.rad);
   if (!validSlopeRational(lambdaIsPi, inner.unitKind, inner.unitIndex, k)) {
     return null;
   }
   if (Math.abs(pi.toNumber()) > 1000000 || pi.denominator > 1000n
-    || Math.abs(rad.toNumber()) > 1000000 || rad.denominator > 1000n) {
+    || Math.abs(rad.toNumber()) > 1000000 || rad.denominator > 1000n
+    || Math.abs(phaseUnitCoeff.toNumber()) > 1000000
+    || phaseUnitCoeff.denominator > 1000n) {
     return null;
   }
-  return generalLinearFrom(lambdaIsPi, inner.unitKind, inner.unitIndex, k, pi, rad);
+  return generalLinearFrom(lambdaIsPi, inner.unitKind, inner.unitIndex, k, pi, rad,
+    inner.phaseUnitKind, inner.phaseUnitIndex, phaseUnitCoeff);
 }
 
 function validSlopeRational(lambdaIsPi: boolean, unitKind: string, unitIndex: number,
@@ -1094,15 +1180,39 @@ function validSlopeRational(lambdaIsPi: boolean, unitKind: string, unitIndex: nu
   return validSlopeDual(new DualPhase(unitKind, unitIndex, piPart, radPart));
 }
 
-/** 线性项叠加常数相位：相位必须无单位，合成后满足规模限制 */
+/** 线性项叠加常数相位：相位须无单位或带一个 e/√n 项，合成后满足规模限制 */
 function combineLinearPhase(lin: GeneralLinear, phase: DualPhase, add: boolean): GeneralLinear | null {
-  const pi: Rational = add ? lin.pi.add(phase.pi) : lin.pi.subtract(phase.pi);
-  const rad: Rational = add ? lin.rad.add(phase.rad) : lin.rad.subtract(phase.rad);
+  let pi: Rational = lin.pi;
+  let rad: Rational = lin.rad;
+  if (phase.unitKind === 'none') {
+    pi = add ? lin.pi.add(phase.pi) : lin.pi.subtract(phase.pi);
+    rad = add ? lin.rad.add(phase.rad) : lin.rad.subtract(phase.rad);
+  }
+  // 单位相位（e/√n）的相位分量是单位系数，不能并入弧度常数
   if (Math.abs(pi.toNumber()) > 1000000 || pi.denominator > 1000n
     || Math.abs(rad.toNumber()) > 1000000 || rad.denominator > 1000n) {
     return null;
   }
-  return generalLinearFrom(lin.lambdaIsPi, lin.unitKind, lin.unitIndex, lin.k, pi, rad);
+  let phaseUnitKind: string = lin.phaseUnitKind;
+  let phaseUnitIndex: number = lin.phaseUnitIndex;
+  let phaseUnitCoeff: Rational = lin.phaseUnitCoeff;
+  if (phase.unitKind !== 'none') {
+    // 只支持相位里出现一个同种单位项（e 或同一个 √n）；该项不含 π 因子
+    if (phaseUnitKind !== 'none'
+      && (phaseUnitKind !== phase.unitKind || phaseUnitIndex !== phase.unitIndex)) {
+      return null;
+    }
+    phaseUnitKind = phase.unitKind;
+    phaseUnitIndex = phase.unitIndex;
+    const contribution: Rational = add ? phase.rad : phase.rad.negate();
+    phaseUnitCoeff = phaseUnitCoeff.add(contribution);
+    if (Math.abs(phaseUnitCoeff.toNumber()) > 1000000
+      || phaseUnitCoeff.denominator > 1000n) {
+      return null;
+    }
+  }
+  return generalLinearFrom(lin.lambdaIsPi, lin.unitKind, lin.unitIndex, lin.k, pi, rad,
+    phaseUnitKind, phaseUnitIndex, phaseUnitCoeff);
 }
 
 const MAX_LINEAR_DEPTH: number = 4;
@@ -1170,7 +1280,8 @@ export function parseGeneralLinear(node: ExprNode, depth: number = 0): GeneralLi
 /** 广义 k·x + φ 的六个三角函数周期族；λ = π 时 π 被吸收，族文本落在纯数字空间 */
 function buildGeneralTrig(name: string, lambdaIsPi: boolean, unitKind: string, unitIndex: number,
   k: Rational, pi: Rational, rad: Rational, data: GraphAnalysisData,
-  overrides: AnalysisTextOverrides): void {
+  overrides: AnalysisTextOverrides, phaseUnitKind: string = 'none',
+  phaseUnitIndex: number = 0, phaseUnitCoeff: Rational = Rational.zero()): void {
   const m: Rational = Rational.one().divide(k);
   const twoM: Rational = m.add(m);
   const half: Rational = new Rational(1n, 2n);
@@ -1178,9 +1289,14 @@ function buildGeneralTrig(name: string, lambdaIsPi: boolean, unitKind: string, u
   const two: Rational = new Rational(2n);
   const threeHalf: Rational = new Rational(3n, 2n);
   const fiveHalf: Rational = new Rational(5n, 2n);
+  const phaseAtZero: number = phaseNumber(pi, rad, phaseUnitKind, phaseUnitIndex, phaseUnitCoeff);
+  const fam = (coeffTheta: Rational, offsetTheta: Rational): string =>
+    familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, coeffTheta, offsetTheta,
+      phaseUnitKind, phaseUnitIndex, phaseUnitCoeff);
 
-  const phasePiMultiple: boolean = rad.isZero() && isIntegerRational(pi);
-  const phaseHalfPiOdd: boolean = rad.isZero() && isIntegerRational(pi.subtract(half));
+  const phasePiMultiple: boolean = phaseUnitKind === 'none' && rad.isZero() && isIntegerRational(pi);
+  const phaseHalfPiOdd: boolean = phaseUnitKind === 'none' && rad.isZero()
+    && isIntegerRational(pi.subtract(half));
   const periodValue: Rational = name === 'tan' || name === 'cot' ? m : twoM;
 
   data.monotoneStatus = MONOTONE_STATUS_OK;
@@ -1189,9 +1305,9 @@ function buildGeneralTrig(name: string, lambdaIsPi: boolean, unitKind: string, u
   overrides.periodicity = periodTextFor(lambdaIsPi, unitKind, unitIndex, periodValue);
 
   if (name === 'sin' || name === 'csc') {
-    const zeroX: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, one, Rational.zero());
-    const maxX: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, two, half);
-    const minX: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, two, threeHalf);
+    const zeroX: string = fam(one, Rational.zero());
+    const maxX: string = fam(two, half);
+    const minX: string = fam(two, threeHalf);
     if (name === 'sin') {
       data.domain = IntervalSet.all();
       data.range = IntervalSet.closed(-1, 1);
@@ -1202,14 +1318,14 @@ function buildGeneralTrig(name: string, lambdaIsPi: boolean, unitKind: string, u
       overrides.inflections = ['(' + zeroX + ', 0), n₁ ∈ ℤ'];
       overrides.maxima = ['(' + maxX + ', 1), n₁ ∈ ℤ'];
       overrides.minima = ['(' + minX + ', −1), n₁ ∈ ℤ'];
-      const minXPlus: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, two, fiveHalf);
+      const minXPlus: string = fam(two, fiveHalf);
       overrides.monotoneRows = [
         new AnalysisGridRow('(' + maxX + ', ' + minX + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
         new AnalysisGridRow('(' + minX + ', ' + minXPlus + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
       ];
       data.parity = phasePiMultiple ? PARITY_ODD
         : phaseHalfPiOdd ? PARITY_EVEN : PARITY_NEITHER;
-      const value: number = Math.sin(Math.PI * pi.toNumber() + rad.toNumber());
+      const value: number = Math.sin(phaseAtZero);
       data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
       overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
       return;
@@ -1227,9 +1343,9 @@ function buildGeneralTrig(name: string, lambdaIsPi: boolean, unitKind: string, u
     overrides.inflections = [];
     overrides.minima = ['(' + maxX + ', 1), n₁ ∈ ℤ'];
     overrides.maxima = ['(' + minX + ', −1), n₁ ∈ ℤ'];
-    const startX: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, two, Rational.zero());
-    const oneX: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, two, one);
-    const twoX: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, two, two);
+    const startX: string = fam(two, Rational.zero());
+    const oneX: string = fam(two, one);
+    const twoX: string = fam(two, two);
     overrides.monotoneRows = [
       new AnalysisGridRow('(' + startX + ', ' + maxX + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
       new AnalysisGridRow('(' + maxX + ', ' + oneX + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
@@ -1238,7 +1354,7 @@ function buildGeneralTrig(name: string, lambdaIsPi: boolean, unitKind: string, u
     ];
     data.parity = phasePiMultiple ? PARITY_ODD
       : phaseHalfPiOdd ? PARITY_EVEN : PARITY_NEITHER;
-    const sine: number = Math.sin(Math.PI * pi.toNumber() + rad.toNumber());
+    const sine: number = Math.sin(phaseAtZero);
     if (Math.abs(sine) < 1e-12) {
       data.yIntercept = null;
       overrides.yIntercepts = [];
@@ -1250,9 +1366,9 @@ function buildGeneralTrig(name: string, lambdaIsPi: boolean, unitKind: string, u
   }
 
   if (name === 'cos' || name === 'sec') {
-    const zeroX: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, one, half);
-    const maxX: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, two, Rational.zero());
-    const minX: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, two, one);
+    const zeroX: string = fam(one, half);
+    const maxX: string = fam(two, Rational.zero());
+    const minX: string = fam(two, one);
     if (name === 'cos') {
       data.domain = IntervalSet.all();
       data.range = IntervalSet.closed(-1, 1);
@@ -1263,14 +1379,14 @@ function buildGeneralTrig(name: string, lambdaIsPi: boolean, unitKind: string, u
       overrides.inflections = ['(' + zeroX + ', 0), n₁ ∈ ℤ'];
       overrides.maxima = ['(' + maxX + ', 1), n₁ ∈ ℤ'];
       overrides.minima = ['(' + minX + ', −1), n₁ ∈ ℤ'];
-      const minXPlus: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, two, two);
+      const minXPlus: string = fam(two, two);
       overrides.monotoneRows = [
         new AnalysisGridRow('(' + maxX + ', ' + minX + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
         new AnalysisGridRow('(' + minX + ', ' + minXPlus + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
       ];
       data.parity = phasePiMultiple ? PARITY_EVEN
         : phaseHalfPiOdd ? PARITY_ODD : PARITY_NEITHER;
-      const value: number = Math.cos(Math.PI * pi.toNumber() + rad.toNumber());
+      const value: number = Math.cos(phaseAtZero);
       data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
       overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
       return;
@@ -1288,9 +1404,9 @@ function buildGeneralTrig(name: string, lambdaIsPi: boolean, unitKind: string, u
     overrides.inflections = [];
     overrides.minima = ['(' + maxX + ', 1), n₁ ∈ ℤ'];
     overrides.maxima = ['(' + minX + ', −1), n₁ ∈ ℤ'];
-    const oneX: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, two, one);
-    const threeHalfX: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, two, threeHalf);
-    const twoX: string = familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, two, two);
+    const oneX: string = fam(two, one);
+    const threeHalfX: string = fam(two, threeHalf);
+    const twoX: string = fam(two, two);
     overrides.monotoneRows = [
       new AnalysisGridRow('(' + maxX + ', ' + zeroX + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
       new AnalysisGridRow('(' + zeroX + ', ' + minX + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
@@ -1299,7 +1415,7 @@ function buildGeneralTrig(name: string, lambdaIsPi: boolean, unitKind: string, u
     ];
     data.parity = phasePiMultiple ? PARITY_EVEN
       : phaseHalfPiOdd ? PARITY_ODD : PARITY_NEITHER;
-    const cosine: number = Math.cos(Math.PI * pi.toNumber() + rad.toNumber());
+    const cosine: number = Math.cos(phaseAtZero);
     if (Math.abs(cosine) < 1e-12) {
       data.yIntercept = null;
       overrides.yIntercepts = [];
@@ -1317,11 +1433,11 @@ function buildGeneralTrig(name: string, lambdaIsPi: boolean, unitKind: string, u
   data.parity = phasePiMultiple || phaseHalfPiOdd ? PARITY_ODD : PARITY_NEITHER;
   overrides.range = 'y ∈ ℝ';
   const asymptote: string = isTan
-    ? familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, one, half)
-    : familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, one, Rational.zero());
+    ? fam(one, half)
+    : fam(one, Rational.zero());
   const zeroX: string = isTan
-    ? familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, one, Rational.zero())
-    : familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, one, half);
+    ? fam(one, Rational.zero())
+    : fam(one, half);
   overrides.domain = 'x ≠ ' + asymptote + ', n₁ ∈ ℤ';
   overrides.xIntercepts = ['x = ' + zeroX + ', n₁ ∈ ℤ'];
   overrides.verticalAsymptotes = ['x = ' + asymptote + ', n₁ ∈ ℤ'];
@@ -1329,10 +1445,10 @@ function buildGeneralTrig(name: string, lambdaIsPi: boolean, unitKind: string, u
   overrides.minima = [];
   overrides.maxima = [];
   const rowStart: string = isTan
-    ? familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, one, half.negate())
-    : familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, one, Rational.zero());
+    ? fam(one, half.negate())
+    : fam(one, Rational.zero());
   const rowEnd: string = isTan ? asymptote
-    : familyIn(lambdaIsPi, unitKind, unitIndex, m, pi, rad, one, one);
+    : fam(one, one);
   overrides.monotoneRows = [
     new AnalysisGridRow('(' + rowStart + ', ' + rowEnd + '), n₁ ∈ ℤ',
       isTan ? MONOTONE_INCREASING : MONOTONE_DECREASING),
@@ -1344,13 +1460,13 @@ function buildGeneralTrig(name: string, lambdaIsPi: boolean, unitKind: string, u
     data.yIntercept = null;
     overrides.yIntercepts = [];
   } else {
-    const sine: number = Math.sin(Math.PI * pi.toNumber() + rad.toNumber());
+    const sine: number = Math.sin(phaseAtZero);
     if (isTan) {
-      const value: number = Math.tan(Math.PI * pi.toNumber() + rad.toNumber());
+      const value: number = Math.tan(phaseAtZero);
       data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
       overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
     } else {
-      const cosine: number = Math.cos(Math.PI * pi.toNumber() + rad.toNumber());
+      const cosine: number = Math.cos(phaseAtZero);
       const value: number = cosine / sine;
       data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
       overrides.yIntercepts = ['y = ' + formatTrigValue(value)];
@@ -1378,8 +1494,8 @@ export function analyzeSimpleTrig(node: ExprNode): GraphAnalysisData | null {
     const general: GeneralLinear | null = parseGeneralLinear(node.argument);
     if (general !== null) {
       buildGeneralTrig(name, general.lambdaIsPi, general.unitKind, general.unitIndex, general.k,
-        general.pi, general.rad,
-        data, overrides);
+        general.pi, general.rad, data, overrides,
+        general.phaseUnitKind, general.phaseUnitIndex, general.phaseUnitCoeff);
       return data;
     }
     const affine = parseAffine(node.argument);

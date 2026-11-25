@@ -158,11 +158,15 @@ radian constants), π-absorbed slopes (sin(πx) style) and distributive argument
 2(x−1), (x+1)/2); ln/log/exp of sin/cos(kx+φ) ± c is exact for c ∈ {−1/2, 1/2, 1, 2}
 (inflections for c = 2 only) and exp accepts any rational c, over rational, π-absorbed and
 e/√n slopes alike; a π-absorbed slope combined with a radian phase (sin(πx + 1)) falls back
-because its families would contain 1/π; sin^n/cos^n (n = 2..12) are exact, while for n ≥ 3 no inflections
+because its families would contain 1/π; irrational coefficients are exact too — √n/e slopes
+(`sin(√2x)`, `sin(ex/2)`, `tan(ex)`), combined π·√n / π·e slopes (`sin(π√2x)`), and e/√n phase
+constants (`sin(x+e)`, `sin(2x − √2)`) all produce reduced family texts (`π√2`, `π√2n₁/2`,
+`πn₁ − e`), while a π-absorbed slope with a non-π phase still falls back; sin^n/cos^n (n = 2..12) are exact, while for n ≥ 3 no inflections
 are listed (their inflections solve cos²θ = 1/n and are irrational);
 other nested compositions (e.g. ln(sin(2x) + √2)) still fall back to sampling, except the
 composite facts filled in by `FallbackEnrichment`: in radians `analyzeDomainDetailed` excludes
-inner trig poles (`sin(tan(x))` → `x ≠ πn₁ + π/2, ∀n₁ ∈ ℤ`), `CompositeRangeAnalysis` composes the
+inner trig poles (`sin(tan(x))` → `x ≠ πn₁ + π/2, ∀n₁ ∈ ℤ`, including e/√n slopes and raw radian
+phases such as `sin(tan(√2x))`), `CompositeRangeAnalysis` composes the
 outer sin/cos/tan/cot/abs/exp range over the inner exact range (`sin(tan(x))` → `y ∈ [-1, 1]`),
 `PeriodicityAnalysis` inherits the inner period through period-preserving outers (`sin(tan(x))` → π),
 and `CompositeTrigFamilies` gives arctan-family monotone/zero/extremum rows for `sin/cos/tan/cot`

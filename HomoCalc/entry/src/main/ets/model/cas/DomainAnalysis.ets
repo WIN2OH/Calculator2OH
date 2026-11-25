@@ -73,10 +73,23 @@ function polynomialOf(node: ExprNode): Polynomial | null {
   return rational.numerator;
 }
 
+/** 常值多项式的数值；非恒定返回 null */
+function constantPolynomialValue(polynomial: Polynomial): number | null {
+  if (!polynomial.isConstant()) {
+    return null;
+  }
+  return polynomial.evaluateNumber(0);
+}
+
 function addNonnegative(node: ExprNode, constraints: DomainConstraint[]): boolean {
   const polynomial: Polynomial | null = polynomialOf(node);
   if (polynomial === null) {
     return false;
+  }
+  // 非负常数恒成立（如 sqrt(2)、偶次幂常量）：无约束可记
+  const constantValue: number | null = constantPolynomialValue(polynomial);
+  if (constantValue !== null && constantValue >= 0) {
+    return true;
   }
   constraints.push(new DomainConstraint(CONSTRAINT_NONNEGATIVE, polynomial));
   return true;
@@ -86,6 +99,11 @@ function addPositive(node: ExprNode, constraints: DomainConstraint[]): boolean {
   const polynomial: Polynomial | null = polynomialOf(node);
   if (polynomial === null) {
     return false;
+  }
+  // 正常数恒成立（如 ln(2)、sqrt(2) 的真数/被开方数）：无约束可记
+  const constantValue: number | null = constantPolynomialValue(polynomial);
+  if (constantValue !== null && constantValue > 0) {
+    return true;
   }
   constraints.push(new DomainConstraint(CONSTRAINT_POSITIVE, polynomial));
   return true;

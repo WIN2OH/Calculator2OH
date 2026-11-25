@@ -570,5 +570,42 @@ export default function casTrigAnalysisTest() {
       expect(data.overrides === null || data.overrides.xIntercepts === null
         || data.overrides.xIntercepts.length === 0).assertTrue();
     });
+
+    it('analyzes e and √n phase constants', 0, () => {
+      const ePhase = provider.analyze('sin(x + e)', new AnalysisOptions());
+      const eo = ePhase.overrides;
+      expect(eo === null ? '' : eo.periodicity).assertEqual('2π');
+      expect(eo === null || eo.xIntercepts === null ? '' : eo.xIntercepts[0])
+        .assertEqual('x = πn₁ − e, n₁ ∈ ℤ');
+      expect(eo === null || eo.maxima === null ? '' : eo.maxima[0])
+        .assertEqual('(π(4n₁ + 1)/2 − e, 1), n₁ ∈ ℤ');
+      expect(ePhase.yIntercept === null ? 1 : closeTo(ePhase.yIntercept, Math.sin(Math.E), 1e-9))
+        .assertTrue();
+      expect(ePhase.parity).assertEqual('neither');
+
+      const sqrtPhase = provider.analyze('sin(x + sqrt(2))', new AnalysisOptions());
+      expect(sqrtPhase.overrides === null || sqrtPhase.overrides.xIntercepts === null ? ''
+        : sqrtPhase.overrides.xIntercepts[0]).assertEqual('x = πn₁ − √2, n₁ ∈ ℤ');
+
+      const scaled = provider.analyze('sin(2x - e)', new AnalysisOptions());
+      expect(scaled.overrides === null ? '' : scaled.overrides.periodicity).assertEqual('π');
+      expect(scaled.overrides === null || scaled.overrides.xIntercepts === null ? ''
+        : scaled.overrides.xIntercepts[0]).assertEqual('x = πn₁/2 + e/2, n₁ ∈ ℤ');
+    });
+
+    it('reduces irrational slope family factors', 0, () => {
+      const data = provider.analyze('sin(sqrt(2)*x)', new AnalysisOptions());
+      const overrides = data.overrides;
+      expect(overrides === null ? '' : overrides.periodicity).assertEqual('π√2');
+      expect(overrides === null || overrides.xIntercepts === null ? '' : overrides.xIntercepts[0])
+        .assertEqual('x = π√2n₁/2, n₁ ∈ ℤ');
+      expect(overrides === null || overrides.maxima === null ? '' : overrides.maxima[0])
+        .assertEqual('(π√2n₁ + π√2/4, 1), n₁ ∈ ℤ');
+
+      const piSqrt = provider.analyze('sin(π*sqrt(2)*x)', new AnalysisOptions());
+      expect(piSqrt.overrides === null ? '' : piSqrt.overrides.periodicity).assertEqual('√2');
+      expect(piSqrt.overrides === null || piSqrt.overrides.xIntercepts === null ? ''
+        : piSqrt.overrides.xIntercepts[0]).assertEqual('x = √2n₁/2, n₁ ∈ ℤ');
+    });
   });
 }
