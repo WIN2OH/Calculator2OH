@@ -29,7 +29,10 @@ The migration target is to reproduce the Windows Calculator UI and behavior in H
 | Settings | 设置 | `SettingsView` | — |
 
 Navigation is data-driven: `pages/shell/ModeCatalog.ets` holds the mode constants, `MODE_DESCRIPTORS`
-(label / `sys.symbol` icon / `hasHistoryPane`), the title lookup and the restore-eligibility rule.
+(label / `sys.symbol` icon / `hasHistoryPane` / `hasMemoryPane`), the title lookup and the
+restore-eligibility rule. Matching the original, the programmer mode has memory but **no history**
+(`hasHistoryPane: false`), so `Index` sizes/shows the docked panel through `supportsSidePane()` while
+`HistoryPanel`/`HistorySheetContent` hide the history tab via their `showHistoryTab` prop.
 `Index.ets` keeps a single `currentMode` string plus one `currentMode === …` branch chain; the sidebar
 (`pages/shell/AppSideBar.ets`) renders from the catalog and reports selections back, and the title bar
 (`pages/shell/AppHeader.ets`) takes a precomputed title. Adding a mode means a catalog entry, a
@@ -135,7 +138,9 @@ Implemented:
   so reverse write-back must not re-trigger forward conversion). Currency view takes the
   preformatted exchange-rate line from its pane (`CurrencyPane`) as an `@Prop` — the view holds no
   engine.
-- History/memory panel — docked side pane on wide windows, half-modal sheet on narrow.
+- History/memory panel — docked side pane on wide windows, half-modal sheet on narrow. Matching the
+  original Windows Calculator, the programmer mode's panel has a memory tab only (`showHistoryTab`
+  false), so `ProgrammerPane` reports memory and the header history button stays hidden there.
 - Responsive layout from `getWindowWidthBreakpoint()`: `isDocked` at WIDTH_MD/LG/XL,
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
@@ -385,11 +390,17 @@ The original Windows Calculator directory previously contained its own nested `.
 2. Keep display tokens inside expression/parenthesis mode so unary text survives in history.
 3. Currency rates polish: auto-refresh on entry, background refresh scheduling, richer staleness
    handling on top of the existing `utils/CurrencyRateService.ets` fetch/cache flow.
-4. Extend `A11yLabels` coverage to graphing/programmer controls (base
-   localization migration of all views is done; keep new user-visible strings
-   in `resources/base` + `resources/en_US`, never hard-code display text).
-5. Persist per-mode engine session state across restarts (inputs/history/memory; page-level
-   mode/category/currency restore is already done via `Index.ets` restoreLastPage).
+4. A11y coverage: standard/scientific/programmer/graphing keyboards, memory keys, graphing category
+   flyouts and graph settings are covered by `pages/A11yLabels.ets` (`keyAccessibilityLabel`,
+   `graphKeyAccessibilityLabel`, `programmerKeyAccessibilityLabel`). Remaining gap: TalkBack
+   walk-through on a device (the emulator only proves the tree builds) and the graphing canvas/trace
+   overlay. Keep new user-visible strings in `resources/base` + `resources/en_US`, never hard-code
+   display text.
+5. Session persistence must follow the original, not be added everywhere: Windows Calculator only
+   restores the converter category and the currency pair; calculator/graphing history and memory are
+   intentionally reset after a restart. Page restore is already done in
+   `Index.ets` restoreLastPage/persistUiState — do **not** persist calculator or graphing session
+   state without an explicit product decision.
 6. CI: lint + build + hypium test job; validation is currently manual per agent session.
 7. Graphing parity extras: point tracing, inequality shading polish, shared line styles.
 

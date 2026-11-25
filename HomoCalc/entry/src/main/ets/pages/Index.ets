@@ -34,6 +34,7 @@ import {
   CURRENCY_DESCRIPTOR,
   isRestorableMode,
   supportsHistoryPane,
+  supportsSidePane,
   modeTitle
 } from './shell/ModeCatalog';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
@@ -354,12 +355,13 @@ struct Index {
       }
     }
       .backgroundColor(Color.Transparent)
-      .width(this.isDocked && this.currentSupportsHistoryPane() && !this.keepOnTop ? (this.isUltraWide ? '68%' : '60%') : '100%')
+      .width(this.isDocked && this.currentSupportsSidePane() && !this.keepOnTop ? (this.isUltraWide ? '68%' : '60%') : '100%')
       .height('100%')
       .padding({ top: 0 });
-      if (this.isDocked && this.currentSupportsHistoryPane() && !this.keepOnTop) {
+      if (this.isDocked && this.currentSupportsSidePane() && !this.keepOnTop) {
         HistoryPanel({
           sidePaneTab: this.sidePaneTab,
+          showHistoryTab: this.currentHistoryTabEnabled(),
           history: this.history,
           memoryStack: this.memoryStack,
           isUltraWide: this.isUltraWide,
@@ -506,6 +508,16 @@ struct Index {
 
   private currentSupportsHistoryPane(): boolean {
     return !this.showSettings && supportsHistoryPane(this.currentMode);
+  }
+
+  /** 右侧停靠面板：历史或记忆任一存在（程序员只有记忆） */
+  private currentSupportsSidePane(): boolean {
+    return !this.showSettings && supportsSidePane(this.currentMode);
+  }
+
+  /** 面板里是否显示「历史记录」页签 */
+  private currentHistoryTabEnabled(): boolean {
+    return supportsHistoryPane(this.currentMode);
   }
 
   private currentModeLabel(): ResourceStr {

@@ -2,7 +2,7 @@ import { TIPS_NO_ARROW } from '../utils/Tips';
 import { groupDecimalDigits, groupRadixDigits } from '../model/NumberDisplay';
 import { resStr } from '../utils/ResourceText';
 import { HistorySheetContent } from './HistoryPanel';
-import { MEMORY_ACCESSIBILITY } from './A11yLabels';
+import { MEMORY_ACCESSIBILITY, programmerKeyAccessibilityLabel } from './A11yLabels';
 
 @Component
 export struct ProgrammerView {
@@ -237,7 +237,7 @@ export struct ProgrammerView {
         this.showShiftFlyout = false;
         this.onKey(label, kind);
       })
-      .accessibilityText(label);
+      .accessibilityText(programmerKeyAccessibilityLabel(label, label));
   }
 
   /** 键盘按键：display 为显示文本，send 为上报引擎的标签 */
@@ -270,7 +270,7 @@ export struct ProgrammerView {
       .height('100%')
       .enabled(this.isKeyEnabled(display, send, kind))
       .onClick(() => this.onKey(send, kind))
-      .accessibilityText(display)
+      .accessibilityText(programmerKeyAccessibilityLabel(send, display))
       // 键盘快捷键：点击不抢占焦点，避免 Enter 重复触发焦点键与快捷键
       .focusOnTouch(false);
   }
@@ -600,6 +600,8 @@ export struct ProgrammerView {
   historySheet() {
     HistorySheetContent({
       sidePaneTab: this.sidePaneTab,
+      // 对齐原版：程序员模式只有记忆面板，没有历史记录页签
+      showHistoryTab: false,
       history: this.progHistory,
       memoryStack: this.progMemoryStack,
       accentColor: this.accentColor,

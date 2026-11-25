@@ -30,7 +30,8 @@ export struct GraphCategoryMenu {
           .borderWidth(1)
           .layoutWeight(1)
           .width('100%')
-          .onClick(() => { this.onToggleShift(); });
+          .onClick(() => { this.onToggleShift(); })
+          .accessibilityText($r('app.string.graph_a11y_trig_shift'));
         Button('hyp')
           .fontSize(14)
           .fontColor($r('app.color.primary_text'))
@@ -40,11 +41,11 @@ export struct GraphCategoryMenu {
           .borderWidth(1)
           .layoutWeight(1)
           .width('100%')
-          .onClick(() => { this.onToggleHyp(); });
+          .onClick(() => { this.onToggleHyp(); })
+          .accessibilityText($r('app.string.graph_a11y_trig_hyp'));
       }
       .layoutWeight(1)
       .height('100%');
-
       ForEach([0, 1, 2], (col: number) => {
         Column({ space: 6 }) {
           Button(trigLabel(col, this.trigShift, this.trigHyp))
@@ -59,7 +60,8 @@ export struct GraphCategoryMenu {
             .onClick(() => {
               this.onInsert(trigLabel(col, this.trigShift, this.trigHyp) + '(');
               this.onClose();
-            });
+            })
+            .accessibilityText($r('app.string.graph_a11y_insert', trigLabel(col, this.trigShift, this.trigHyp)));
           Button(trigLabel(col + 3, this.trigShift, this.trigHyp))
             .fontSize(14)
             .fontColor($r('app.color.primary_text'))
@@ -72,7 +74,8 @@ export struct GraphCategoryMenu {
             .onClick(() => {
               this.onInsert(trigLabel(col + 3, this.trigShift, this.trigHyp) + '(');
               this.onClose();
-            });
+            })
+            .accessibilityText($r('app.string.graph_a11y_insert', trigLabel(col + 3, this.trigShift, this.trigHyp)));
         }
         .layoutWeight(1)
         .height('100%');
@@ -99,7 +102,8 @@ export struct GraphCategoryMenu {
           .onClick(() => {
             this.onInsert(ineqLabel(i));
             this.onClose();
-          });
+          })
+          .accessibilityText($r('app.string.graph_a11y_insert', ineqLabel(i)));
       }, (i: number) => 'ineq' + i.toString());
     }
     .padding(8)
@@ -122,7 +126,8 @@ export struct GraphCategoryMenu {
           .onClick(() => {
             this.onInsert(funcToken(funcLabel(i)));
             this.onClose();
-          });
+          })
+          .accessibilityText($r('app.string.graph_a11y_insert', funcLabel(i)));
       }, (i: number) => 'func' + i.toString());
     }
     .padding(8)

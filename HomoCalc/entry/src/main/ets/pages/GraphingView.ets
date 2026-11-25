@@ -26,6 +26,7 @@ import {
   keyboardDisplayLabel,
   keyboardTokenFor,
 } from '../model/graph/GraphKeyboardModel';
+import { graphKeyAccessibilityLabel } from './A11yLabels';
 import {
   screenToWorldX as transformScreenToWorldX,
   screenToWorldY as transformScreenToWorldY,
@@ -1058,7 +1059,8 @@ export struct GraphingView {
         this.showTrigMenu = !this.showTrigMenu;
         this.showIneqMenu = false;
         this.showFuncMenu = false;
-      });
+      })
+      .accessibilityText($r('app.string.graph_a11y_trig_menu'));
 
       // 不等式按钮
       Row({ space: 4 }) {
@@ -1089,7 +1091,8 @@ export struct GraphingView {
         this.showIneqMenu = !this.showIneqMenu;
         this.showTrigMenu = false;
         this.showFuncMenu = false;
-      });
+      })
+      .accessibilityText($r('app.string.graph_a11y_ineq_menu'));
 
       // 函数按钮
       Row({ space: 4 }) {
@@ -1121,7 +1124,8 @@ export struct GraphingView {
         this.showFuncMenu = !this.showFuncMenu;
         this.showTrigMenu = false;
         this.showIneqMenu = false;
-      });
+      })
+      .accessibilityText($r('app.string.graph_a11y_func_menu'));
     }
     .width('100%')
     .padding({ left: 12, right: 12, top: 6, bottom: 6 });
@@ -1199,7 +1203,7 @@ export struct GraphingView {
       $r('app.color.function_background')
     )
     .onClick(() => { this.handleKey(label, kind); })
-    .accessibilityText(label);
+    .accessibilityText(graphKeyAccessibilityLabel(label));
   }
 
   private handleTouchInput(event: TouchEvent): void {

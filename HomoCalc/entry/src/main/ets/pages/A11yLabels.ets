@@ -54,6 +54,47 @@ export function keyAccessibilityLabel(label: string): string {
   return table.get(label) || STANDARD_KEY_LABELS_ZH.get(label) || label;
 }
 
+// 绘图键盘 / 程序员键盘的补充键位（标准键表之外的特殊令牌：变量、绘图专用键、
+// 位运算与移位操作）。这两张表只被 graph/programmer 的键盘 builder 使用。
+const EXTRA_KEY_LABELS_ZH: Map<string, string> = new Map<string, string>([
+  ['2ⁿᵈ', '第二功能'], ['|x|', '绝对值'], ['x', '变量 x'], ['y', '变量 y'],
+  ['√', '平方根'], ['(−)', '负号'], ['↵', '确认表达式'],
+  ['And', '按位与'], ['Or', '按位或'], ['Xor', '按位异或'], ['Not', '按位取反'],
+  ['Nand', '按位与非'], ['Nor', '按位或非'],
+  ['Lsh', '左移'], ['Rsh', '右移'], ['LshL', '逻辑左移'], ['RshL', '逻辑右移'],
+  ['Rol', '循环左移'], ['Ror', '循环右移'], ['RolC', '带进位循环左移'], ['RorC', '带进位循环右移']
+]);
+
+const EXTRA_KEY_LABELS_EN: Map<string, string> = new Map<string, string>([
+  ['2ⁿᵈ', 'second function'], ['|x|', 'absolute value'], ['x', 'variable x'], ['y', 'variable y'],
+  ['√', 'square root'], ['(−)', 'negate'], ['↵', 'commit expression'],
+  ['And', 'bitwise and'], ['Or', 'bitwise or'], ['Xor', 'bitwise exclusive or'], ['Not', 'bitwise not'],
+  ['Nand', 'bitwise nand'], ['Nor', 'bitwise nor'],
+  ['Lsh', 'shift left'], ['Rsh', 'shift right'], ['LshL', 'logical shift left'], ['RshL', 'logical shift right'],
+  ['Rol', 'rotate left'], ['Ror', 'rotate right'], ['RolC', 'rotate left with carry'], ['RorC', 'rotate right with carry']
+]);
+
+function extraKeyLabel(label: string): string {
+  const lang: string = LanguageManager.getInstance().getCurrentLanguage();
+  const table = lang === 'en' ? EXTRA_KEY_LABELS_EN : EXTRA_KEY_LABELS_ZH;
+  return table.get(label) || EXTRA_KEY_LABELS_ZH.get(label) || '';
+}
+
+/** 绘图键盘按键朗读文本：先查补充表，再落到标准键表，最后回退原标签 */
+export function graphKeyAccessibilityLabel(label: string): string {
+  const extra: string = extraKeyLabel(label);
+  return extra.length > 0 ? extra : keyAccessibilityLabel(label);
+}
+
+/** 程序员键盘朗读文本：发送令牌优先（移位键显示的是图标字形），回退显示文本 */
+export function programmerKeyAccessibilityLabel(send: string, display: string): string {
+  const extra: string = extraKeyLabel(send);
+  if (extra.length > 0) return extra;
+  const standard: string = keyAccessibilityLabel(send);
+  if (standard !== send) return standard;
+  return display.length > 0 ? display : send;
+}
+
 const MEMORY_LABELS_ZH: Map<string, string> = new Map<string, string>([
   ['clear', '清除记忆'], ['recall', '读取记忆'], ['add', '加到记忆'],
   ['subtract', '从记忆减去'], ['store', '存入记忆'], ['openPanel', '打开记忆面板'],
