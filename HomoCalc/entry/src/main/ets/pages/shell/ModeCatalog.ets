@@ -1,3 +1,26 @@
+import {
+  MODE_STANDARD,
+  MODE_SCIENTIFIC,
+  MODE_GRAPHING,
+  MODE_PROGRAMMER,
+  MODE_DATE,
+  MODE_CONVERTER,
+  MODE_CURRENCY,
+  MODE_SETTINGS
+} from '../../model/ModeKeys';
+
+// 页面层继续从目录取模式 key，避免各处再引一个 import 路径；定义在 model/ModeKeys.ets。
+export {
+  MODE_STANDARD,
+  MODE_SCIENTIFIC,
+  MODE_GRAPHING,
+  MODE_PROGRAMMER,
+  MODE_DATE,
+  MODE_CONVERTER,
+  MODE_CURRENCY,
+  MODE_SETTINGS
+};
+
 /**
  * 模式目录：侧边栏导航的数据源。
  *
@@ -5,17 +28,9 @@
  * build() 里挂上对应视图组件；标题、图标、无障碍标签、是否带历史面板
  * 都由目录字段承载，不要再在 Index 里写按模式的标签 if 链。
  *
- * 本文件含 ArkUI 资源（$r），因此属于 pages 层，不能放进 model/ 单测目录。
+ * 本文件含 ArkUI 资源（$r），因此属于 pages 层，不能放进 model/ 单测目录；
+ * 模式 key 常量在 model/ModeKeys.ets，控制器与快捷键路由直接引用。
  */
-
-export const MODE_STANDARD: string = 'standard';
-export const MODE_SCIENTIFIC: string = 'scientific';
-export const MODE_GRAPHING: string = 'graphing';
-export const MODE_PROGRAMMER: string = 'programmer';
-export const MODE_DATE: string = 'date';
-export const MODE_CONVERTER: string = 'converter';
-export const MODE_CURRENCY: string = 'currency';
-export const MODE_SETTINGS: string = 'settings';
 
 export interface ModeDescriptor {
   key: string;

@@ -37,6 +37,7 @@ import graphViewportTest from './GraphViewport.test';
 import graphTraceTest from './GraphTrace.test';
 import graphKeyboardTest from './GraphKeyboard.test';
 import modeControllersTest from './ModeControllers.test';
+import shortcutRouterTest from './ShortcutRouter.test';
 
 export default function testsuite() {
   calculatorEngineTest();
@@ -78,5 +79,6 @@ export default function testsuite() {
   graphTraceTest();
   graphKeyboardTest();
   modeControllersTest();
+  shortcutRouterTest();
 }
 

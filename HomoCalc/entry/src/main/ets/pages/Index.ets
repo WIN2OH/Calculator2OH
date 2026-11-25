@@ -1,5 +1,5 @@
 import { HistoryMemoryCapable } from '../model/HistoryMemoryCapable';
-import { UNIT_CATEGORIES, UnitCategory, UnitSuggestion } from '../model/UnitConverterEngine';
+import { UNIT_CATEGORIES, UnitCategory } from '../model/UnitConverterEngine';
 import { UNIT_CATEGORY_RES } from './UnitResources';
 import { groupDecimalDigits } from '../model/NumberDisplay';
 import { SettingsView } from './SettingsView';
@@ -7,9 +7,9 @@ import { HistoryPanel } from './HistoryPanel';
 import { StandardView } from './StandardView';
 import { ScientificView } from './ScientificView';
 import { ProgrammerView } from './ProgrammerView';
-import { ConverterView } from './ConverterView';
-import { DateCalcView } from './DateCalcView';
-import { CurrencyConverterView } from './CurrencyConverterView';
+import { UnitPane } from './modes/UnitPane';
+import { DatePane } from './modes/DatePane';
+import { CurrencyPane } from './modes/CurrencyPane';
 import { GraphingView } from './GraphingView';
 import { AppSideBar } from './shell/AppSideBar';
 import { AppHeader } from './shell/AppHeader';
@@ -17,13 +17,13 @@ import { findCurrencyByCode } from '../model/CurrencyData';
 import { LanguageManager, LanguageSetting } from '../utils/LanguageManager';
 import { resStr } from '../utils/ResourceText';
 import { markTouchInput } from '../utils/InputMode';
-import { DEFAULT_RATE_SOURCE_URL, fetchRatesFrom } from '../utils/CurrencyRateService';
 import { resolveShortcut, isDigitAction, CALC_KEY_ACTIONS } from '../utils/KeyboardShortcuts';
 import { CalculatorModeController } from '../model/modes/CalculatorModeController';
 import { ProgrammerModeController } from '../model/modes/ProgrammerModeController';
 import { UnitModeController } from '../model/modes/UnitModeController';
 import { DateModeController } from '../model/modes/DateModeController';
 import { CurrencyModeController } from '../model/modes/CurrencyModeController';
+import { ShortcutTargets, routeShortcut } from '../model/modes/ShortcutRouter';
 import {
   MODE_STANDARD,
   MODE_SCIENTIFIC,
@@ -39,12 +39,8 @@ import {
   modeTitle
 } from './shell/ModeCatalog';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
-import {
-  AppPreferences,
-  AppSettingsData,
-  PersistedUiState,
-  SavedPage
-} from './AppPreferences';
+import { AppSettingsData, SavedPage } from './AppPreferences';
+import { UiStateStore } from './shell/UiStateStore';
 import { WindowTopMostController } from './WindowTopMostController';
 
 @Entry
@@ -88,50 +84,14 @@ struct Index {
   @State progBinValue: string = '0';
   @State progMemoryStack: string[] = [];
   @State progHasMemory: boolean = false;
+  /** 转换器分类 key：仅侧边栏高亮/标题使用；面板内部持有其余渲染镜像 */
   @State unitCategory: string = 'length';
-  @State unitFrom: string = 'm';
-  @State unitTo: string = 'ft';
-  @State unitInput: string = '0';
-  @State unitOutput: string = '0';
-  @State unitSuggested: UnitSuggestion[] = [];
-  /** 货币：在线刷新状态（汇率源固定为 CurrencyRateService 的默认地址） */
-  @State currencyRefreshing: boolean = false;
-  @State showUnitFromPicker: boolean = false;
-  @State showUnitToPicker: boolean = false;
-  @State unitActiveSide: string = 'from';
-  @State dateCalcType: string = 'diff';
-  @State dateFrom: Date = new Date();
-  @State dateTo: Date = new Date();
-  @State dateOffsetFrom: Date = new Date();
-  @State dateYearOffset: number = 0;
-  @State dateMonthOffset: number = 0;
-  @State dateDayOffset: number = 0;
-  @State dateIsAdd: boolean = true;
-  @State dateDiffYears: number = 0;
-  @State dateDiffMonths: number = 0;
-  @State dateDiffWeeks: number = 0;
-  @State dateDiffDays: number = 0;
-  @State dateDiffTotalDays: number = 0;
-  @State dateDiffSame: boolean = false;
-  @State dateOffsetResultY: number = 0;
-  @State dateOffsetResultM: number = 0;
-  @State dateOffsetResultD: number = 0;
-  @State dateOffsetOutOfBound: boolean = false;
+  /** 外部（快捷键/侧边栏）改动控制器后的面板重同步计数 */
+  @State unitSyncTick: number = 0;
+  @State currencySyncTick: number = 0;
   @State showSideBar: boolean = false;
   @State appTheme: string = 'system';
   @State appLanguage: LanguageSetting = 'auto';
-  @State fromCurrencyCode: string = 'CNY';
-  @State toCurrencyCode: string = 'USD';
-  @State currencyInput: string = '0';
-  @State currencyOutput: string = '0';
-  /** 预格式化的「1 FROM = X TO」汇率行（引擎状态 → 字符串，供 CurrencyConverterView 渲染） */
-  @State exchangeRateText: string = '';
-  @State currencyUpdatedAt: string = '';
-  @State isCurrencyOffline: boolean = true;
-  @State isRateOld: boolean = false;
-  @State showFromPicker: boolean = false;
-  @State showToPicker: boolean = false;
-  @State isBackOnHover: boolean = false;
 
   private standardController: CalculatorModeController = new CalculatorModeController();
   private scientificController: CalculatorModeController = new CalculatorModeController();
@@ -139,6 +99,9 @@ struct Index {
   private unitController: UnitModeController = new UnitModeController();
   private dateController: DateModeController = new DateModeController();
   private currencyController: CurrencyModeController = new CurrencyModeController();
+  private uiStateStore: UiStateStore = new UiStateStore();
+  /** 快捷键落点表：路由（model/modes/ShortcutRouter）只调用这些闭包 */
+  private shortcutTargets: ShortcutTargets = new ShortcutTargets();
 
   /** 当前活跃的计算器控制器：标准与科学各自维护独立的历史与记忆 */
   private activeCalculator(): CalculatorModeController {
@@ -176,14 +139,13 @@ struct Index {
   private async loadThemeSetting(): Promise<void> {
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      const settings: AppSettingsData = await AppPreferences.loadSettings(ctx);
+      const settings: AppSettingsData = await this.uiStateStore.loadSettings(ctx);
       this.appTheme = settings.theme;
       this.applyColorMode(settings.theme);
 
-      // 货币汇率：读取上次在线缓存
+      // 货币汇率：读取上次在线缓存（CurrencyPane 挂载时按控制器快照渲染）
       if (settings.rateCacheJson.length > 0 && settings.rateCacheUpdatedAt.length > 0) {
         this.currencyController.applyRatesFromJson(settings.rateCacheJson, settings.rateCacheUpdatedAt);
-        this.syncCurrencyState();
       }
     } catch (err) {
       console.error(`Failed to load theme setting: ${err}`);
@@ -193,7 +155,7 @@ struct Index {
   private async saveThemeSetting(theme: string): Promise<void> {
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      await AppPreferences.saveTheme(ctx, theme);
+      await this.uiStateStore.saveTheme(ctx, theme);
     } catch (err) {
       console.error(`Failed to save theme setting: ${err}`);
     }
@@ -206,6 +168,9 @@ struct Index {
 
     // 恢复上次所在页面（同步读取，避免首帧闪烁到默认标准模式）
     this.restoreLastPage();
+
+    // 快捷键落点表（路由在 model/modes/ShortcutRouter）
+    this.bindShortcutTargets();
 
     // 引擎历史记录等复合字符串中的错误令牌本地化（语言切换需重启，注入一次即可）
     this.standardController.setLocalizer(this.engineErrorLocalizer);
@@ -223,61 +188,41 @@ struct Index {
     this.loadThemeSetting();
   }
 
-  /** 恢复中标记：restoreLastPage 触发的 enterMode 会走到 persistUiState，
-   *  若不抑制，会用尚未恢复的默认值覆盖刚要读取的存储（类别/币种对丢失）。 */
-  private restoringPage: boolean = false;
-
   /** 恢复上次所在页面：同步读 Preferences（aboutToAppear 阶段，先于首帧渲染）。
-   *  仅恢复模式 + 转换器类别 + 货币币种对；会话内容（输入/历史/记忆）不在范围内。 */
+   *  仅恢复模式 + 转换器类别 + 货币币种对；会话内容（输入/历史/记忆）不在范围内。
+   *  恢复期间 UiStateStore 抑制持久化，避免 enterMode 用默认值覆盖存储。 */
   private restoreLastPage(): void {
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      const saved: SavedPage = AppPreferences.restoreLastPage(ctx);
-      // 全部读出后再应用：enterMode 内部会持久化，必须先取值防止自覆盖
-      this.restoringPage = true;
-      try {
+      this.uiStateStore.restorePage(ctx, (saved: SavedPage) => {
         if (isRestorableMode(saved.mode)) {
           // enterMode 会做对应模式的引擎状态同步；设置页是临时覆盖层，不持久化
           this.enterMode(saved.mode);
         }
         if (saved.unitCategory.length > 0 && UNIT_CATEGORIES.some((c: UnitCategory): boolean => c.key === saved.unitCategory)) {
           this.unitController.selectCategory(saved.unitCategory);
-          this.syncUnitState();
+          this.unitCategory = this.unitController.category.key;
         }
-        let currencyChanged = false;
+        // 货币币种对直接写回控制器；CurrencyPane 挂载时按快照恢复
         if (findCurrencyByCode(saved.currencyFrom) !== undefined) {
           this.currencyController.selectFromCurrency(saved.currencyFrom);
-          currencyChanged = true;
         }
         if (findCurrencyByCode(saved.currencyTo) !== undefined) {
           this.currencyController.selectToCurrency(saved.currencyTo);
-          currencyChanged = true;
         }
-        if (currencyChanged) {
-          this.syncCurrencyState();
-        }
-      } finally {
-        this.restoringPage = false;
-      }
+      });
     } catch (err) {
       console.error(`Failed to restore last page: ${err}`);
-      this.restoringPage = false;
     }
   }
 
   /** 保存当前页面状态（模式/类别/币种对），供下次启动恢复。仅在导航与选择变更时调用。 */
   private persistUiState(): void {
-    if (this.restoringPage) {
-      return;
-    }
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      const state = new PersistedUiState();
-      state.mode = this.currentMode;
-      state.unitCategory = this.unitCategory;
-      state.currencyFrom = this.fromCurrencyCode;
-      state.currencyTo = this.toCurrencyCode;
-      AppPreferences.persistUiState(ctx, state);
+      const currency = this.currencyController.getSnapshot();
+      this.uiStateStore.persistPage(ctx, this.currentMode, this.unitCategory,
+        currency.fromCurrency.code, currency.toCurrency.code);
     } catch (err) {
       console.error(`Failed to persist page state: ${err}`);
     }
@@ -305,167 +250,34 @@ struct Index {
     LanguageManager.getInstance().applyLanguage(language);
   }
 
-  /** 键盘快捷键入口：解析物理按键并按当前模式路由；已处理的按键阻断冒泡 */
+  /** 键盘快捷键入口：解析物理按键并交给路由；已处理的按键阻断冒泡 */
   private handleShortcutKeyEvent(event: KeyEvent): void {
     const action = resolveShortcut(event);
     if (action === null) {
       return;
     }
-    if (this.dispatchShortcut(action)) {
+    const blocked: boolean = this.showSettings || this.showSideBar;
+    if (routeShortcut(action, this.currentMode, blocked, this.shortcutTargets)) {
       event.stopPropagation();
     }
   }
 
-  /** 按当前模式分发快捷键动作，返回是否已处理 */
-  private dispatchShortcut(action: string): boolean {
-    // 设置页与侧边栏打开时不响应计算器快捷键
-    if (this.showSettings || this.showSideBar) {
-      return false;
-    }
-    switch (this.currentMode) {
-      case MODE_STANDARD:
-      case MODE_SCIENTIFIC:
-        return this.dispatchCalcShortcut(action);
-      case MODE_GRAPHING:
-        return this.dispatchGraphShortcut(action);
-      case MODE_PROGRAMMER:
-        return this.dispatchProgrammerShortcut(action);
-      case MODE_CONVERTER:
-      case MODE_CURRENCY:
-        return this.dispatchNumericInputShortcut(action);
-      default:
-        return false;
-    }
-  }
-
-  /** 标准/科学模式快捷键分发 */
-  private dispatchCalcShortcut(action: string): boolean {
-    switch (action) {
-      case 'MS':
-        this.memoryStore();
-        return true;
-      case 'MR':
-        this.recallMemory();
-        return true;
-      case 'M+':
-        this.memoryAdd();
-        return true;
-      case 'M-':
-        this.memorySubtract();
-        return true;
-      case 'MC':
-        this.clearMemory();
-        return true;
-      case 'history':
-        this.toggleHistoryPanel();
-        return true;
-      case '(':
-      case ')':
-        // 括号仅科学模式（表达式模式）支持
-        if (this.currentMode === MODE_SCIENTIFIC) {
-          this.handleScientificRowKey(action, 'scientific');
-          return true;
-        }
-        return false;
-      case '1/x':
-      case '√x':
-        if (this.currentMode === MODE_SCIENTIFIC) {
-          this.handleScientificRowKey(action, 'scientific');
-        } else {
-          this.handleKey(action);
-        }
-        return true;
-      default:
-        if (isDigitAction(action) || CALC_KEY_ACTIONS.has(action)) {
-          this.handleKey(action);
-          return true;
-        }
-        // A-F 等十六进制字母在标准/科学模式无对应按键
-        return false;
-    }
-  }
-
-  /** 程序员模式快捷键分发（数字按当前进制过滤，A-F 仅 HEX 下有效） */
-  private dispatchProgrammerShortcut(action: string): boolean {
-    switch (action) {
-      case 'MS':
-        this.memoryStore();
-        return true;
-      case 'MR':
-        this.recallMemory();
-        return true;
-      case 'M+':
-        this.memoryAdd();
-        return true;
-      case 'M-':
-        this.memorySubtract();
-        return true;
-      case 'MC':
-        this.clearMemory();
-        return true;
-      case 'history':
-        this.toggleHistoryPanel();
-        return true;
-      case '=':
-        this.handleProgrammerKey('=', 'equals');
-        return true;
-      case '⌫':
-        this.handleProgrammerKey('⌫', 'operator');
-        return true;
-      case 'C':
-        this.handleProgrammerKey('C', 'operator');
-        return true;
-      case 'CE':
-        this.handleProgrammerKey('CE', 'operator');
-        return true;
-      case '±':
-        this.handleProgrammerKey('±', 'operator');
-        return true;
-      case '%':
-        this.handleProgrammerKey('mod', 'operator');
-        return true;
-      case '+':
-      case '−':
-      case '×':
-      case '÷':
-        this.handleProgrammerKey(action, 'operator');
-        return true;
-      case '.':
-        return false;
-      default:
-        if (this.programmerController.isInputEnabled(action)) {
-          this.handleProgrammerKey(action, 'number');
-          return true;
-        }
-        return false;
-    }
-  }
-
-  /** 转换器/货币模式快捷键分发（数字输入面板） */
-  private dispatchNumericInputShortcut(action: string): boolean {
-    const isConverter = this.currentMode === MODE_CONVERTER;
-    switch (action) {
-      case '⌫':
-      case 'C':
-      case 'CE':
-      case '±':
-        if (isConverter) {
-          this.handleUnitKey(action, 'operator');
-        } else {
-          this.handleCurrencyKey(action, 'operator');
-        }
-        return true;
-      default:
-        if (isDigitAction(action) || action === '.') {
-          if (isConverter) {
-            this.handleUnitKey(action, 'number');
-          } else {
-            this.handleCurrencyKey(action, 'number');
-          }
-          return true;
-        }
-        return false;
-    }
+  /** 绑定快捷键落点：路由只管动作分派，具体执行仍是 Index 的既有方法 */
+  private bindShortcutTargets(): void {
+    const targets = this.shortcutTargets;
+    targets.memoryStore = () => { this.memoryStore(); };
+    targets.recallMemory = () => { this.recallMemory(); };
+    targets.memoryAdd = () => { this.memoryAdd(); };
+    targets.memorySubtract = () => { this.memorySubtract(); };
+    targets.clearMemory = () => { this.clearMemory(); };
+    targets.toggleHistoryPanel = () => { this.toggleHistoryPanel(); };
+    targets.calculatorKey = (label: string, kind: string) => { this.handleScientificRowKey(label, kind); };
+    targets.isCalculatorAction = (action: string) => isDigitAction(action) || CALC_KEY_ACTIONS.has(action);
+    targets.programmerKey = (label: string, kind: string) => { this.handleProgrammerKey(label, kind); };
+    targets.isProgrammerInput = (action: string) => this.programmerController.isInputEnabled(action);
+    targets.unitKey = (label: string, kind: string) => { this.handleUnitKey(label, kind); };
+    targets.currencyKey = (label: string, kind: string) => { this.handleCurrencyKey(label, kind); };
+    targets.graphZoom = (direction: string) => { this.requestGraphZoom(direction); };
   }
 
   build() {
@@ -517,33 +329,11 @@ struct Index {
         GraphingView({ isDocked: this.isDocked, viewMode: this.graphViewMode, appTheme: this.appTheme, onToggleViewMode: (mode: string) => { this.graphViewMode = mode; }, zoomRequest: this.graphZoomRequest })
           .layoutWeight(1)
       } else if (this.currentMode === MODE_CURRENCY) {
-        CurrencyConverterView({
-          fromCurrencyCode: this.fromCurrencyCode,
-          toCurrencyCode: this.toCurrencyCode,
-          currencyInput: this.currencyInput,
-          currencyOutput: this.currencyOutput,
-          exchangeRateText: this.exchangeRateText,
-          currencyUpdatedAt: this.currencyUpdatedAt,
-          isCurrencyOffline: this.isCurrencyOffline,
-          isRateOld: this.isRateOld,
-          showFromPicker: this.showFromPicker,
-          showToPicker: this.showToPicker,
+        CurrencyPane({
           isDocked: this.isDocked,
-          isRefreshing: this.currencyRefreshing,
-          onRefreshRates: () => { this.refreshCurrencyRates(); },
-          onCurrencyKey: (label: string, kind: string) => this.handleCurrencyKey(label, kind),
-          onSetFromCurrency: (code: string) => this.setFromCurrency(code),
-          onSetToCurrency: (code: string) => this.setToCurrency(code),
-          onToggleFromPicker: () => {
-            this.showToPicker = false;
-            this.showFromPicker = !this.showFromPicker;
-          },
-          onToggleToPicker: () => {
-            this.showFromPicker = false;
-            this.showToPicker = !this.showToPicker;
-          },
-          onCloseFromPicker: () => { this.showFromPicker = false; },
-          onCloseToPicker: () => { this.showToPicker = false; }
+          syncTick: this.currencySyncTick,
+          controller: this.currencyController,
+          onPersistNeeded: () => { this.persistUiState(); }
         })
       } else if (this.currentMode === MODE_PROGRAMMER) {
         ProgrammerView({
@@ -578,86 +368,13 @@ struct Index {
           onClearMemory: () => this.clearMemory()
         })
       } else if (this.currentMode === MODE_CONVERTER) {
-        ConverterView({
-          unitCategory: this.unitCategory,
-          allowNegative: this.unitController.category.allowNegative,
-          unitFrom: this.unitFrom,
-          unitTo: this.unitTo,
-          unitInput: this.unitInput,
-          unitOutput: this.unitOutput,
-          unitSuggested: this.unitSuggested,
-          showUnitFromPicker: this.showUnitFromPicker,
-          showUnitToPicker: this.showUnitToPicker,
-          activeSide: this.unitActiveSide,
+        UnitPane({
           isDocked: this.isDocked,
-          onUnitKey: (label: string, kind: string) => this.handleUnitKey(label, kind),
-          onSetUnitFrom: (key: string) => this.setUnitFrom(key),
-          onSetUnitTo: (key: string) => this.setUnitTo(key),
-          onToggleFromPicker: () => {
-            this.showUnitToPicker = false;
-            this.showUnitFromPicker = !this.showUnitFromPicker;
-          },
-          onToggleToPicker: () => {
-            this.showUnitFromPicker = false;
-            this.showUnitToPicker = !this.showUnitToPicker;
-          },
-          onCloseFromPicker: () => { this.showUnitFromPicker = false; },
-          onCloseToPicker: () => { this.showUnitToPicker = false; },
-          onToggleActiveSide: (side: string) => {
-            this.unitActiveSide = side;
-            this.unitController.setActiveSide(side);
-          }
+          syncTick: this.unitSyncTick,
+          controller: this.unitController
         })
       } else if (this.currentMode === MODE_DATE) {
-        DateCalcView({
-          dateCalcType: this.dateCalcType,
-          dateFrom: this.dateFrom,
-          dateTo: this.dateTo,
-          dateOffsetFrom: this.dateOffsetFrom,
-          dateYearOffset: this.dateYearOffset,
-          dateMonthOffset: this.dateMonthOffset,
-          dateDayOffset: this.dateDayOffset,
-          dateIsAdd: this.dateIsAdd,
-          dateDiffYears: this.dateDiffYears,
-          dateDiffMonths: this.dateDiffMonths,
-          dateDiffWeeks: this.dateDiffWeeks,
-          dateDiffDays: this.dateDiffDays,
-          dateDiffSame: this.dateDiffSame,
-          dateDiffTotalDays: this.dateDiffTotalDays,
-          dateOffsetResultY: this.dateOffsetResultY,
-          dateOffsetResultM: this.dateOffsetResultM,
-          dateOffsetResultD: this.dateOffsetResultD,
-          dateOffsetOutOfBound: this.dateOffsetOutOfBound,
-                    onSetCalcType: (type: string) => {
-            if (this.dateCalcType !== type) {
-              this.dateCalcType = type;
-              this.syncDateState();
-            }
-          },
-          onSetFrom: (d: Date) => {
-            this.dateController.setFromDate(d);
-            this.dateFrom = d;
-            this.syncDateState();
-          },
-          onSetTo: (d: Date) => {
-            this.dateController.setToDate(d);
-            this.dateTo = d;
-            this.syncDateState();
-          },
-          onSetOffsetFrom: (d: Date) => {
-            this.dateController.setOffsetFromDate(d);
-            this.dateOffsetFrom = d;
-            this.syncDateState();
-          },
-          onSetYearOffset: (v: number) => { this.dateController.setYearOffset(v); this.syncDateState(); },
-          onSetMonthOffset: (v: number) => { this.dateController.setMonthOffset(v); this.syncDateState(); },
-          onSetDayOffset: (v: number) => { this.dateController.setDayOffset(v); this.syncDateState(); },
-          onSetAdd: (isAdd: boolean) => {
-            this.dateController.setAddDirection(isAdd);
-            this.dateIsAdd = isAdd;
-            this.syncDateState();
-          }
-        }).layoutWeight(1)
+        DatePane({ controller: this.dateController })
       } else if (this.currentMode === MODE_SCIENTIFIC) {
         ScientificView({
           display: this.display,
@@ -880,19 +597,6 @@ struct Index {
     this.applyKeepOnTopWindow();
   }
 
-  /** 绘图模式快捷键分发：Ctrl+加/减号画布视口缩放（对齐原版） */
-  private dispatchGraphShortcut(action: string): boolean {
-    if (action === 'graph-zoom-in') {
-      this.requestGraphZoom('in');
-      return true;
-    }
-    if (action === 'graph-zoom-out') {
-      this.requestGraphZoom('out');
-      return true;
-    }
-    return false;
-  }
-
   /** 请求绘图缩放：每次生成唯一请求串（方向+序号），避免多 prop 同步时序导致方向滞后 */
   private requestGraphZoom(direction: string): void {
     this.graphZoomSeq++;
@@ -952,14 +656,15 @@ struct Index {
     return this.currentModeLabel();
   }
 
-  /** 侧边栏转换器分类选择：切到转换器模式并同步分类、收起选择器 */
+  /** 侧边栏转换器分类选择：控制器先行，再切模式并让面板重同步 */
   private selectUnitCategory(key: string): void {
-    this.enterMode(MODE_CONVERTER);
     if (this.unitController.category.key !== key) {
-      this.setUnitCategory(key);
+      this.unitController.selectCategory(key);
+      this.unitCategory = this.unitController.category.key;
+      this.unitSyncTick++;
     }
-    this.showUnitFromPicker = false;
-    this.showUnitToPicker = false;
+    this.enterMode(MODE_CONVERTER);
+    this.persistUiState();
   }
 
   private enterMode(key: string): void {
@@ -970,26 +675,13 @@ struct Index {
     }
     this.showSettings = false;
     this.currentMode = key;
-    if (key === MODE_CONVERTER) {
-      this.syncUnitState();
-    }
-    if (key === MODE_DATE) {
-      this.syncDateState();
-    }
-    if (key === MODE_CURRENCY) {
-      this.syncCurrencyState();
-    }
-    // 标准/科学切换时同步显示状态，使历史与记忆反映对应引擎
+    // 标准/科学切换时同步显示状态，使历史与记忆反映对应引擎（面板抽出后移除）
     if (key === MODE_STANDARD || key === MODE_SCIENTIFIC) {
       this.syncEngineState();
     }
     // 切换模式时收起所有临时浮层，避免切回科学模式时旧浮层状态残留导致重新弹出
     this.showTrigFlyout = false;
     this.showFuncFlyout = false;
-    this.showFromPicker = false;
-    this.showToPicker = false;
-    this.showUnitFromPicker = false;
-    this.showUnitToPicker = false;
     this.showHistoryPanel = false;
     this.persistUiState();
   }
@@ -1037,114 +729,16 @@ struct Index {
     this.syncProgrammerState();
   }
 
+  /** 快捷键路径：控制器变更后让已挂载的转换器面板重读快照 */
   private handleUnitKey(label: string, kind: string): void {
     this.unitController.handleKey(label, kind);
-    this.syncUnitState();
+    this.unitSyncTick++;
   }
 
-  private syncUnitState(): void {
-    const snapshot = this.unitController.getSnapshot();
-    this.unitCategory = snapshot.categoryKey;
-    this.unitFrom = snapshot.fromKey;
-    this.unitTo = snapshot.toKey;
-    this.unitInput = snapshot.input;
-    this.unitOutput = snapshot.output;
-    this.unitSuggested = snapshot.suggested;
-  }
-
-  private syncDateState(): void {
-    const diff = this.dateController.getDiffResult();
-    this.dateDiffYears = diff.years;
-    this.dateDiffMonths = diff.months;
-    this.dateDiffWeeks = diff.weeks;
-    this.dateDiffDays = diff.days;
-    this.dateDiffTotalDays = diff.totalDays;
-    this.dateDiffSame = diff.sameDates;
-    const offset = this.dateController.getOffsetResult();
-    this.dateOffsetOutOfBound = offset.outOfBound;
-    if (offset.resultDate !== null) {
-      this.dateOffsetResultY = offset.resultDate.getFullYear();
-      this.dateOffsetResultM = offset.resultDate.getMonth() + 1;
-      this.dateOffsetResultD = offset.resultDate.getDate();
-    }
-  }
-
-  private setUnitCategory(key: string): void {
-    this.unitController.selectCategory(key);
-    this.syncUnitState();
-    this.persistUiState();
-  }
-
-  private setUnitFrom(key: string): void {
-    this.unitController.selectFromUnit(key);
-    this.syncUnitState();
-    this.showUnitFromPicker = false;
-  }
-
-  private setUnitTo(key: string): void {
-    this.unitController.selectToUnit(key);
-    this.syncUnitState();
-    this.showUnitToPicker = false;
-  }
-
+  /** 快捷键路径：货币面板重读快照 */
   private handleCurrencyKey(label: string, kind: string): void {
     this.currencyController.handleKey(label, kind);
-    this.syncCurrencyState();
-  }
-
-  private syncCurrencyState(): void {
-    const snapshot = this.currencyController.getSnapshot();
-    this.fromCurrencyCode = snapshot.fromCurrency.code;
-    this.toCurrencyCode = snapshot.toCurrency.code;
-    this.currencyInput = snapshot.input;
-    this.currencyOutput = snapshot.output;
-    this.exchangeRateText = this.currencyController.exchangeRateText();
-    this.currencyUpdatedAt = this.currencyController.formattedTimestamp();
-    this.isCurrencyOffline = snapshot.isOffline;
-    this.isRateOld = this.currencyController.isRateOlderThanWeek();
-  }
-
-  /** 货币：拉取在线汇率（固定默认源），成功后应用、缓存并重算 */
-  private async refreshCurrencyRates(): Promise<void> {
-    if (this.currencyRefreshing) return;
-    this.currencyRefreshing = true;
-    try {
-      const result = await fetchRatesFrom(DEFAULT_RATE_SOURCE_URL);
-      const mgr = getContext(this).resourceManager;
-      if (result.ok && result.rates !== null) {
-        this.currencyController.applyRates(result.rates, result.updatedAt);
-        this.syncCurrencyState();
-        try {
-          const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-          AppPreferences.saveRateCache(ctx, this.currencyController.exportRatesJson(), result.updatedAt);
-        } catch (cacheErr) {
-          console.error(`Failed to cache rates: ${cacheErr}`);
-        }
-        this.getUIContext().getPromptAction().showToast({
-          message: resStr(mgr, $r('app.string.currency_refresh_ok'))
-        });
-      } else {
-        this.getUIContext().getPromptAction().showToast({
-          message: resStr(mgr, $r('app.string.currency_refresh_fail'))
-        });
-      }
-    } finally {
-      this.currencyRefreshing = false;
-    }
-  }
-
-  private setFromCurrency(code: string): void {
-    this.currencyController.selectFromCurrency(code);
-    this.syncCurrencyState();
-    this.persistUiState();
-    this.showFromPicker = false;
-  }
-
-  private setToCurrency(code: string): void {
-    this.currencyController.selectToCurrency(code);
-    this.syncCurrencyState();
-    this.persistUiState();
-    this.showToPicker = false;
+    this.currencySyncTick++;
   }
 }
 

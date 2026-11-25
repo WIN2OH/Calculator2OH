@@ -40,10 +40,19 @@ per-mode booleans (`scientificMode`, `programmerMode`, …) are gone — do not 
 
 Two-layer architecture:
 
-- `entry/src/main/ets/pages/` — rendering and state bridging. `Index.ets` (~1150 lines) owns the
+- `entry/src/main/ets/pages/` — rendering and state bridging. `Index.ets` (~744 lines) owns the
   page `@State`, mode routing, docked history/memory pane, theme/language persistence and the keyboard
   shortcut dispatch. Chrome lives in `pages/shell/`: `ModeCatalog.ets` (mode data), `AppSideBar.ets`
-  (navigation list) and `AppHeader.ets` (brand/back/title/keep-on-top/graph-view/history buttons).
+  (navigation list), `AppHeader.ets` (brand/back/title/keep-on-top/graph-view/history buttons) and
+  `UiStateStore.ets` (Preferences orchestration for theme / page restore / rate cache, including the
+  "suppress persist while restoring" flag). Keyboard shortcuts are routed by
+  `model/modes/ShortcutRouter.ets`: `Index` injects a `ShortcutTargets` closure table in
+  `aboutToAppear`, the router decides per mode, and unhandled keys keep bubbling.
+  Converter, date and currency modes live in `pages/modes/` panes (`UnitPane.ets`, `DatePane.ets`,
+  `CurrencyPane.ets`): each pane owns its render mirror as `@State`, takes the shared controller as a
+  plain parameter, and re-reads `getSnapshot()` on `aboutToAppear` and when its `syncTick` prop
+  changes. That is what preserves inputs across mode switches — never duplicate engine state in the
+  pane, always re-sync from the controller.
 - `entry/src/main/ets/model/` — pure TypeScript engines with no ArkUI imports, so they can run
   under Node. State is exposed through `getSnapshot()`-style result objects. Per-mode business logic
   lives in `model/modes/` controllers (`CalculatorModeController`, `ProgrammerModeController`,
@@ -115,13 +124,14 @@ Implemented:
   both unit and currency modes, `converterDisplayValue` localization) and `model/InputBuffer.ets`
   (shared digit/backspace/negate string editing; engines call convert()/convertBack() themselves
   so reverse write-back must not re-trigger forward conversion). Currency view takes the
-  preformatted exchange-rate line from `Index.ets` as an `@Prop` — the view holds no engine.
+  preformatted exchange-rate line from its pane (`CurrencyPane`) as an `@Prop` — the view holds no
+  engine.
 - History/memory panel — docked side pane on wide windows, half-modal sheet on narrow.
 - Responsive layout from `getWindowWidthBreakpoint()`: `isDocked` at WIDTH_MD/LG/XL,
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 40 suites, 424 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 41 suites, 434 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -355,14 +365,16 @@ The original Windows Calculator directory previously contained its own nested `.
 
 ## Recommended next work
 
-1. Continue the Shell split (phase 3C of `docs/ocp-srp-refactor-plan.md`): `Index.ets` is still
-   ~1150 lines with ~74 `@State`; controllers, `ModeCatalog`, `AppSideBar` and `AppHeader` are split
-   out, but per-mode session state (inputs/history/memory) still lives in `Index` and mode switches
-   rely on re-syncing snapshots. Move it into `@Observed` session stores (or per-mode components with
-   page-level storage) while preserving the current "switching modes keeps inputs" behavior, and move
-   the `dispatchShortcut` chain plus `restoreLastPage`/`persistUiState` into `pages/shell/`.
-   Graphing is fully split (`GraphingView.ets` ~1410 lines; renderer, viewport math, trace
-   locator, keyboard model, equation row, analysis panel, flyouts and settings panel are separate).
+1. Continue the Shell split (phase 3C-3 of `docs/ocp-srp-refactor-plan.md`): `Index.ets` is ~744
+   lines with 41 `@State`; converter/date/currency panes are extracted, but the calculator
+   (standard/scientific) and programmer mirrors and the docked history-panel data still live in
+   `Index`. Extract `CalculatorPane`/`ProgrammerPane` the same way (pane state + controller re-sync on
+   mount / `syncTick`), and report `history`/`memoryStack`/`hasMemory` up for the docked
+   `HistoryPanel` (or move the panel into the mode surface). `isHistorySheetOpen`/`sidePaneTab` are
+   `@Link` into the existing views; when the panes move, either forward them as `@Link` into the pane
+   or convert the views to `@Prop` + close callbacks. Graphing is fully split
+   (`GraphingView.ets` ~1410 lines; renderer, viewport math, trace locator, keyboard model, equation
+   row, analysis panel, flyouts and settings panel are separate).
 2. Keep display tokens inside expression/parenthesis mode so unary text survives in history.
 3. Currency rates polish: auto-refresh on entry, background refresh scheduling, richer staleness
    handling on top of the existing `utils/CurrencyRateService.ets` fetch/cache flow.
