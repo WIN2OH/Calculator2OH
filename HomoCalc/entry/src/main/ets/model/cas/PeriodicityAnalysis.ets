@@ -223,10 +223,29 @@ function formatPeriod(numerator: number, denominator: number): string {
   return (num === 1 ? '' : num.toString()) + 'π/' + den.toString();
 }
 
+/** 不改变内层周期的外层函数：f(g(x)) 的周期等于 g 的周期（abs 等折叠函数不在列） */
+const PERIOD_PRESERVING_OUTER: string[] = [
+  'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'exp', 'ln', 'log', 'sqrt',
+  'sinh', 'cosh', 'tanh', 'sech', 'atan', 'asin', 'acos', 'floor', 'ceil', 'round', 'sign',
+];
+
 /**
  * 返回以 π 表示的周期文本（如 `2π`、`π`、`π/2`）；无法识别时返回 null。
  */
 export function detectTrigPeriodicity(node: ExprNode): string | null {
+  const direct: string | null = directPeriod(node);
+  if (direct !== null) {
+    return direct;
+  }
+  // 复合：外层函数不折叠周期时，周期与内层一致（如 sin(tan(x)) → π）
+  if (node instanceof FunctionNode && PERIOD_PRESERVING_OUTER.indexOf(node.name) >= 0) {
+    return detectTrigPeriodicity(node.argument);
+  }
+  return null;
+}
+
+/** 直接频率组合（原有逻辑，不含复合递归） */
+function directPeriod(node: ExprNode): string | null {
   const frequencies: FrequencySet | null = collect(node);
   if (frequencies === null || frequencies.frequencies.length === 0) {
     return null;

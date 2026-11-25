@@ -49,6 +49,18 @@ export default function casPeriodicityAnalysisTest() {
       expect(period('sin(x/2)')).assertEqual('');
     });
 
+    it('inherits the inner period through composite outers', 0, () => {
+      // 外层不折叠周期时，f(g(x)) 的周期等于 g 的周期
+      expect(period('sin(tan(x))')).assertEqual('π');
+      expect(period('cos(tan(x))')).assertEqual('π');
+      expect(period('sin(tan(2x))')).assertEqual('π/2');
+      expect(period('sin(sin(x))')).assertEqual('2π');
+      expect(period('exp(sin(x))')).assertEqual('2π');
+      expect(period('sqrt(sin(x))')).assertEqual('2π');
+      expect(period('ln(cos(x))')).assertEqual('2π');
+      expect(period('sin(cos(tan(x)))')).assertEqual('π');
+    });
+
     it('publishes the combined period through the provider', 0, () => {
       const provider = new SymbolicAnalysisProvider();
       const sum = provider.analyze('sin(x) + cos(x)', new AnalysisOptions());

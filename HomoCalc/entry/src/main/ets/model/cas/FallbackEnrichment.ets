@@ -17,6 +17,8 @@ import { Polynomial } from './Polynomial';
 import { RationalFunction } from './RationalFunction';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { analyzeDomainDetailed, DomainAnalysisResult } from './DomainAnalysis';
+import { composeCompositeRange } from './CompositeRangeAnalysis';
+import { IntervalSet } from './IntervalSet';
 import { analyzeParity } from './ParityAnalysis';
 import { detectTrigPeriodicity } from './PeriodicityAnalysis';
 import { analyzeComposite, CompositeAnalysisResult } from './CompositeAnalysis';
@@ -118,6 +120,11 @@ export function enrichFallbackAnalysis(node: ExprNode | null, data: GraphAnalysi
       }
     }
     applySimpleZeros(node, data);
+    // 复合值域：外层的精确值域作用在内层值域上（如 sin(tan(x)) → [-1, 1]）
+    const composedRange: IntervalSet | null = composeCompositeRange(node);
+    if (composedRange !== null) {
+      data.range = composedRange;
+    }
     const parity: string | null = analyzeParity(node);
     if (parity !== null) {
       data.parity = parity;

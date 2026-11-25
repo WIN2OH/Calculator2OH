@@ -160,7 +160,12 @@ radian constants), π-absorbed slopes (sin(πx) style) and distributive argument
 e/√n slopes alike; a π-absorbed slope combined with a radian phase (sin(πx + 1)) falls back
 because its families would contain 1/π; sin^n/cos^n (n = 2..12) are exact, while for n ≥ 3 no inflections
 are listed (their inflections solve cos²θ = 1/n and are irrational);
-other nested compositions (e.g. ln(sin(2x) + √2)) still fall back to sampling. The shared
+other nested compositions (e.g. ln(sin(2x) + √2)) still fall back to sampling, except the
+composite facts filled in by `FallbackEnrichment`: in radians `analyzeDomainDetailed` excludes
+inner trig poles (`sin(tan(x))` → `x ≠ πn₁ + π/2, ∀n₁ ∈ ℤ`), `CompositeRangeAnalysis` composes the
+outer sin/cos/tan/cot/abs/exp range over the inner exact range (`sin(tan(x))` → `y ∈ [-1, 1]`), and
+`PeriodicityAnalysis` inherits the inner period through period-preserving outers (`sin(tan(x))` → π);
+intercepts and extrema of such composites are still sampled. The shared
 `model/cas/Limit.ets` engine proves limits for rational functions, elementary functions and common
 composites (exp/ln/sqrt, exponential decay × polynomial, log/polynomial, exp/polynomial), returns
 `unknown` for uncovered forms instead of sampling, and backs horizontal asymptotes plus the rational
