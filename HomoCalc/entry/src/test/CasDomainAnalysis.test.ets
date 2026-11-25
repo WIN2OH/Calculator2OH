@@ -1,7 +1,7 @@
 import { describe, it, expect } from '@ohos/hypium';
 import { CasParser } from '../main/ets/model/cas/Parser';
 import { ExprNode } from '../main/ets/model/cas/Ast';
-import { analyzeDomain } from '../main/ets/model/cas/DomainAnalysis';
+import { analyzeDomain, analyzeDomainDetailed } from '../main/ets/model/cas/DomainAnalysis';
 import { IntervalSet } from '../main/ets/model/cas/IntervalSet';
 import { AnalysisOptions } from '../main/ets/model/cas/Types';
 import { SymbolicAnalysisProvider } from '../main/ets/model/cas/SymbolicAnalysisProvider';
@@ -10,6 +10,14 @@ function domainOf(expression: string): IntervalSet | null {
   const node: ExprNode | null = new CasParser().parse(expression);
   if (node === null) throw new Error('parse failed: ' + expression);
   return analyzeDomain(node);
+}
+
+/** 复合定义域族文本；无法确定时返回空串 */
+function familyOf(expression: string): string {
+  const node: ExprNode | null = new CasParser().parse(expression);
+  if (node === null) throw new Error('parse failed: ' + expression);
+  const result = analyzeDomainDetailed(node, true);
+  return result === null ? '' : result.familyText;
 }
 
 function countOf(domain: IntervalSet | null): number {
@@ -139,6 +147,40 @@ export default function casDomainAnalysisTest() {
       const absolute = provider.analyze('abs(x - 2)', new AnalysisOptions());
       expect(absolute.xIntercepts.length).assertEqual(1);
       expect(Math.abs(absolute.xIntercepts[0] - 2) <= 1e-9).assertTrue();
+    });
+
+    it('derives pole families for trig compositions', 0, () => {
+      // 对齐原版：sin(tan(x)) 定义域排除 tan 的极点族
+      expect(familyOf('sin(tan(x))')).assertEqual('x ≠ πn₁ + π/2, ∀n₁ ∈ ℤ');
+      expect(familyOf('cos(tan(x))')).assertEqual('x ≠ πn₁ + π/2, ∀n₁ ∈ ℤ');
+      expect(familyOf('abs(sec(x))')).assertEqual('x ≠ πn₁ + π/2, ∀n₁ ∈ ℤ');
+      expect(familyOf('exp(csc(x))')).assertEqual('x ≠ πn₁, ∀n₁ ∈ ℤ');
+      expect(familyOf('sin(tan(2x))')).assertEqual('x ≠ π(2n₁ + 1)/4, ∀n₁ ∈ ℤ');
+      expect(familyOf('sin(tan(3x))')).assertEqual('x ≠ π(2n₁ + 1)/6, ∀n₁ ∈ ℤ');
+      expect(familyOf('sin(tan(x/2))')).assertEqual('x ≠ π(2n₁ + 1), ∀n₁ ∈ ℤ');
+      expect(familyOf('sin(cot(x/2))')).assertEqual('x ≠ 2πn₁, ∀n₁ ∈ ℤ');
+      expect(familyOf('sin(tan(x + π/2))')).assertEqual('x ≠ πn₁, ∀n₁ ∈ ℤ');
+      // 原始弧度常数相位与极点族嵌套暂不支持
+      expect(familyOf('sin(tan(x + 1))')).assertEqual('');
+      expect(familyOf('sin(tan(tan(x)))')).assertEqual('');
+    });
+
+    it('declines composite domains outside the family pass', 0, () => {
+      // 外层极点函数无法取原像
+      expect(familyOf('tan(sin(x))')).assertEqual('');
+      // 周期族与多项式约束混用
+      expect(familyOf('sin(tan(x))/x')).assertEqual('');
+      // 非仿射参数
+      expect(familyOf('sin(tan(x^2))')).assertEqual('');
+    });
+
+    it('exposes the pole family through the numeric fallback enrichment', 0, () => {
+      const provider = new SymbolicAnalysisProvider();
+      const data = provider.analyze('sin(tan(x))', new AnalysisOptions());
+      expect(data.error).assertEqual('');
+      expect(data.overrides === null ? '' : data.overrides.domain)
+        .assertEqual('x ≠ πn₁ + π/2, ∀n₁ ∈ ℤ');
+      expect(data.domain === null).assertTrue();
     });
   });
 }

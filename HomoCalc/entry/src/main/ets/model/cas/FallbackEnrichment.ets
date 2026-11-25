@@ -16,7 +16,7 @@ import { ExprNode, FunctionNode } from './Ast';
 import { Polynomial } from './Polynomial';
 import { RationalFunction } from './RationalFunction';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
-import { analyzeDomain } from './DomainAnalysis';
+import { analyzeDomainDetailed, DomainAnalysisResult } from './DomainAnalysis';
 import { analyzeParity } from './ParityAnalysis';
 import { detectTrigPeriodicity } from './PeriodicityAnalysis';
 import { analyzeComposite, CompositeAnalysisResult } from './CompositeAnalysis';
@@ -103,9 +103,19 @@ export function enrichFallbackAnalysis(node: ExprNode | null, data: GraphAnalysi
     return data;
   }
   try {
-    const domain = analyzeDomain(node);
-    if (domain !== null) {
-      data.domain = domain;
+    // 复合定义域：rad 制下支持 tan/sec/csc/cot 极点周期族（如 sin(tan(x))）
+    const domainResult: DomainAnalysisResult | null =
+      analyzeDomainDetailed(node, options.trigUnit === 'rad');
+    if (domainResult !== null) {
+      if (domainResult.familyText.length > 0) {
+        if (data.overrides === null) {
+          data.overrides = new AnalysisTextOverrides();
+        }
+        data.overrides.domain = domainResult.familyText;
+        data.domain = null;
+      } else if (domainResult.set !== null) {
+        data.domain = domainResult.set;
+      }
     }
     applySimpleZeros(node, data);
     const parity: string | null = analyzeParity(node);

@@ -9,7 +9,7 @@
 
 import { ExprNode, BinaryNode, FunctionNode, NumberNode, VariableNode, ConstantNode, UnaryNode } from './Ast';
 import { Rational } from './Rational';
-import { parseAffine } from './AffineParameter';
+import { parseAffine, AffineParameter } from './AffineParameter';
 import { formatApproximate } from './Format';
 import { Interval, IntervalSet } from './IntervalSet';
 import {
@@ -254,6 +254,57 @@ function shiftedFamily(q: Rational, a: number, slope: number): string {
     return '';
   }
   return familyText(a * denominator, phaseNumerator(q), denominator * slope);
+}
+
+/**
+ * 极点周期族文本（供复合定义域分析复用）。
+ *
+ * tan/sec 的极点在 u = π/2 + πn，cot/csc 在 u = πn；对仿射参数 u = kx + φπ
+ * 解出 x 族文本。k=1 且 φ=0 时采用原版复合面板拼写（πn₁ + π/2，∀n₁ ∈ ℤ）；
+ * 其余情形与三角周期族约定一致（familyText 拼写）。无法精确表达时返回 null。
+ */
+export function poleDomainFamily(name: string, argument: ExprNode): string | null {
+  const halfPiOdd: boolean = name === 'tan' || name === 'sec';
+  const base: boolean = name === 'cot' || name === 'csc';
+  if (!halfPiOdd && !base) {
+    return null;
+  }
+
+  const linear: TrigLinear | null = linearPhase(argument);
+  if (linear !== null) {
+    const slope: number = linear.slope;
+    const phase: Rational = linear.phase;
+    if (slope === 1 && phase.isZero()) {
+      return halfPiOdd ? 'x ≠ πn₁ + π/2, ∀n₁ ∈ ℤ' : 'x ≠ πn₁, ∀n₁ ∈ ℤ';
+    }
+    const r: Rational = phaseModuloOne(phase);
+    const r2: Rational = phaseModuloTwo(phase);
+    const half: Rational = new Rational(1n, 2n);
+    const asymptotePhase: Rational = halfPiOdd ? half.subtract(r2) : r.negate();
+    const text: string = shiftedFamily(asymptotePhase, 1, slope);
+    return text.length > 0 ? 'x ≠ ' + text + ', ∀n₁ ∈ ℤ' : null;
+  }
+
+  // 纯有理斜率 k（无相位）：x = π(n + c)/k，c = 1/2（tan/sec）或 0（cot/csc）
+  const affine: AffineParameter | null = parseAffine(argument);
+  if (affine === null || !affine.offset.isZero()) {
+    return null;
+  }
+  const slopeValue: number = affine.slope.toNumber();
+  if (!isFinite(slopeValue) || slopeValue <= 0 || slopeValue > MAX_TRIG_SLOPE) {
+    return null;
+  }
+  if (affine.slope.denominator > 12n || affine.slope.numerator > 144n) {
+    return null;
+  }
+  // k = p/q：x = π·q·(n + c)/p；c = a₁/b₁ → 文本 π(q·b₁·n + q·a₁)/(b₁·p)
+  const p: number = Number(affine.slope.numerator);
+  const q: number = Number(affine.slope.denominator);
+  const constNum: number = halfPiOdd ? q : 0;          // q·a₁，c = 1/2 或 0
+  const constDen: number = halfPiOdd ? 2 : 1;          // b₁
+  const familyDen: number = constDen * p;              // b₁·p
+  const text: string = familyText(q * constDen, constNum, familyDen);
+  return text.length > 0 ? 'x ≠ ' + text + ', ∀n₁ ∈ ℤ' : null;
 }
 
 /** π(an₁ + b)/d 的文本；自动约分并省略不必要的括号（供复合模块复用） */
