@@ -390,7 +390,8 @@ The original Windows Calculator directory previously contained its own nested `.
 2. Keep display tokens inside expression/parenthesis mode so unary text survives in history.
 3. Currency rates polish: auto-refresh on entry, background refresh scheduling, richer staleness
    handling on top of the existing `utils/CurrencyRateService.ets` fetch/cache flow.
-4. A11y coverage: standard/scientific/programmer/graphing keyboards, memory keys, graphing category
+4. A11y coverage: standard/scientific/programmer/graphing keyboards (including the trig/func
+   flyouts, the graphing 2ⁿᵈ variants and inverse-function names), memory keys, graphing category
    flyouts and graph settings are covered by `pages/A11yLabels.ets` (`keyAccessibilityLabel`,
    `graphKeyAccessibilityLabel`, `programmerKeyAccessibilityLabel`). Remaining gap: TalkBack
    walk-through on a device (the emulator only proves the tree builds) and the graphing canvas/trace
