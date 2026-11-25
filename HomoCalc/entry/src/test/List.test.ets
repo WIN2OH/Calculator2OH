@@ -36,6 +36,7 @@ import casAnalysisPipelineTest from './CasAnalysisPipeline.test';
 import graphViewportTest from './GraphViewport.test';
 import graphTraceTest from './GraphTrace.test';
 import graphKeyboardTest from './GraphKeyboard.test';
+import viewAutoFitTest from './ViewAutoFit.test';
 import modeControllersTest from './ModeControllers.test';
 import shortcutRouterTest from './ShortcutRouter.test';
 
@@ -78,6 +79,7 @@ export default function testsuite() {
   graphViewportTest();
   graphTraceTest();
   graphKeyboardTest();
+  viewAutoFitTest();
   modeControllersTest();
   shortcutRouterTest();
 }

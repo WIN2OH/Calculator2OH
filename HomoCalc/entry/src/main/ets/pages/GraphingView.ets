@@ -19,6 +19,7 @@ import { AnalysisPanel } from './graph/AnalysisPanel';
 import { GraphCategoryMenu } from './graph/GraphCategoryMenu';
 import { EquationKind } from '../model/graph/PlottableEquation';
 import { Viewport } from '../model/graph/Viewport';
+import { ViewAutoFit } from '../model/graph/ViewAutoFit';
 import { GraphRenderInput, GraphRenderer } from '../model/graph/GraphRenderer';
 import { findNearestCurvePoint, formatTraceLabel, TraceQuery } from '../model/graph/TraceLocator';
 import {
@@ -382,8 +383,12 @@ export struct GraphingView {
 
   // ============ 视图控制 ============
 
+  /**
+   * 重置视图：对齐原版 ResetGrid 默认分支（原版自动刷新视图）——
+   * 按当前方程自动调整视口 x/y 最大值最小值；无可拟合方程时回到默认 (±10, ±10)。
+   */
   private resetView(): void {
-    this.viewport = new Viewport(-10, 10, -10, 10);
+    this.viewport = ViewAutoFit.fit(this.engine, this.equations);
     this.drawGraph();
   }
 
@@ -843,7 +848,7 @@ export struct GraphingView {
       else if (toolKey === 'zoom-out') { this.zoomOut(); }
       else { this.resetView(); }
     })
-    // 重置按钮为移植新增控件（原版无对应按钮），提示沿用重置视图文案
+    // 重置按钮为移植新增的快捷控件，行为对齐原版「重置视图」的自动适配逻辑
     .bindTips(toolKey === 'reset' ? $r('app.string.graph_a11y_reset_view')
       : (toolKey === 'zoom-in' ? $r('app.string.tooltip_zoom_in') : $r('app.string.tooltip_zoom_out')), TIPS_NO_ARROW)
     .accessibilityText(this.zoomA11y(toolKey));

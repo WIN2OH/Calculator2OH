@@ -126,13 +126,13 @@ export struct GraphSettingsPanel {
     return (isFinite(v) && !isNaN(v)) ? v : NaN;
   }
 
-  /** 重置视图（父组件负责恢复默认视口，本地输入框同步复位） */
+  /**
+   * 重置视图：父组件按方程自动适配新视口（原版自动刷新视图行为），
+   * 本地四个范围输入框由 viewport 的 @Watch 回填，此处仅解除输入焦点锁定并清除错误态。
+   */
   private resetViewAndSettings(): void {
+    this.focusedRangeField = -1;
     this.onReset();
-    this.setXMin = '-10';
-    this.setXMax = '10';
-    this.setYMin = '-10';
-    this.setYMax = '10';
     this.clearErrors();
   }
 
