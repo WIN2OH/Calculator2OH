@@ -139,6 +139,7 @@
     {"name": "graph_a11y_settings", "value": "設定"},
     {"name": "graph_a11y_select", "value": "選択"},
     {"name": "graph_a11y_reset_view", "value": "表示のリセット"},
+    {"name": "graph_auto_fit_view", "value": "表示を自動更新"},
     {"name": "graph_a11y_share_image", "value": "グラフを共有"},
     {"name": "graph_share_image_title", "value": "関数のグラフ"},
     {"name": "graph_share_image_failed", "value": "画像の生成に失敗しました"},

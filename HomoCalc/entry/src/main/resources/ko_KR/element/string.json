@@ -139,6 +139,7 @@
     {"name": "graph_a11y_settings", "value": "설정"},
     {"name": "graph_a11y_select", "value": "선택"},
     {"name": "graph_a11y_reset_view", "value": "보기 다시 설정"},
+    {"name": "graph_auto_fit_view", "value": "보기 자동 새로 고침"},
     {"name": "graph_a11y_share_image", "value": "그래프 공유"},
     {"name": "graph_share_image_title", "value": "함수 그래프"},
     {"name": "graph_share_image_failed", "value": "이미지 생성 실패"},

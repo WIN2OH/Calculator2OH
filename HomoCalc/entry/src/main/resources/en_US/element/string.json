@@ -162,6 +162,7 @@
     {"name": "graph_a11y_settings", "value": "Settings"},
     {"name": "graph_a11y_select", "value": "Select"},
     {"name": "graph_a11y_reset_view", "value": "Reset view"},
+    {"name": "graph_auto_fit_view", "value": "Auto refresh view"},
     {"name": "graph_a11y_share_image", "value": "Share graph"},
     {"name": "graph_share_image_title", "value": "Function graph"},
     {"name": "graph_share_image_failed", "value": "Failed to generate image"},

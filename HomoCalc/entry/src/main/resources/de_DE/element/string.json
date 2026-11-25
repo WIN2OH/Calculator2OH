@@ -139,6 +139,7 @@
     {"name": "graph_a11y_settings", "value": "Diagrammoptionen"},
     {"name": "graph_a11y_select", "value": "Auswählen"},
     {"name": "graph_a11y_reset_view", "value": "Ansicht zurücksetzen"},
+    {"name": "graph_auto_fit_view", "value": "Ansicht automatisch aktualisieren"},
     {"name": "graph_a11y_share_image", "value": "Diagramm teilen"},
     {"name": "graph_share_image_title", "value": "Funktionsdiagramm"},
     {"name": "graph_share_image_failed", "value": "Bild konnte nicht erstellt werden"},

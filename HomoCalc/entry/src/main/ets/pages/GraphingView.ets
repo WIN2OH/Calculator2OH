@@ -88,6 +88,8 @@ export struct GraphingView {
   private isSharingGraph: boolean = false;
   /** 追踪模式（分析工具）：开启后指针由鼠标/方向键/拖动控制，点击画布退出 */
   @State traceMode: boolean = false;
+  /** 自动刷新视图：开启后方程变化时自动适配视口（默认关闭） */
+  @State autoFitView: boolean = false;
   /** 最近点标记：屏幕坐标 + 坐标文本，null 时不显示 */
   @State traceMarker: TraceMarker | null = null;
   /** 指针数学坐标（追踪模式与 hover 共用） */
@@ -180,14 +182,14 @@ export struct GraphingView {
         only.tokens = [];
         this.reparseEquation(only);
       }
-      this.drawGraph();
+      this.redrawEquations();
       return;
     }
     this.equations = this.equations.filter((e: EquationItem) => e.id !== id);
     if (this.activeEquationId === id && this.equations.length > 0) {
       this.activeEquationId = this.equations[this.equations.length - 1].id;
     }
-    this.drawGraph();
+    this.redrawEquations();
   }
 
   /** 解析单条方程：优先不等式 → 等式（含 y）→ x/y=常数 → 普通函数 */
@@ -264,7 +266,7 @@ export struct GraphingView {
     const item = this.getEquation(id);
     if (!item) return;
     this.reparseEquation(item);
-    this.drawGraph();
+    this.redrawEquations();
   }
 
   private onEquationCaret(id: number, caret: number): void {
@@ -284,7 +286,7 @@ export struct GraphingView {
     const item = this.getEquation(id);
     if (!item) return;
     item.visible = !item.visible;
-    this.drawGraph();
+    this.redrawEquations();
   }
 
   private onEquationDelete(id: number): void {
@@ -325,7 +327,7 @@ export struct GraphingView {
     item.caret = pos + token.length;
     item.pendingCaret = item.caret;
     this.reparseEquation(item);
-    this.drawGraph();
+    this.redrawEquations();
     this.restoreCaretAfterEdit(item);
   }
 
@@ -337,7 +339,7 @@ export struct GraphingView {
     item.pendingCaret = 0;
     item.valid = false;
     item.tokens = [];
-    this.drawGraph();
+    this.redrawEquations();
     this.restoreCaretAfterEdit(item);
   }
 
@@ -350,7 +352,7 @@ export struct GraphingView {
     item.caret = pos - 1;
     item.pendingCaret = item.caret;
     this.reparseEquation(item);
-    this.drawGraph();
+    this.redrawEquations();
     this.restoreCaretAfterEdit(item);
   }
 
@@ -358,7 +360,7 @@ export struct GraphingView {
     this.equations.forEach((e: EquationItem) => this.reparseEquation(e));
     // 回车：焦点与高亮自动转移到下一项（原版行为）
     this.advanceToNextEquation();
-    this.drawGraph();
+    this.redrawEquations();
   }
 
   private handleKey(label: string, kind: string): void {
@@ -384,11 +386,27 @@ export struct GraphingView {
   // ============ 视图控制 ============
 
   /**
-   * 重置视图：对齐原版 ResetGrid 默认分支（原版自动刷新视图）——
+   * 重置视图（设置面板一次性入口）：对齐原版 ResetGrid 默认分支——
    * 按当前方程自动调整视口 x/y 最大值最小值；无可拟合方程时回到默认 (±10, ±10)。
    */
   private resetView(): void {
     this.viewport = ViewAutoFit.fit(this.engine, this.equations);
+    this.drawGraph();
+  }
+
+  /** 自动刷新视图开关：开启时立即按当前方程适配一次 */
+  private toggleAutoFitView(): void {
+    this.autoFitView = !this.autoFitView;
+    if (this.autoFitView) {
+      this.redrawEquations();
+    }
+  }
+
+  /** 方程变化后的重绘：自动刷新视图开启时按方程自动适配视口 */
+  private redrawEquations(): void {
+    if (this.autoFitView) {
+      this.viewport = ViewAutoFit.fit(this.engine, this.equations);
+    }
     this.drawGraph();
   }
 
@@ -744,13 +762,13 @@ export struct GraphingView {
       .markAnchor({ x: '100%', y: 0 })
       .translate({ x: -8 });
 
-      // 右下角缩放控制
+      // 右下角缩放控制 + 自动刷新视图开关
       Column() {
         this.zoomButton('sys.symbol.plus', 'zoom-in');
         Divider().color($r('app.color.divider_color')).margin({ left: 6, right: 6 });
         this.zoomButton('sys.symbol.minus', 'zoom-out');
         Divider().color($r('app.color.divider_color')).margin({ left: 6, right: 6 });
-        this.zoomButton('sys.symbol.dot_circle', 'reset');
+        this.zoomButton('sys.symbol.arrow_clockwise', 'auto-fit');
       }
       .width(44)
       .borderRadius(8)
@@ -790,7 +808,6 @@ export struct GraphingView {
     try {
       const mgr = getContext(this).resourceManager;
       if (toolKey === 'select') return resStr(mgr, $r('app.string.graph_a11y_select'));
-      if (toolKey === 'reset') return resStr(mgr, $r('app.string.graph_a11y_reset_view'));
       if (toolKey === 'share') return resStr(mgr, $r('app.string.graph_a11y_share_image'));
     } catch (err) {
       // 资源管理器不可用时回退
@@ -804,7 +821,7 @@ export struct GraphingView {
       const mgr = getContext(this).resourceManager;
       if (toolKey === 'zoom-in') return resStr(mgr, $r('app.string.graph_a11y_zoom_in'));
       if (toolKey === 'zoom-out') return resStr(mgr, $r('app.string.graph_a11y_zoom_out'));
-      if (toolKey === 'reset') return resStr(mgr, $r('app.string.graph_a11y_reset_view'));
+      if (toolKey === 'auto-fit') return resStr(mgr, $r('app.string.graph_auto_fit_view'));
     } catch (err) {
       // 资源管理器不可用时回退
     }
@@ -825,7 +842,6 @@ export struct GraphingView {
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
       if (toolKey === 'select') { this.toggleTraceMode(); }
-      else if (toolKey === 'reset') { this.resetView(); }
       else if (toolKey === 'share') { this.shareGraphImage(); }
     })
     .bindTips(toolKey === 'share' ? $r('app.string.tooltip_share')
@@ -835,21 +851,24 @@ export struct GraphingView {
 
   @Builder
   zoomButton(symbol: string, toolKey: string) {
+    // 自动刷新视图开关与右上角工具按钮同款外观（34×34 圆角 6），开启时强调底色
     Row() {
       SymbolGlyph($r(symbol))
         .fontSize(18)
-        .fontColor([$r('app.color.secondary_text')]);
+        .fontColor([(toolKey === 'auto-fit' && this.autoFitView) ? Color.White : $r('app.color.secondary_text')]);
     }
-    .width(44)
-    .height(40)
+    .width(toolKey === 'auto-fit' ? 34 : 44)
+    .height(toolKey === 'auto-fit' ? 34 : 40)
+    .borderRadius(6)
+    .margin(toolKey === 'auto-fit' ? { top: 3, bottom: 3 } : {})
+    .backgroundColor((toolKey === 'auto-fit' && this.autoFitView) ? $r('app.color.accent_color') : Color.Transparent)
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
       if (toolKey === 'zoom-in') { this.zoomIn(); }
       else if (toolKey === 'zoom-out') { this.zoomOut(); }
-      else { this.resetView(); }
+      else { this.toggleAutoFitView(); }
     })
-    // 重置按钮为移植新增的快捷控件，行为对齐原版「重置视图」的自动适配逻辑
-    .bindTips(toolKey === 'reset' ? $r('app.string.graph_a11y_reset_view')
+    .bindTips(toolKey === 'auto-fit' ? $r('app.string.graph_auto_fit_view')
       : (toolKey === 'zoom-in' ? $r('app.string.tooltip_zoom_in') : $r('app.string.tooltip_zoom_out')), TIPS_NO_ARROW)
     .accessibilityText(this.zoomA11y(toolKey));
   }

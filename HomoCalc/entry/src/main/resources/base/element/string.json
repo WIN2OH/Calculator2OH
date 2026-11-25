@@ -162,6 +162,7 @@
     {"name": "graph_a11y_settings", "value": "设置"},
     {"name": "graph_a11y_select", "value": "选择"},
     {"name": "graph_a11y_reset_view", "value": "重置视图"},
+    {"name": "graph_auto_fit_view", "value": "自动刷新视图"},
     {"name": "graph_a11y_share_image", "value": "分享图像"},
     {"name": "graph_share_image_title", "value": "函数图像"},
     {"name": "graph_share_image_failed", "value": "生成图像失败"},
