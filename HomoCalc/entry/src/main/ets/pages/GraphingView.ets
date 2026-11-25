@@ -1203,7 +1203,8 @@ export struct GraphingView {
       $r('app.color.function_background')
     )
     .onClick(() => { this.handleKey(label, kind); })
-    .accessibilityText(graphKeyAccessibilityLabel(label));
+    // 2ⁿᵈ 打开时按键功能随显示文本变化，读名也要跟着变
+    .accessibilityText(graphKeyAccessibilityLabel(kind === 'scientific' ? keyboardDisplayLabel(label, this.secondActive) : label));
   }
 
   private handleTouchInput(event: TouchEvent): void {

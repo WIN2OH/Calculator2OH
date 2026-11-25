@@ -178,6 +178,7 @@ export struct ScientificView {
       .onClick(() => {
         this.onToggleTrigFlyout();
       })
+      .accessibilityText($r('app.string.sci_trig'))
       .bindPopup(this.showTrigFlyout, {
         builder: () => { this.trigFlyoutContent(); },
         placement: Placement.Bottom,
@@ -204,6 +205,7 @@ export struct ScientificView {
       .onClick(() => {
         this.onToggleFuncFlyout();
       })
+      .accessibilityText($r('app.string.sci_func'))
       .bindPopup(this.showFuncFlyout, {
         builder: () => { this.funcFlyoutContent(); },
         placement: Placement.Bottom,
@@ -237,7 +239,8 @@ export struct ScientificView {
           .width('100%')
           .onClick(() => {
             this.onToggleTrigShift();
-          });
+          })
+          .accessibilityText($r('app.string.graph_a11y_trig_shift'));
         Button('hyp')
           .fontSize(14)
           .fontColor(this.trigHyp ? Color.White : $r('app.color.primary_text'))
@@ -249,7 +252,8 @@ export struct ScientificView {
           .width('100%')
           .onClick(() => {
             this.onToggleTrigHyp();
-          });
+          })
+          .accessibilityText($r('app.string.graph_a11y_trig_hyp'));
       }
       .layoutWeight(1)
       .height('100%');
@@ -265,7 +269,8 @@ export struct ScientificView {
             .borderWidth(1)
             .layoutWeight(1)
             .width('100%')
-            .onClick(() => this.onScientificKey(this.trigFunctionLabel(col), 'scientific'));
+            .onClick(() => this.onScientificKey(this.trigFunctionLabel(col), 'scientific'))
+            .accessibilityText(keyAccessibilityLabel(this.trigFunctionLabel(col)));
           Button(this.trigFunctionLabel(col + 3))
             .fontSize(14)
             .fontColor($r('app.color.primary_text'))
@@ -275,7 +280,8 @@ export struct ScientificView {
             .borderWidth(1)
             .layoutWeight(1)
             .width('100%')
-            .onClick(() => this.onScientificKey(this.trigFunctionLabel(col + 3), 'scientific'));
+            .onClick(() => this.onScientificKey(this.trigFunctionLabel(col + 3), 'scientific'))
+            .accessibilityText(keyAccessibilityLabel(this.trigFunctionLabel(col + 3)));
         }
         .layoutWeight(1)
         .height('100%');
@@ -300,7 +306,8 @@ export struct ScientificView {
             .borderWidth(1)
             .layoutWeight(1)
             .height('100%')
-            .onClick(() => this.onFuncFlyoutKey(label));
+            .onClick(() => this.onFuncFlyoutKey(label))
+            .accessibilityText(keyAccessibilityLabel(label));
         }, (label: string) => 'func' + label);
       }
       .layoutWeight(1)
@@ -316,7 +323,8 @@ export struct ScientificView {
             .borderRadius(5)
             .layoutWeight(1)
             .height('100%')
-            .onClick(() => this.onFuncFlyoutKey(label));
+            .onClick(() => this.onFuncFlyoutKey(label))
+            .accessibilityText(keyAccessibilityLabel(label));
         }, (label: string) => 'funcrow2' + label);
       }
       .layoutWeight(1)

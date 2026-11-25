@@ -51,6 +51,12 @@ const STANDARD_KEY_LABELS_EN: Map<string, string> = new Map<string, string>([
 export function keyAccessibilityLabel(label: string): string {
   const lang: string = LanguageManager.getInstance().getCurrentLanguage();
   const table = lang === 'en' ? STANDARD_KEY_LABELS_EN : STANDARD_KEY_LABELS_ZH;
+  // 反函数键：'sin⁻¹' / 'sinh⁻¹' 由基础函数名 + 后缀拼出读名
+  if (label.length > 2 && label.endsWith('⁻¹')) {
+    const base: string = label.slice(0, label.length - 2);
+    const baseLabel: string = table.get(base) || STANDARD_KEY_LABELS_ZH.get(base) || base;
+    return lang === 'en' ? 'inverse ' + baseLabel : baseLabel + ' 的反函数';
+  }
   return table.get(label) || STANDARD_KEY_LABELS_ZH.get(label) || label;
 }
 
@@ -59,6 +65,7 @@ export function keyAccessibilityLabel(label: string): string {
 const EXTRA_KEY_LABELS_ZH: Map<string, string> = new Map<string, string>([
   ['2ⁿᵈ', '第二功能'], ['|x|', '绝对值'], ['x', '变量 x'], ['y', '变量 y'],
   ['√', '平方根'], ['(−)', '负号'], ['↵', '确认表达式'],
+  ['³√', '立方根'], ['ˣ√', 'x 次根号'], ['logᵧx', '以 y 为底 x 的对数'],
   ['And', '按位与'], ['Or', '按位或'], ['Xor', '按位异或'], ['Not', '按位取反'],
   ['Nand', '按位与非'], ['Nor', '按位或非'],
   ['Lsh', '左移'], ['Rsh', '右移'], ['LshL', '逻辑左移'], ['RshL', '逻辑右移'],
@@ -68,6 +75,7 @@ const EXTRA_KEY_LABELS_ZH: Map<string, string> = new Map<string, string>([
 const EXTRA_KEY_LABELS_EN: Map<string, string> = new Map<string, string>([
   ['2ⁿᵈ', 'second function'], ['|x|', 'absolute value'], ['x', 'variable x'], ['y', 'variable y'],
   ['√', 'square root'], ['(−)', 'negate'], ['↵', 'commit expression'],
+  ['³√', 'cube root'], ['ˣ√', 'x-th root'], ['logᵧx', 'logarithm base y of x'],
   ['And', 'bitwise and'], ['Or', 'bitwise or'], ['Xor', 'bitwise exclusive or'], ['Not', 'bitwise not'],
   ['Nand', 'bitwise nand'], ['Nor', 'bitwise nor'],
   ['Lsh', 'shift left'], ['Rsh', 'shift right'], ['LshL', 'logical shift left'], ['RshL', 'logical shift right'],
