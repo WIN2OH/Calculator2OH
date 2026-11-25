@@ -18,6 +18,7 @@ const EXPECTED_RULES: string[] = [
   'trig',
   'trig-power',
   'exponential',
+  'exponential-trig',
   'elementary',
   'inverse',
   'quadratic-radical',
@@ -31,6 +32,7 @@ const FAMILY_SAMPLES: string[] = [
   'sin(x)',
   '(sin(x))^2',
   '2^x',
+  'e^x*sin(x)',
   'sqrt(x)',
   'asin(x)',
   'sqrt(x^2+1)',
@@ -55,7 +57,7 @@ function parseSimplified(expression: string): ExprNode | null {
 
 export default function casAnalysisPipelineTest() {
   describe('CasAnalysisPipeline', () => {
-    it('registers the nine analyzer families in priority order', 0, () => {
+    it('registers the ten analyzer families in priority order', 0, () => {
       const names: string[] = createDefaultAnalysisPipeline().ruleNames();
       expect(names.join(',')).assertEqual(EXPECTED_RULES.join(','));
     });

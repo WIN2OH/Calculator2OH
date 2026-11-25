@@ -14,6 +14,7 @@ import { SymbolicAnalysisProvider } from '../main/ets/model/cas/SymbolicAnalysis
 import { analyzeSimpleTrig } from '../main/ets/model/cas/TrigAnalysis';
 import { analyzeTrigPower } from '../main/ets/model/cas/TrigPowerAnalysis';
 import { analyzeExponential } from '../main/ets/model/cas/ExponentialAnalysis';
+import { analyzeExponentialTrig } from '../main/ets/model/cas/ExponentialTrigAnalysis';
 import { analyzeElementary } from '../main/ets/model/cas/ElementaryAnalysis';
 import { analyzeInverse } from '../main/ets/model/cas/InverseAnalysis';
 import { analyzeQuadraticRadical } from '../main/ets/model/cas/RadicalAnalysis';
@@ -25,7 +26,7 @@ import { analyzeCompositeLogExp } from '../main/ets/model/cas/CompositeLogExpAna
 /**
  * 分析器分派顺序与族覆盖的锁定测试（OCP 改良阶段 0）。
  *
- * `SymbolicAnalysisProvider.analyze()` 目前用一条固定的 if 链把表达式分给 9 个族。
+ * `SymbolicAnalysisProvider.analyze()` 目前用一条固定的 if 链把表达式分给 10 个族。
  * 这个顺序是隐式契约：重排会悄悄改变面板文本。本套件做两件事：
  *   1. 对每个族给出「唯一命中」的样例，断言其它族不命中——将来把 if 链改成规则表时，
  *      可以立刻发现某条规则变宽/变窄或漏登记；
@@ -93,6 +94,9 @@ function matchingFamilies(node: ExprNode): string[] {
   if (analyzeExponential(node) !== null) {
     hits.push('Exp');
   }
+  if (analyzeExponentialTrig(node) !== null) {
+    hits.push('ExpTrig');
+  }
   if (analyzeElementary(node) !== null) {
     hits.push('Elem');
   }
@@ -131,6 +135,9 @@ function analyzeByOwner(owner: string, node: ExprNode): GraphAnalysisData | null
   }
   if (owner === 'Exp') {
     return analyzeExponential(node);
+  }
+  if (owner === 'ExpTrig') {
+    return analyzeExponentialTrig(node);
   }
   if (owner === 'Elem') {
     return analyzeElementary(node);
@@ -217,6 +224,7 @@ export default function casDispatchOrderTest() {
         new DispatchCase('tan(e*x)', 'Trig'),
         new DispatchCase('(sin(x))^2', 'Pow'),
         new DispatchCase('2^x', 'Exp'),
+        new DispatchCase('e^x*sin(x)', 'ExpTrig'),
         new DispatchCase('-e^x', 'Exp'),
         new DispatchCase('2*e^x', 'Exp'),
         new DispatchCase('cos(2*x)^3', 'Pow'),
@@ -288,6 +296,7 @@ export default function casDispatchOrderTest() {
         new SignatureCase('tan(x)', 'Trig', 'π', 'x ≠ π/2 + πn₁, n₁ ∈ ℤ', 'y ∈ ℝ', 'x = πn₁, n₁ ∈ ℤ'),
         new SignatureCase('(sin(x))^2', 'Pow', 'π', 'x ∈ ℝ', 'y ∈ [0, 1]', 'x = πn₁, n₁ ∈ ℤ'),
         new SignatureCase('sec(x)', 'Trig', '2π', 'x ≠ π/2 + πn₁, n₁ ∈ ℤ', 'y ∈ (-∞, -1] ∪ [1, ∞)', ''),
+        new SignatureCase('e^x*sin(x)', 'ExpTrig', '', 'x ∈ ℝ', 'y ∈ ℝ', 'x = πn₁, n₁ ∈ ℤ'),
         new SignatureCase('asin(x)', 'Inv', '', 'x ∈ [-1, 1]', 'y ∈ [-π/2, π/2]', 'x = 0'),
         new SignatureCase('sinh(x)', 'Inv', '', 'x ∈ ℝ', 'y ∈ ℝ', 'x = 0'),
         new SignatureCase('ln(sin(x))', 'CLog', '2π',

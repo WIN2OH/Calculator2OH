@@ -3,7 +3,7 @@
  *
  * 每条职责都有独立归属：
  *   - 门禁：不等式/隐式方程/非 x 变量/AST 与墙钟预算；
- *   - 规则管道：AnalysisPipeline（顺序即优先级，9 个分析族）；
+ *   - 规则管道：AnalysisPipeline（顺序即优先级，10 个分析族）；
  *   - 有理函数：RationalAnalysis（需要表达式原文与数值底稿，故在管道之后）；
  *   - 数值兜底：NumericAnalysisProvider + FallbackEnrichment。
  *
