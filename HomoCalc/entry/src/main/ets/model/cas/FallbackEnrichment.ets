@@ -21,6 +21,8 @@ import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { analyzeDomainDetailed, DomainAnalysisResult } from './DomainAnalysis';
 import { composeCompositeRange, composeExponentialRange, innerRangeOf } from './CompositeRangeAnalysis';
 import { analyzeCompositeTrigFamilies, CompositeTrigFamiliesResult } from './CompositeTrigFamilies';
+import { analyzeScaledTrig } from './TrigTransformAnalysis';
+import { analyzeAbsTrig } from './AbsTrigAnalysis';
 import { Interval, IntervalSet } from './IntervalSet';
 import { analyzeParity } from './ParityAnalysis';
 import { detectTrigPeriodicity } from './PeriodicityAnalysis';
@@ -156,6 +158,23 @@ export function enrichFallbackAnalysis(node: ExprNode | null, data: GraphAnalysi
   try {
     if (applyEmptyOuterDomain(node, data)) {
       return data;
+    }
+    // 三角外层线性变换（2·sin(x)、sin(x)+1 等）：继承周期族并映射 y 值，
+    // 比 ±100 内的 8 个采样点精确；相切零点也能给出周期族。
+    // 与三角族一致，只在弧度制下生效（families 文本按弧度书写）。
+    if (options.trigUnit === 'rad') {
+      const scaledTrig: GraphAnalysisData | null = analyzeScaledTrig(node);
+      if (scaledTrig !== null) {
+        if (scaledTrig.overrides !== null && scaledTrig.overrides.xIntercepts === null) {
+          scaledTrig.xIntercepts = data.xIntercepts;
+        }
+        return scaledTrig;
+      }
+      // 绝对值三角（abs(sin(x)) 等）：负半周期折到正半轴，周期减半
+      const absTrig: GraphAnalysisData | null = analyzeAbsTrig(node);
+      if (absTrig !== null) {
+        return absTrig;
+      }
     }
     // 复合定义域：rad 制下支持 tan/sec/csc/cot 极点周期族（如 sin(tan(x))）
     const domainResult: DomainAnalysisResult | null =

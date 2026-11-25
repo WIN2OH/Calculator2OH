@@ -145,7 +145,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 45 suites, 475 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 46 suites, 485 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -177,7 +177,13 @@ outer sin/cos/tan/cot/abs/exp range over the inner exact range (`sin(tan(x))` �
 and `CompositeTrigFamilies` gives arctan-family monotone/zero/extremum rows for `sin/cos/tan/cot`
 over `tan(x)` (e.g. monotone `(arctan(π(4m₁ − 1)/2) + πn₁, arctan(π(4m₁ + 1)/2) + πn₁), m₁, n₁ ∈ ℤ`,
 zeros `x = arctan(πm₁) + πn₁, m₁, n₁ ∈ ℤ`, extrema with y = ±1) and inherits the monotone rows for
-bounded inners (`sin(sin(x))`); inflections of such composites are still sampled. The shared
+bounded inners (`sin(sin(x))`); inflections of such composites are still sampled. In radians
+`FallbackEnrichment` also covers outer linear transforms of an analyzable trig node
+(`2·sin(x)`, `−sin(x)`, `sin(x)/2`, `sin(x) + 1`, `2·sin(x) + 3`): period/zero families are
+inherited, y values are mapped by `sign·|A|·y + c`, and a tangent zero (`|c| = |A|`) becomes a
+periodic family at the extremum positions — when `0 < |c| < |A|` the zeros stay sampled because
+they are no longer π-fractions; and absolute values `|sin x| / |cos x| / |tan x| / |cot x| /
+|sec x| / |csc x|` (bare `x` only) get exact period-π families with the halved period. The shared
 `model/cas/Limit.ets` engine proves limits for rational functions, elementary functions and common
 composites (exp/ln/sqrt, exponential decay × polynomial, log/polynomial, exp/polynomial), returns
 `unknown` for uncovered forms instead of sampling, and backs horizontal asymptotes plus the rational
