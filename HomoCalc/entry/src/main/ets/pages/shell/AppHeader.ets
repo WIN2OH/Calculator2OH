@@ -42,7 +42,10 @@ export struct AppHeader {
           .width(48)
           .height(36)
           .borderRadius(6)
-          .onClick(() => { this.onBack(); })
+          .onClick(() => {
+            this.isBackOnHover = false;
+            this.onBack();
+          })
           .onHover((event) => {
             this.isBackOnHover = event;
           })
