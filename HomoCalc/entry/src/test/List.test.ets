@@ -27,6 +27,7 @@ import casDerivativeTest from './CasDerivative.test';
 import casCompositeAnalysisTest from './CasCompositeAnalysis.test';
 import casPeriodicityAnalysisTest from './CasPeriodicityAnalysis.test';
 import casCompositeRangeTest from './CasCompositeRange.test';
+import casCompositeTrigFamiliesTest from './CasCompositeTrigFamilies.test';
 import casErrorClassificationTest from './CasErrorClassification.test';
 import casAffineParameterTest from './CasAffineParameter.test';
 import casHighDegreeLogExpTest from './CasHighDegreeLogExp.test';
@@ -71,6 +72,7 @@ export default function testsuite() {
   casCompositeAnalysisTest();
   casPeriodicityAnalysisTest();
   casCompositeRangeTest();
+  casCompositeTrigFamiliesTest();
   casErrorClassificationTest();
   casAffineParameterTest();
   casHighDegreeLogExpTest();

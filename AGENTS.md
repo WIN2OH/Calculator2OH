@@ -163,9 +163,12 @@ are listed (their inflections solve cos²θ = 1/n and are irrational);
 other nested compositions (e.g. ln(sin(2x) + √2)) still fall back to sampling, except the
 composite facts filled in by `FallbackEnrichment`: in radians `analyzeDomainDetailed` excludes
 inner trig poles (`sin(tan(x))` → `x ≠ πn₁ + π/2, ∀n₁ ∈ ℤ`), `CompositeRangeAnalysis` composes the
-outer sin/cos/tan/cot/abs/exp range over the inner exact range (`sin(tan(x))` → `y ∈ [-1, 1]`), and
-`PeriodicityAnalysis` inherits the inner period through period-preserving outers (`sin(tan(x))` → π);
-intercepts and extrema of such composites are still sampled. The shared
+outer sin/cos/tan/cot/abs/exp range over the inner exact range (`sin(tan(x))` → `y ∈ [-1, 1]`),
+`PeriodicityAnalysis` inherits the inner period through period-preserving outers (`sin(tan(x))` → π),
+and `CompositeTrigFamilies` gives arctan-family monotone/zero/extremum rows for `sin/cos/tan/cot`
+over `tan(x)` (e.g. monotone `(arctan(π(4m₁ − 1)/2) + πn₁, arctan(π(4m₁ + 1)/2) + πn₁), m₁, n₁ ∈ ℤ`,
+zeros `x = arctan(πm₁) + πn₁, m₁, n₁ ∈ ℤ`, extrema with y = ±1) and inherits the monotone rows for
+bounded inners (`sin(sin(x))`); inflections of such composites are still sampled. The shared
 `model/cas/Limit.ets` engine proves limits for rational functions, elementary functions and common
 composites (exp/ln/sqrt, exponential decay × polynomial, log/polynomial, exp/polynomial), returns
 `unknown` for uncovered forms instead of sampling, and backs horizontal asymptotes plus the rational

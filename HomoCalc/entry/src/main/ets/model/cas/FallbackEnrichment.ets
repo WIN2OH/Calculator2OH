@@ -18,6 +18,7 @@ import { RationalFunction } from './RationalFunction';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { analyzeDomainDetailed, DomainAnalysisResult } from './DomainAnalysis';
 import { composeCompositeRange } from './CompositeRangeAnalysis';
+import { analyzeCompositeTrigFamilies, CompositeTrigFamiliesResult } from './CompositeTrigFamilies';
 import { IntervalSet } from './IntervalSet';
 import { analyzeParity } from './ParityAnalysis';
 import { detectTrigPeriodicity } from './PeriodicityAnalysis';
@@ -124,6 +125,27 @@ export function enrichFallbackAnalysis(node: ExprNode | null, data: GraphAnalysi
     const composedRange: IntervalSet | null = composeCompositeRange(node);
     if (composedRange !== null) {
       data.range = composedRange;
+    }
+    // 复合三角族：单调/截距/极值的 arctan 型族或继承族（替换采样噪声）
+    if (options.trigUnit === 'rad') {
+      const families: CompositeTrigFamiliesResult | null = analyzeCompositeTrigFamilies(node);
+      if (families !== null) {
+        if (data.overrides === null) {
+          data.overrides = new AnalysisTextOverrides();
+        }
+        if (families.monotone !== null && families.monotone.length > 0) {
+          data.overrides.monotoneRows = families.monotone;
+        }
+        if (families.zeros !== null) {
+          data.overrides.xIntercepts = families.zeros;
+        }
+        if (families.minima !== null) {
+          data.overrides.minima = families.minima;
+        }
+        if (families.maxima !== null) {
+          data.overrides.maxima = families.maxima;
+        }
+      }
     }
     const parity: string | null = analyzeParity(node);
     if (parity !== null) {

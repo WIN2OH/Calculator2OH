@@ -307,8 +307,9 @@ export function poleDomainFamily(name: string, argument: ExprNode): string | nul
   return text.length > 0 ? 'x ≠ ' + text + ', ∀n₁ ∈ ℤ' : null;
 }
 
-/** π(an₁ + b)/d 的文本；自动约分并省略不必要的括号（供复合模块复用） */
-export function familyText(a: number, b: number, d: number): string {
+/** π(an₁ + b)/d 的文本；自动约分并省略不必要的括号（供复合模块复用）。
+ *  variable 为族变量名（默认 n₁；复合 arctan 族用 m₁ 等）。 */
+export function familyText(a: number, b: number, d: number, variable: string = 'n₁'): string {
   let numeratorA: number = a;
   let numeratorB: number = b;
   let denominator: number = d;
@@ -320,17 +321,17 @@ export function familyText(a: number, b: number, d: number): string {
   numeratorB /= divisor;
   denominator /= divisor;
   if (numeratorA === 1 && numeratorB === 0) {
-    return denominator === 1 ? 'πn₁' : 'πn₁/' + denominator.toString();
+    return denominator === 1 ? 'π' + variable : 'π' + variable + '/' + denominator.toString();
   }
   if (numeratorA !== 0 && numeratorB === 0) {
-    const head: string = numeratorA.toString() + 'πn₁';
+    const head: string = numeratorA.toString() + 'π' + variable;
     return denominator === 1 ? head : head + '/' + denominator.toString();
   }
   let expression: string;
   if (numeratorA === 0) {
     expression = numeratorB.toString();
   } else {
-    expression = numeratorA === 1 ? 'n₁' : numeratorA.toString() + 'n₁';
+    expression = numeratorA === 1 ? variable : numeratorA.toString() + variable;
     if (numeratorB > 0) {
       expression += ' + ' + numeratorB.toString();
     } else if (numeratorB < 0) {
@@ -339,7 +340,7 @@ export function familyText(a: number, b: number, d: number): string {
   }
   if (denominator === 1) {
     if (numeratorA !== 0 && numeratorB === 0) {
-      return expression === 'n₁' ? 'πn₁' : numeratorA.toString() + 'πn₁';
+      return expression === variable ? 'π' + variable : numeratorA.toString() + 'π' + variable;
     }
     return 'π(' + expression + ')';
   }
