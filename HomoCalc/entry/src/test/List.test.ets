@@ -18,6 +18,7 @@ import casDomainAnalysisTest from './CasDomainAnalysis.test';
 import casSimplifierTest from './CasSimplifier.test';
 import casTrigAnalysisTest from './CasTrigAnalysis.test';
 import casElementaryAnalysisTest from './CasElementaryAnalysis.test';
+import casExponentialAnalysisTest from './CasExponentialAnalysis.test';
 import casRadicalAnalysisTest from './CasRadicalAnalysis.test';
 import casCubicRadicalTest from './CasCubicRadical.test';
 import casInverseAnalysisTest from './CasInverseAnalysis.test';
@@ -63,6 +64,7 @@ export default function testsuite() {
   casSimplifierTest();
   casTrigAnalysisTest();
   casElementaryAnalysisTest();
+  casExponentialAnalysisTest();
   casRadicalAnalysisTest();
   casCubicRadicalTest();
   casInverseAnalysisTest();

@@ -13,6 +13,7 @@ import {
 import { SymbolicAnalysisProvider } from '../main/ets/model/cas/SymbolicAnalysisProvider';
 import { analyzeSimpleTrig } from '../main/ets/model/cas/TrigAnalysis';
 import { analyzeTrigPower } from '../main/ets/model/cas/TrigPowerAnalysis';
+import { analyzeExponential } from '../main/ets/model/cas/ExponentialAnalysis';
 import { analyzeElementary } from '../main/ets/model/cas/ElementaryAnalysis';
 import { analyzeInverse } from '../main/ets/model/cas/InverseAnalysis';
 import { analyzeQuadraticRadical } from '../main/ets/model/cas/RadicalAnalysis';
@@ -89,6 +90,9 @@ function matchingFamilies(node: ExprNode): string[] {
   if (analyzeTrigPower(node) !== null) {
     hits.push('Pow');
   }
+  if (analyzeExponential(node) !== null) {
+    hits.push('Exp');
+  }
   if (analyzeElementary(node) !== null) {
     hits.push('Elem');
   }
@@ -124,6 +128,9 @@ function analyzeByOwner(owner: string, node: ExprNode): GraphAnalysisData | null
   }
   if (owner === 'Pow') {
     return analyzeTrigPower(node);
+  }
+  if (owner === 'Exp') {
+    return analyzeExponential(node);
   }
   if (owner === 'Elem') {
     return analyzeElementary(node);
@@ -209,6 +216,9 @@ export default function casDispatchOrderTest() {
         new DispatchCase('sin(x+e)', 'Trig'),
         new DispatchCase('tan(e*x)', 'Trig'),
         new DispatchCase('(sin(x))^2', 'Pow'),
+        new DispatchCase('2^x', 'Exp'),
+        new DispatchCase('-e^x', 'Exp'),
+        new DispatchCase('2*e^x', 'Exp'),
         new DispatchCase('cos(2*x)^3', 'Pow'),
         new DispatchCase('sqrt(x)', 'Elem'),
         new DispatchCase('ln(x)', 'Elem'),

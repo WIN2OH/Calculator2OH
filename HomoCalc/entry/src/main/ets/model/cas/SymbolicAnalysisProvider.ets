@@ -3,7 +3,7 @@
  *
  * 每条职责都有独立归属：
  *   - 门禁：不等式/隐式方程/非 x 变量/AST 与墙钟预算；
- *   - 规则管道：AnalysisPipeline（顺序即优先级，8 个分析族）；
+ *   - 规则管道：AnalysisPipeline（顺序即优先级，9 个分析族）；
  *   - 有理函数：RationalAnalysis（需要表达式原文与数值底稿，故在管道之后）；
  *   - 数值兜底：NumericAnalysisProvider + FallbackEnrichment。
  *
@@ -16,6 +16,7 @@ import { ExprNode, BinaryNode, UnaryNode, FunctionNode, VariableNode, NumberNode
 import { Rational } from './Rational';
 import { simplify } from './Simplifier';
 import { AnalysisPipeline, createDefaultAnalysisPipeline } from './AnalysisPipeline';
+import { rewriteEulerPowers } from './ExponentialAnalysis';
 import { analyzeRationalExpression } from './RationalAnalysis';
 import { enrichFallbackAnalysis } from './FallbackEnrichment';
 import { FunctionAnalysisProvider } from './AnalysisProvider';
@@ -100,6 +101,8 @@ export class SymbolicAnalysisProvider implements FunctionAnalysisProvider {
       } catch (error) {
         // 化简失败时用原 AST
       }
+      // e^u → exp(u)：让手写形式与 exp 写法共用同一套精确分支
+      node = rewriteEulerPowers(node);
     }
     const postSimplifyBudget: GraphAnalysisData | null = this.budgetError(node, options, startedAt);
     if (postSimplifyBudget !== null) {

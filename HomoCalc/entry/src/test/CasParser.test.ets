@@ -39,6 +39,10 @@ export default function casParserTest() {
       expect(Math.abs(evaluate('π', 0) - Math.PI) < 1e-12).assertTrue();
       expect(Math.abs(evaluate('e', 0) - Math.E) < 1e-12).assertTrue();
       expect(Math.abs(evaluate('2π', 0) - 2 * Math.PI) < 1e-12).assertTrue();
+      // 兼容 ASCII 写法 pi（用户手打），与 π 完全等价
+      expect(Math.abs(evaluate('pi', 0) - Math.PI) < 1e-12).assertTrue();
+      expect(Math.abs(evaluate('2*pi', 0) - 2 * Math.PI) < 1e-12).assertTrue();
+      expect(Math.abs(evaluate('sin(pi/2)', 0) - 1) < 1e-9).assertTrue();
       expect(evaluate('6×2', 0)).assertEqual(12);
       expect(evaluate('6÷2', 0)).assertEqual(3);
       expect(evaluate('5−2', 0)).assertEqual(3);

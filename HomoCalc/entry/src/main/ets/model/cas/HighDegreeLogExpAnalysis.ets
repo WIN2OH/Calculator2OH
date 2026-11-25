@@ -307,7 +307,10 @@ export function analyzeHighDegreeLogExp(node: ExprNode): GraphAnalysisData | nul
       } else {
         data.horizontalAsymptotes = [0];
       }
-      data.range = new IntervalSet([new Interval(0, upper, false, true)]);
+      // upper 为 +∞ 时区间必须在 +∞ 处开；偶数次且首项为负时 upper 是有限值
+      data.range = new IntervalSet([
+        new Interval(0, upper, false, upper !== Number.POSITIVE_INFINITY),
+      ]);
     }
 
     let boundaries: number[] = [Number.NEGATIVE_INFINITY];

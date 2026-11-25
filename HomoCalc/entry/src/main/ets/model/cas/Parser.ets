@@ -186,6 +186,11 @@ export class CasParser {
           tokens.push(new CasToken('constant', 'e'));
           continue;
         }
+        // 兼容 ASCII 写法 pi（绘图键盘插入 π，用户手打通常是 pi）
+        if (name === 'pi') {
+          tokens.push(new CasToken('constant', 'pi'));
+          continue;
+        }
         if (FUNCTION_NAMES.includes(name)) {
           tokens.push(new CasToken('function', name));
           continue;

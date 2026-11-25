@@ -17,6 +17,7 @@ import { AnalysisOptions, GraphAnalysisData } from '../main/ets/model/cas/Types'
 const EXPECTED_RULES: string[] = [
   'trig',
   'trig-power',
+  'exponential',
   'elementary',
   'inverse',
   'quadratic-radical',
@@ -29,6 +30,7 @@ const EXPECTED_RULES: string[] = [
 const FAMILY_SAMPLES: string[] = [
   'sin(x)',
   '(sin(x))^2',
+  '2^x',
   'sqrt(x)',
   'asin(x)',
   'sqrt(x^2+1)',
@@ -53,7 +55,7 @@ function parseSimplified(expression: string): ExprNode | null {
 
 export default function casAnalysisPipelineTest() {
   describe('CasAnalysisPipeline', () => {
-    it('registers the eight analyzer families in priority order', 0, () => {
+    it('registers the nine analyzer families in priority order', 0, () => {
       const names: string[] = createDefaultAnalysisPipeline().ruleNames();
       expect(names.join(',')).assertEqual(EXPECTED_RULES.join(','));
     });

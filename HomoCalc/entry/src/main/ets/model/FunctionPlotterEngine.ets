@@ -213,8 +213,12 @@ export class FunctionPlotterEngine {
           i += 2;
           name = 'a' + name;
         }
-        if (!SUPPORTED_FUNCTIONS.includes(name)) {
+        if (!SUPPORTED_FUNCTIONS.includes(name) && name !== 'pi') {
           throw new Error(`Unknown function: ${func}`);
+        }
+        if (name === 'pi') {
+          tokens.push(new Token('constant', 'π'));
+          continue;
         }
         tokens.push(new Token('function', name));
         continue;

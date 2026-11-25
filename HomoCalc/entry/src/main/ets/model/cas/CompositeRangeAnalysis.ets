@@ -69,6 +69,19 @@ function negateSet(set: IntervalSet): IntervalSet {
   return scaleSet(set, -1);
 }
 
+/** 区间集合整体平移常数（单调变换，保持精确性） */
+function shiftSet(set: IntervalSet, c: number): IntervalSet {
+  let result: IntervalSet = IntervalSet.empty();
+  const intervals: Interval[] = set.getIntervals();
+  for (let i = 0; i < intervals.length; i++) {
+    const iv: Interval = intervals[i];
+    result = result.union(new IntervalSet([
+      new Interval(iv.low + c, iv.high + c, iv.lowClosed, iv.highClosed),
+    ]));
+  }
+  return result;
+}
+
 /**
  * 内层表达式的精确值域；无法证明返回 null。
  * 只覆盖仿射/幂/常系数与基础三角函数，足够复合值域组合使用。
@@ -89,6 +102,27 @@ export function innerRangeOf(node: ExprNode): IntervalSet | null {
     return node.operator === '-' ? negateSet(inner) : inner;
   }
   if (node instanceof BinaryNode) {
+    if (node.operator === '+' || node.operator === '-') {
+      // 只有「非常数 ± 常数」是精确的；两个非常数部分相加不做（f+g 的值域
+      // 不是值域之和，会给出过宽的结论）
+      const rightShift: number | null = constantValueOf(node.right);
+      if (rightShift !== null) {
+        const base: IntervalSet | null = innerRangeOf(node.left);
+        if (base === null) {
+          return null;
+        }
+        return shiftSet(base, node.operator === '-' ? -rightShift : rightShift);
+      }
+      const leftShift: number | null = constantValueOf(node.left);
+      if (node.operator === '+' && leftShift !== null) {
+        const base: IntervalSet | null = innerRangeOf(node.right);
+        if (base === null) {
+          return null;
+        }
+        return shiftSet(base, leftShift);
+      }
+      return null;
+    }
     if (node.operator === '*') {
       const leftConstant: number | null = constantValueOf(node.left);
       if (leftConstant !== null) {
@@ -337,4 +371,53 @@ export function composeCompositeRange(node: ExprNode): IntervalSet | null {
     return expRangeOf(inner);
   }
   return null;
+}
+
+/** 指数函数在区间集合上的值域：b^(区间)，端点按单调性映射 */
+function powRangeOf(set: IntervalSet, base: number): IntervalSet {
+  const increasing: boolean = base > 1;
+  const intervals: Interval[] = set.getIntervals();
+  let result: IntervalSet = IntervalSet.empty();
+  for (let i = 0; i < intervals.length; i++) {
+    const iv: Interval = intervals[i];
+    const lowExp: number = increasing ? iv.low : iv.high;
+    const highExp: number = increasing ? iv.high : iv.low;
+    const lowOpen: boolean = !(increasing ? iv.lowClosed : iv.highClosed);
+    const highOpen: boolean = !(increasing ? iv.highClosed : iv.lowClosed);
+    const low: number = lowExp === Number.NEGATIVE_INFINITY ? 0 : Math.pow(base, lowExp);
+    const high: number = highExp === Number.POSITIVE_INFINITY ? Number.POSITIVE_INFINITY : Math.pow(base, highExp);
+    // 指数函数取不到 0 与 ∞ 之外的边界：0 永远开、∞ 永远开
+    const lowClosed: boolean = low === 0 ? false : !lowOpen;
+    const highClosed: boolean = high === Number.POSITIVE_INFINITY ? false : !highOpen;
+    result = result.union(new IntervalSet([new Interval(low, high, lowClosed, highClosed)]));
+  }
+  return result;
+}
+
+/**
+ * exp(inner) 与常数底指数 b^inner 的精确值域（b > 0，b ≠ 1）。
+ * 指数对任意实数都有定义，故调用方可同时把定义域置为 ℝ。
+ */
+export function composeExponentialRange(node: ExprNode): IntervalSet | null {
+  let argument: ExprNode | null = null;
+  let base: number = 0;
+  if (node instanceof FunctionNode && node.name === 'exp') {
+    argument = node.argument;
+    base = Math.E;
+  } else if (node instanceof BinaryNode && node.operator === '^') {
+    const baseValue: number | null = constantValueOf(node.left);
+    if (baseValue === null || baseValue <= 0 || baseValue === 1) {
+      return null;
+    }
+    base = baseValue;
+    argument = node.right;
+  }
+  if (argument === null) {
+    return null;
+  }
+  const inner: IntervalSet | null = innerRangeOf(argument);
+  if (inner === null || inner.isEmpty()) {
+    return null;
+  }
+  return powRangeOf(inner, base);
 }

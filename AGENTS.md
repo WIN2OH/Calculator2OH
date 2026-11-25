@@ -73,8 +73,8 @@ Two-layer architecture:
   History/memory calls go through `HistoryMemoryCapable` via `Index.activeHistoryTarget()`, so the
   pane code never branches on the current mode.
   Function analysis is dispatched by `model/cas/AnalysisPipeline.ets` — an ordered `AnalysisRule`
-  table (trig → trig-power → elementary → inverse → quadratic radical → higher radical →
-  quadratic log-exp → high-degree log-exp → composite log-exp). Rational functions live in
+  table (trig → trig-power → exponential → elementary → inverse → quadratic radical →
+  higher radical → quadratic log-exp → high-degree log-exp → composite log-exp). Rational functions live in
   `model/cas/RationalAnalysis.ets` and run after the pipeline; numeric fallback enrichment lives in
   `model/cas/FallbackEnrichment.ets`. Adding a family means a new `*Analysis.ets` plus one registry
   line — do not add branches to `SymbolicAnalysisProvider.ets`.
@@ -145,7 +145,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 41 suites, 434 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 45 suites, 475 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -161,7 +161,12 @@ e/√n slopes alike; a π-absorbed slope combined with a radian phase (sin(πx +
 because its families would contain 1/π; irrational coefficients are exact too — √n/e slopes
 (`sin(√2x)`, `sin(ex/2)`, `tan(ex)`), combined π·√n / π·e slopes (`sin(π√2x)`), and e/√n phase
 constants (`sin(x+e)`, `sin(2x − √2)`) all produce reduced family texts (`π√2`, `π√2n₁/2`,
-`πn₁ − e`), while a π-absorbed slope with a non-π phase still falls back; sin^n/cos^n (n = 2..12) are exact, while for n ≥ 3 no inflections
+`πn₁ − e`), while a π-absorbed slope with a non-π phase still falls back; the exponential family
+(`ExponentialAnalysis`) is exact for `e^x` / `2^x` / `3^(2x+1)` including constant factors and
+negation (`2·e^x`, `−e^x`) — range `(0, ∞)` open, no zeros, horizontal asymptote `y = 0` — and
+`e^u` is normalized to `exp(u)` before dispatch, so `e^(x²)` / `e^(−x²)` reuse the quadratic and
+high-degree log-exp families; ASCII `pi` is accepted alongside `π` in both the analyzer and
+`FunctionPlotterEngine`; sin^n/cos^n (n = 2..12) are exact, while for n ≥ 3 no inflections
 are listed (their inflections solve cos²θ = 1/n and are irrational);
 other nested compositions (e.g. ln(sin(2x) + √2)) still fall back to sampling, except the
 composite facts filled in by `FallbackEnrichment`: in radians `analyzeDomainDetailed` excludes
@@ -248,9 +253,9 @@ build in order and stops at the first failure. Narrow it with `--tests` (model t
 `--skip-lint`, or `--skip-build` while iterating on engines.
 
 `CasDispatchOrder.test.ets` locks the function-analysis dispatch contract: each canonical
-expression must be matched by exactly one analyzer family (trig → trig-power → elementary →
-inverse → quadratic radical → higher radical → quadratic log-exp → high-degree log-exp →
-composite log-exp → rational fallback), and representative panel texts are pinned. When adding or broadening an analyzer family,
+expression must be matched by exactly one analyzer family (trig → trig-power → exponential →
+elementary → inverse → quadratic radical → higher radical → quadratic log-exp →
+high-degree log-exp → composite log-exp → rational fallback), and representative panel texts are pinned. When adding or broadening an analyzer family,
 update that table first — it fails loudly on overlapping rules or a dropped registration.
 
 ## Versioning

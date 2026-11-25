@@ -12,6 +12,16 @@ export default function functionPlotterEngineTest() {
       expect(engine.evaluateAt(3)).assertEqual(9);
     });
 
+    it('accepts ASCII pi as the constant π', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      expect(engine.parseExpression('sin(2*pi*x)')).assertTrue();
+      expect(Math.abs(engine.evaluateAt(0.25) - 1) < 1e-10).assertTrue();
+      expect(engine.parseExpression('pi*x')).assertTrue();
+      expect(Math.abs(engine.evaluateAt(1) - Math.PI) < 1e-12).assertTrue();
+      // 未知名字仍应报错，pi 的兼容不能放宽函数名校验
+      expect(engine.parseExpression('pix(x)')).assertFalse();
+    });
+
     it('evaluates polynomial with coefficients', 0, () => {
       const engine = new FunctionPlotterEngine();
       expect(engine.parseExpression('2*x + 1')).assertTrue();

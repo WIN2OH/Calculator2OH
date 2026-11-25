@@ -2,7 +2,9 @@
  * 数值兜底的符号增强。
  *
  * 数值采样（NumericAnalysisProvider）给不出精确文本时，这里用仍可证明的部分覆盖它：
+ *   - 外层定义域不可满足时给出 ∅（如 ln(cos(x) − 1)）；
  *   - 定义域约束（DomainAnalysis）；
+ *   - exp / 常数底指数的值域（e^(x^2) → [1, ∞)、e^(−x^2) → (0, 1]）；
  *   - sqrt/abs/ln/log 整体形态的零点；
  *   - 结构奇偶性；
  *   - 极限引擎能证明的水平渐近线；
@@ -17,9 +19,9 @@ import { Polynomial } from './Polynomial';
 import { RationalFunction } from './RationalFunction';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { analyzeDomainDetailed, DomainAnalysisResult } from './DomainAnalysis';
-import { composeCompositeRange } from './CompositeRangeAnalysis';
+import { composeCompositeRange, composeExponentialRange, innerRangeOf } from './CompositeRangeAnalysis';
 import { analyzeCompositeTrigFamilies, CompositeTrigFamiliesResult } from './CompositeTrigFamilies';
-import { IntervalSet } from './IntervalSet';
+import { Interval, IntervalSet } from './IntervalSet';
 import { analyzeParity } from './ParityAnalysis';
 import { detectTrigPeriodicity } from './PeriodicityAnalysis';
 import { analyzeComposite, CompositeAnalysisResult } from './CompositeAnalysis';
@@ -53,6 +55,52 @@ function applyLimitHorizontalAsymptotes(node: ExprNode, data: GraphAnalysisData)
     pushUniqueValue(horizontal, right.value);
   }
   data.horizontalAsymptotes = horizontal;
+}
+
+/** ln/log 的定义域 (0, ∞)、sqrt 的 [0, ∞)；其它外层返回 null */
+function outerDomainOf(name: string): IntervalSet | null {
+  if (name === 'ln' || name === 'log') {
+    return new IntervalSet([new Interval(0, Number.POSITIVE_INFINITY, false, false)]);
+  }
+  if (name === 'sqrt') {
+    return new IntervalSet([new Interval(0, Number.POSITIVE_INFINITY, true, false)]);
+  }
+  return null;
+}
+
+/**
+ * 复合外层定义域为空：ln(cos(x) − 1) 这类内层取值完全落在 (0, ∞) 之外，
+ * 函数处处无定义。旧行为是数值采样的 null（面板显示「无法确定」），
+ * 这里给出可证明的 ∅。返回 true 表示已经处理完毕。
+ */
+function applyEmptyOuterDomain(node: ExprNode, data: GraphAnalysisData): boolean {
+  if (!(node instanceof FunctionNode)) {
+    return false;
+  }
+  const outer: IntervalSet | null = outerDomainOf(node.name);
+  if (outer === null) {
+    return false;
+  }
+  const inner: IntervalSet | null = innerRangeOf(node.argument);
+  if (inner === null || inner.isEmpty()) {
+    return false;
+  }
+  if (!inner.intersect(outer).isEmpty()) {
+    return false;
+  }
+  const empty: IntervalSet = IntervalSet.empty();
+  data.domain = empty;
+  data.range = empty;
+  data.xIntercepts = [];
+  data.minima = [];
+  data.maxima = [];
+  data.inflections = [];
+  data.monotone = [];
+  data.verticalAsymptotes = [];
+  data.horizontalAsymptotes = [];
+  data.obliqueAsymptotes = [];
+  data.overrides = null;
+  return true;
 }
 
 function polynomialOf(node: ExprNode): Polynomial | null {
@@ -106,6 +154,9 @@ export function enrichFallbackAnalysis(node: ExprNode | null, data: GraphAnalysi
     return data;
   }
   try {
+    if (applyEmptyOuterDomain(node, data)) {
+      return data;
+    }
     // 复合定义域：rad 制下支持 tan/sec/csc/cot 极点周期族（如 sin(tan(x))）
     const domainResult: DomainAnalysisResult | null =
       analyzeDomainDetailed(node, options.trigUnit === 'rad');
@@ -125,6 +176,17 @@ export function enrichFallbackAnalysis(node: ExprNode | null, data: GraphAnalysi
     const composedRange: IntervalSet | null = composeCompositeRange(node);
     if (composedRange !== null) {
       data.range = composedRange;
+    }
+    // 指数形态（exp(u)、b^u 的非仿射指数如 e^(x^2)、e^(−x^2)）：定义域恒为 ℝ，
+    // 值域由内层精确值域映射；零点不存在。单调/极值仍保留采样结果。
+    const exponentialRange: IntervalSet | null = composeExponentialRange(node);
+    if (exponentialRange !== null) {
+      data.domain = IntervalSet.all();
+      data.range = exponentialRange;
+      if (data.overrides === null) {
+        data.overrides = new AnalysisTextOverrides();
+      }
+      data.overrides.xIntercepts = [];
     }
     // 复合三角族：单调/截距/极值的 arctan 型族或继承族（替换采样噪声）
     if (options.trigUnit === 'rad') {

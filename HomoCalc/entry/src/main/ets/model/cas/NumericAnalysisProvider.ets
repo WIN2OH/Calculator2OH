@@ -48,6 +48,12 @@ const SAMPLE_COUNT: number = 2000;
 const SAMPLE_MIN_X: number = -100;
 const SAMPLE_MAX_X: number = 100;
 const MAX_ITEMS: number = 8;
+/**
+ * 采样幅值上限：曲线在窗口末端可能已经爆到 1e43（如 e^x·sin x），
+ * 这种点不能当作值域端点或极值点发布，否则面板会给出荒谬的数值。
+ * 超过上限的采样点只参与渐近线/单调性等与幅值无关的判断。
+ */
+const SAMPLE_Y_CAP: number = 1e6;
 
 export class NumericAnalysisProvider implements FunctionAnalysisProvider {
   analyze(expression: string, options: AnalysisOptions): GraphAnalysisData {
@@ -79,6 +85,9 @@ export class NumericAnalysisProvider implements FunctionAnalysisProvider {
     let finiteCount: number = 0;
     let minY: number = Number.POSITIVE_INFINITY;
     let maxY: number = Number.NEGATIVE_INFINITY;
+    let boundedCount: number = 0;
+    let boundedMinY: number = Number.POSITIVE_INFINITY;
+    let boundedMaxY: number = Number.NEGATIVE_INFINITY;
     for (let i = 0; i <= count; i++) {
       const y: number = analyzer.evaluateAt(this.analysisX(i, step));
       values.push(y);
@@ -86,10 +95,18 @@ export class NumericAnalysisProvider implements FunctionAnalysisProvider {
         finiteCount++;
         minY = Math.min(minY, y);
         maxY = Math.max(maxY, y);
+        if (Math.abs(y) <= SAMPLE_Y_CAP) {
+          boundedCount++;
+          boundedMinY = Math.min(boundedMinY, y);
+          boundedMaxY = Math.max(boundedMaxY, y);
+        }
       }
     }
+    // 值域/极值只用幅值可信的采样点；全窗口都超限时退回全局极值
+    const usableMinY: number = boundedCount > 0 ? boundedMinY : minY;
+    const usableMaxY: number = boundedCount > 0 ? boundedMaxY : maxY;
     const allDefined: boolean = finiteCount === count + 1;
-    const eps: number = Math.max(1e-9, (maxY - minY) * 1e-7);
+    const eps: number = Math.max(1e-9, (usableMaxY - usableMinY) * 1e-7);
 
     // 截距：采样零点与变号处线性插值
     const roots: number[] = [];
@@ -100,7 +117,9 @@ export class NumericAnalysisProvider implements FunctionAnalysisProvider {
         continue;
       }
       const x: number = this.analysisX(i, step);
-      if (Math.abs(cur) < 1e-9) {
+      // 「恰好采到 0」只在邻点幅值明显更大时才算零点：e^(−x) 在大 x 处整段
+      // 都小于 1e-9，旧判据会把整段当成零点（e^x 曾报出 8 个假零点）
+      if (Math.abs(cur) < 1e-9 && Math.abs(prev) > 1e-6) {
         this.pushUniqueNumber(roots, x);
       } else if (prev < 0 && cur > 0 || prev > 0 && cur < 0) {
         this.pushUniqueNumber(roots, x - step * cur / (cur - prev));
@@ -236,7 +255,7 @@ export class NumericAnalysisProvider implements FunctionAnalysisProvider {
     }
 
     data.domain = allDefined ? IntervalSet.all() : null;
-    data.range = this.buildRange(allDefined, finiteCount, minY, maxY, tailLow, tailHigh);
+    data.range = this.buildRange(allDefined, finiteCount, usableMinY, usableMaxY, tailLow, tailHigh);
     data.xIntercepts = roots;
     const y0: number = analyzer.evaluateAt(0);
     data.yIntercept = isFinite(y0) ? y0 : null;
@@ -335,7 +354,12 @@ export class NumericAnalysisProvider implements FunctionAnalysisProvider {
   private toPoints(xValues: number[], analyzer: FunctionPlotterEngine): AnalysisPoint[] {
     const points: AnalysisPoint[] = [];
     for (let i = 0; i < xValues.length; i++) {
-      points.push(new AnalysisPoint(xValues[i], analyzer.evaluateAt(xValues[i])));
+      const y: number = analyzer.evaluateAt(xValues[i]);
+      // 幅值超上限的极值点位于窗口尾部，不代表可视范围内的特征
+      if (!isFinite(y) || Math.abs(y) > SAMPLE_Y_CAP) {
+        continue;
+      }
+      points.push(new AnalysisPoint(xValues[i], y));
     }
     return points;
   }
