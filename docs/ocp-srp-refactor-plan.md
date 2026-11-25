@@ -376,9 +376,10 @@ export interface ModeController {
 | 3B 页面框架 | `pages/shell/AppSideBar.ets`（目录渲染 + 选中态 + 分类条目）与 `pages/shell/AppHeader.ets`（品牌行/返回/标题/置顶/绘图视图/历史按钮）从 `Index.build()` 抽出，动作全部回调上行 | ✅ |
 | 3C-1 Shell 管线 | `model/ModeKeys.ets`（模式 key 数据化，脱离带 `$r` 的目录）；`model/modes/ShortcutRouter.ets`（`ShortcutTargets` 落点表 + 按模式路由，纯 TS 可单测）；`pages/shell/UiStateStore.ets`（主题/恢复/持久化/汇率缓存的 Preferences 编排，恢复期抑制写回） | ✅ |
 | 3C-2 模式面板 | `pages/modes/UnitPane.ets`、`DatePane.ets`、`CurrencyPane.ets`：各自持有渲染镜像与交互状态，挂载时从控制器快照恢复（切模式不丢输入）；外部输入经 `syncTick` 计数触发重同步；货币在线刷新与缓存写入随面板下沉 | ✅ |
-| 门禁 | 新增 `ModeControllers.test.ets` 12 例、`ShortcutRouter.test.ets` 10 例（分派落点/非法键/设置页阻断/进制门禁），总数 434；lint 0 error、build 成功；模拟器回归标准/科学/程序员/转换器/日期/货币/设置 + 冷启动恢复 + 面板状态保持 | ✅ |
+| 3C-3 计算器/程序员面板 | `pages/modes/CalculatorPane.ets`（标准/科学共用，按 `mode` 选控制器）、`ProgrammerPane.ets`：渲染镜像与快捷键外的交互状态下沉；会话数据经 `onSessionChanged` 上抛给停靠 `HistoryPanel`，快捷键改动经 `syncTick` 重同步；`CalculatorModeController.getAngleMode()` 补足重挂载所需快照 | ✅ |
+| 门禁 | 新增 `ModeControllers.test.ets` 12 例、`ShortcutRouter.test.ets` 10 例（分派落点/非法键/设置页阻断/进制门禁），总数 434；lint 0 error、build 成功；模拟器回归标准/科学/程序员/转换器/日期/货币/设置 + 冷启动恢复 + 面板状态保持 + 程序员记忆经 sheet「记忆」tab 回读 + 模式往返后输入保持 | ✅ |
 
-Index 行数：1543 → 1312（3A）→ **1150**（3B）→ **990**（3C-1）→ **744**（3C-2），`@State` 41 个。剩余是标准/科学/程序员的渲染镜像与停靠历史面板数据，留给 3C-3（同模式面板 + 面板数据上抛）。
+Index 行数：1543 → 1312（3A）→ **1150**（3B）→ **990**（3C-1）→ **744**（3C-2）→ **516**（3C-3），`@State` 41 → **20**，`MODE_*` 引用 23 处（剩余为每模式一条路由分支，属数据化目录的边界）。目标「Index < 700 行」已达成。
 
 ### 阶段 4 —— 收口与防回归（1–2 人日）
 
@@ -419,11 +420,11 @@ Index 行数：1543 → 1312（3A）→ **1150**（3B）→ **990**（3C-1）→
 
 ## 7. 度量与跟踪
 
-| 指标 | 现状 | 目标 | 阶段 1 后 |
-|------|------|------|-----------|
-| `Index.ets` 行数 | 1558 | < 700 | 1558 |
-| `Index.ets` `@State` 数 | 84 | < 30 | 84 |
-| `Index.ets` `MODE_*` 引用 | 81 | < 20（其余进描述符/控制器） | 81 |
+| 指标 | 现状 | 目标 | 阶段 1 后 | 阶段 3 后 |
+|------|------|------|-----------|-----------|
+| `Index.ets` 行数 | 1558 | < 700 | 1558 | **516** |
+| `Index.ets` `@State` 数 | 84 | < 30 | 84 | **20** |
+| `Index.ets` `MODE_*` 引用 | 81 | < 20（其余进描述符/控制器） | 81 | **23** |
 | `GraphingView.ets` 行数 | 2897 | < 1000 | **1413**（阶段 2 三批后） |
 | `SymbolicAnalysisProvider.ets` 行数 | 488 | < 200 | **166** |
 | 新增一族分析的分析器编辑点 | 5–6 处 | 2 处（新文件 + 登记） | **2 处** |

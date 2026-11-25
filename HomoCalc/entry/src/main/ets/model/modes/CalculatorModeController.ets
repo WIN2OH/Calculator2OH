@@ -52,6 +52,11 @@ export class CalculatorModeController implements HistoryMemoryCapable {
     return this.angleModeValue;
   }
 
+  /** 当前角度制（面板重挂载时用它回填显示；切换由 cycleAngleMode 负责） */
+  getAngleMode(): string {
+    return this.angleModeValue;
+  }
+
   toggleScientificNotation(): void {
     this.engine.toggleScientificNotation();
   }

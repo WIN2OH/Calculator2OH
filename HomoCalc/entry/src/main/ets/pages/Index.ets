@@ -1,12 +1,10 @@
 import { HistoryMemoryCapable } from '../model/HistoryMemoryCapable';
 import { UNIT_CATEGORIES, UnitCategory } from '../model/UnitConverterEngine';
 import { UNIT_CATEGORY_RES } from './UnitResources';
-import { groupDecimalDigits } from '../model/NumberDisplay';
 import { SettingsView } from './SettingsView';
 import { HistoryPanel } from './HistoryPanel';
-import { StandardView } from './StandardView';
-import { ScientificView } from './ScientificView';
-import { ProgrammerView } from './ProgrammerView';
+import { CalculatorPane } from './modes/CalculatorPane';
+import { ProgrammerPane } from './modes/ProgrammerPane';
 import { UnitPane } from './modes/UnitPane';
 import { DatePane } from './modes/DatePane';
 import { CurrencyPane } from './modes/CurrencyPane';
@@ -46,12 +44,10 @@ import { WindowTopMostController } from './WindowTopMostController';
 @Entry
 @Component
 struct Index {
-  @State display: string = '0';
-  @State expression: string = '';
+  /** 活跃模式的会话镜像：停靠历史面板使用，由模式面板在同步后上报 */
   @State history: string[] = [];
   @State memoryStack: string[] = [];
   @State hasMemory: boolean = false;
-  @State showHistoryPanel: boolean = false;
   @State isHistorySheetOpen: boolean = false;
   @State isDocked: boolean = false;
   @State isUltraWide: boolean = false;
@@ -60,33 +56,15 @@ struct Index {
   @State sidePaneTab: string = 'history';
   @State currentMode: string = MODE_STANDARD;
   @State showSettings: boolean = false;
-  @State angleMode: string = 'DEG';
-  @State isScientificNotation: boolean = false;
-  @State scientificShift: boolean = false;
-  @State trigShift: boolean = false;
-  @State trigHyp: boolean = false;
-  @State showTrigFlyout: boolean = false;
-  @State showFuncFlyout: boolean = false;
   @State graphViewMode: string = 'graph';
   /** 绘图缩放命令通道：Ctrl+加/减号 → 生成唯一请求字符串（含方向）触发 GraphingView @Watch */
   @State graphZoomRequest: string = '';
   private graphZoomSeq: number = 0;
-  @State progDisplay: string = '0';
-  @State progExpression: string = '';
-  @State progHistory: string[] = [];
-  @State progRadix: number = 10;
-  @State progBitWidth: number = 64;
-  @State progHexEnabled: boolean = false;
-  @State progBits: number[] = [];
-  @State progHexValue: string = '0';
-  @State progDecValue: string = '0';
-  @State progOctValue: string = '0';
-  @State progBinValue: string = '0';
-  @State progMemoryStack: string[] = [];
-  @State progHasMemory: boolean = false;
   /** 转换器分类 key：仅侧边栏高亮/标题使用；面板内部持有其余渲染镜像 */
   @State unitCategory: string = 'length';
-  /** 外部（快捷键/侧边栏）改动控制器后的面板重同步计数 */
+  /** 外部（快捷键/侧边栏/历史面板）改动控制器后的面板重同步计数 */
+  @State calcSyncTick: number = 0;
+  @State progSyncTick: number = 0;
   @State unitSyncTick: number = 0;
   @State currencySyncTick: number = 0;
   @State showSideBar: boolean = false;
@@ -271,9 +249,9 @@ struct Index {
     targets.memorySubtract = () => { this.memorySubtract(); };
     targets.clearMemory = () => { this.clearMemory(); };
     targets.toggleHistoryPanel = () => { this.toggleHistoryPanel(); };
-    targets.calculatorKey = (label: string, kind: string) => { this.handleScientificRowKey(label, kind); };
+    targets.calculatorKey = (label: string, kind: string) => { this.handleCalculatorShortcut(label, kind); };
     targets.isCalculatorAction = (action: string) => isDigitAction(action) || CALC_KEY_ACTIONS.has(action);
-    targets.programmerKey = (label: string, kind: string) => { this.handleProgrammerKey(label, kind); };
+    targets.programmerKey = (label: string, kind: string) => { this.handleProgrammerShortcut(label, kind); };
     targets.isProgrammerInput = (action: string) => this.programmerController.isInputEnabled(action);
     targets.unitKey = (label: string, kind: string) => { this.handleUnitKey(label, kind); };
     targets.currencyKey = (label: string, kind: string) => { this.handleCurrencyKey(label, kind); };
@@ -336,36 +314,17 @@ struct Index {
           onPersistNeeded: () => { this.persistUiState(); }
         })
       } else if (this.currentMode === MODE_PROGRAMMER) {
-        ProgrammerView({
-          progDisplay: this.progDisplay,
-          progExpression: this.progExpression,
-          progRadix: this.progRadix,
-          progBitWidth: this.progBitWidth,
-          progHexEnabled: this.progHexEnabled,
-          progBits: this.progBits,
-                    onKey: (label: string, kind: string) => this.handleProgrammerKey(label, kind),
-          onSetRadix: (radix: number) => this.setProgRadix(radix),
-          onSetBitWidth: (width: number) => this.setProgBitWidth(width),
-          onToggleBit: (bitPos: number) => this.toggleProgBit(bitPos),
-          progHexValue: this.progHexValue,
-          progDecValue: this.progDecValue,
-          progOctValue: this.progOctValue,
-          progBinValue: this.progBinValue,
-          progHistory: this.progHistory,
-          progMemoryStack: this.progMemoryStack,
-          hasMemory: this.progHasMemory,
+        ProgrammerPane({
           isDocked: this.isDocked,
-          isHistorySheetOpen: this.isHistorySheetOpen,
-          sidePaneTab: this.sidePaneTab,
-          onMemoryClear: () => this.clearMemory(),
-          onMemoryRecall: () => this.recallMemory(),
-          onMemoryAdd: () => this.memoryAdd(),
-          onMemorySubtract: () => this.memorySubtract(),
-          onMemoryStore: () => this.memoryStore(),
-          onOpenMemoryPanel: () => this.openMemoryPanel(),
-          onRestoreHistory: (index: number) => this.restoreHistoryItem(index),
-          onClearHistory: () => this.clearHistory(),
-          onClearMemory: () => this.clearMemory()
+          syncTick: this.progSyncTick,
+          controller: this.programmerController,
+          isHistorySheetOpen: $isHistorySheetOpen,
+          sidePaneTab: $sidePaneTab,
+          onSessionChanged: (history: string[], memoryStack: string[], hasMemory: boolean) => {
+            this.history = history;
+            this.memoryStack = memoryStack;
+            this.hasMemory = hasMemory;
+          }
         })
       } else if (this.currentMode === MODE_CONVERTER) {
         UnitPane({
@@ -375,66 +334,22 @@ struct Index {
         })
       } else if (this.currentMode === MODE_DATE) {
         DatePane({ controller: this.dateController })
-      } else if (this.currentMode === MODE_SCIENTIFIC) {
-        ScientificView({
-          display: this.display,
-          expression: this.expression,
-          hasMemory: this.hasMemory,
-          isDocked: this.isDocked,
-          isUltraWide: this.isUltraWide,
-          angleMode: this.angleMode,
-          fEActive: this.isScientificNotation,
-          scientificShift: this.scientificShift,
-          trigShift: this.trigShift,
-          trigHyp: this.trigHyp,
-          showTrigFlyout: this.showTrigFlyout,
-          showFuncFlyout: this.showFuncFlyout,
-                    history: this.history,
-          memoryStack: this.memoryStack,
-          isHistorySheetOpen: this.isHistorySheetOpen,
-          sidePaneTab: this.sidePaneTab,
-          onKeyClick: (label: string) => this.handleKey(label),
-          onScientificKey: (label: string, kind: string) => this.handleScientificRowKey(label, kind),
-          onToggleAngleMode: () => this.toggleAngleMode(),
-          onToggleScientificNotation: () => this.toggleScientificNotation(),
-          onToggleScientificShift: () => { this.scientificShift = !this.scientificShift; },
-          onToggleTrigShift: () => { this.trigShift = !this.trigShift; },
-          onToggleTrigHyp: () => { this.trigHyp = !this.trigHyp; },
-          onToggleTrigFlyout: () => this.toggleTrigFlyout(),
-          onToggleFuncFlyout: () => this.toggleFuncFlyout(),
-          onFuncFlyoutKey: (label: string) => this.handleFuncFlyoutKey(label),
-          onMemoryClear: () => this.clearMemory(),
-          onMemoryRecall: () => this.recallMemory(),
-          onMemoryAdd: () => this.memoryAdd(),
-          onMemorySubtract: () => this.memorySubtract(),
-          onMemoryStore: () => this.memoryStore(),
-          onOpenMemoryPanel: () => this.openMemoryPanel(),
-          onRestoreHistory: (index: number) => this.restoreHistoryItem(index),
-          onClearHistory: () => this.clearHistory(),
-          onClearMemory: () => this.clearMemory()
-        })
       } else {
-        StandardView({
-          display: this.display,
-          expression: this.expression,
-          hasMemory: this.hasMemory,
+        CalculatorPane({
+          mode: this.currentMode,
+          standardController: this.standardController,
+          scientificController: this.scientificController,
           isDocked: this.isDocked,
           isUltraWide: this.isUltraWide,
           compactMode: this.keepOnTop,
-                    isHistorySheetOpen: this.isHistorySheetOpen,
-          sidePaneTab: this.sidePaneTab,
-          history: this.history,
-          memoryStack: this.memoryStack,
-          onKeyClick: (label: string) => this.handleKey(label),
-          onMemoryClear: () => this.clearMemory(),
-          onMemoryRecall: () => this.recallMemory(),
-          onMemoryAdd: () => this.memoryAdd(),
-          onMemorySubtract: () => this.memorySubtract(),
-          onMemoryStore: () => this.memoryStore(),
-          onOpenMemoryPanel: () => this.openMemoryPanel(),
-          onRestoreHistory: (index: number) => this.restoreHistoryItem(index),
-          onClearHistory: () => this.clearHistory(),
-          onClearMemory: () => this.clearMemory()
+          syncTick: this.calcSyncTick,
+          isHistorySheetOpen: $isHistorySheetOpen,
+          sidePaneTab: $sidePaneTab,
+          onSessionChanged: (history: string[], memoryStack: string[], hasMemory: boolean) => {
+            this.history = history;
+            this.memoryStack = memoryStack;
+            this.hasMemory = hasMemory;
+          }
         })
       }
     }
@@ -445,8 +360,8 @@ struct Index {
       if (this.isDocked && this.currentSupportsHistoryPane() && !this.keepOnTop) {
         HistoryPanel({
           sidePaneTab: this.sidePaneTab,
-          history: this.currentMode === MODE_PROGRAMMER ? this.progHistory : this.history,
-          memoryStack: this.currentMode === MODE_PROGRAMMER ? this.progMemoryStack : this.memoryStack,
+          history: this.history,
+          memoryStack: this.memoryStack,
           isUltraWide: this.isUltraWide,
           onRestoreHistory: (index: number) => this.restoreHistoryItem(index),
           onClearHistory: () => this.clearHistory(),
@@ -503,89 +418,64 @@ struct Index {
         widthBreakpoint === WidthBreakpoint.WIDTH_XL;
     });
   }
-  private handleKey(label: string): void {
-    this.activeCalculator().handleKey(label, '');
-    this.syncEngineState();
+  /** 快捷键/历史面板路径：控制器变更后让活跃模式面板重读快照 */
+  private bumpSessionTicks(): void {
+    this.calcSyncTick++;
+    this.progSyncTick++;
   }
 
-  private handleFuncFlyoutKey(label: string): void {
-    if (label === 'DMS' || label === 'DEG') {
-      this.showFuncFlyout = false;
-      return;
-    }
-    this.handleScientificRowKey(label, 'scientific');
-    this.showFuncFlyout = false;
-  }
-
-  private toggleTrigFlyout(): void {
-    this.showTrigFlyout = !this.showTrigFlyout;
-    this.showFuncFlyout = false;
-  }
-
-  private toggleFuncFlyout(): void {
-    this.showFuncFlyout = !this.showFuncFlyout;
-    this.showTrigFlyout = false;
-  }
-
-  private handleScientificRowKey(label: string, kind: string): void {
+  private handleCalculatorShortcut(label: string, kind: string): void {
     this.activeCalculator().handleKey(label, kind);
-    this.syncEngineState();
+    this.calcSyncTick++;
   }
 
-  private toggleAngleMode(): void {
-    this.angleMode = this.activeCalculator().cycleAngleMode();
-  }
-
-  private toggleScientificNotation(): void {
-    this.activeCalculator().toggleScientificNotation();
-    this.syncEngineState();
-  }
-
-  private syncEngineState(): void {
-    const snapshot = this.activeCalculator().getSnapshot();
-    this.display = snapshot.display;
-    this.expression = snapshot.expression;
-    this.history = snapshot.history;
-    this.memoryStack = snapshot.memoryStack.map((v: number): string => groupDecimalDigits(v.toString()));
-    this.hasMemory = snapshot.hasMemory;
-    this.isScientificNotation = snapshot.scientificNotation;
+  private handleProgrammerShortcut(label: string, kind: string): void {
+    this.programmerController.handleKey(label, kind);
+    this.progSyncTick++;
   }
 
   private memoryStore(): void {
     this.activeHistoryTarget().memoryStore();
-    this.syncActiveHistoryState();
-  }
-
-  private openMemoryPanel(): void {
-    this.sidePaneTab = 'memory';
-    if (this.isDocked) {
-      this.showHistoryPanel = true;
-    } else {
-      this.isHistorySheetOpen = true;
-    }
+    this.bumpSessionTicks();
   }
 
   private memoryAdd(): void {
     this.activeHistoryTarget().memoryAdd();
-    this.syncActiveHistoryState();
+    this.bumpSessionTicks();
   }
 
   private memorySubtract(): void {
     this.activeHistoryTarget().memorySubtract();
-    this.syncActiveHistoryState();
+    this.bumpSessionTicks();
   }
 
   private recallMemory(): void {
     this.activeHistoryTarget().memoryRecall();
-    this.syncActiveHistoryState();
+    this.bumpSessionTicks();
   }
+
+  private clearHistory(): void {
+    this.activeHistoryTarget().clearHistory();
+    this.bumpSessionTicks();
+  }
+
+  private restoreHistoryItem(index: number): void {
+    this.activeHistoryTarget().restoreHistoryItem(index);
+    this.bumpSessionTicks();
+  }
+
+  private clearMemory(): void {
+    this.activeHistoryTarget().memoryClear();
+    this.bumpSessionTicks();
+  }
+
+  /** 窄屏历史按钮：打开半模态历史 sheet（停靠面板常显，无需切换） */
   private toggleHistoryPanel(): void {
     if (this.isDocked) {
-      this.showHistoryPanel = !this.showHistoryPanel;
-    } else {
-      this.sidePaneTab = 'history';
-      this.isHistorySheetOpen = true;
+      return;
     }
+    this.sidePaneTab = 'history';
+    this.isHistorySheetOpen = true;
   }
 
   private toggleKeepOnTop(): void {
@@ -608,32 +498,6 @@ struct Index {
     const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
     this.windowController.apply(ctx, this.keepOnTop);
   }
-
-  private clearHistory(): void {
-    this.activeHistoryTarget().clearHistory();
-    this.syncActiveHistoryState();
-  }
-
-  private restoreHistoryItem(index: number): void {
-    this.activeHistoryTarget().restoreHistoryItem(index);
-    this.syncActiveHistoryState();
-    this.showHistoryPanel = false;
-  }
-
-  private clearMemory(): void {
-    this.activeHistoryTarget().memoryClear();
-    this.syncActiveHistoryState();
-  }
-
-  /** 按当前模式同步对应控制器快照到 @State（历史/记忆操作后刷新面板数据） */
-  private syncActiveHistoryState(): void {
-    if (this.currentMode === MODE_PROGRAMMER) {
-      this.syncProgrammerState();
-    } else {
-      this.syncEngineState();
-    }
-  }
-
 
   /** 转换器标题栏分类显示名：unitCategory 存 key，资源化显示；未命中回退原值。 */
   private currentUnitCategoryLabel(): ResourceStr {
@@ -675,14 +539,6 @@ struct Index {
     }
     this.showSettings = false;
     this.currentMode = key;
-    // 标准/科学切换时同步显示状态，使历史与记忆反映对应引擎（面板抽出后移除）
-    if (key === MODE_STANDARD || key === MODE_SCIENTIFIC) {
-      this.syncEngineState();
-    }
-    // 切换模式时收起所有临时浮层，避免切回科学模式时旧浮层状态残留导致重新弹出
-    this.showTrigFlyout = false;
-    this.showFuncFlyout = false;
-    this.showHistoryPanel = false;
     this.persistUiState();
   }
 
@@ -690,43 +546,6 @@ struct Index {
   private exitSettings(): void {
     this.showSettings = false;
     this.showSideBar = false;
-  }
-
-  private handleProgrammerKey(label: string, kind: string): void {
-    this.programmerController.handleKey(label, kind);
-    this.syncProgrammerState();
-  }
-
-  private syncProgrammerState(): void {
-    const snapshot = this.programmerController.getSnapshot();
-    this.progDisplay = snapshot.display;
-    this.progExpression = snapshot.expression;
-    this.progHistory = snapshot.history;
-    this.progRadix = snapshot.radix;
-    this.progBitWidth = snapshot.bitWidth;
-    this.progHexEnabled = snapshot.hexEnabled;
-    this.progBits = snapshot.bits;
-    this.progHexValue = snapshot.hexValue;
-    this.progDecValue = snapshot.decValue;
-    this.progOctValue = snapshot.octValue;
-    this.progBinValue = snapshot.binValue;
-    this.progMemoryStack = snapshot.memoryStack;
-    this.progHasMemory = snapshot.hasMemory;
-  }
-
-  private setProgRadix(radix: number): void {
-    this.programmerController.setRadix(radix);
-    this.syncProgrammerState();
-  }
-
-  private setProgBitWidth(width: number): void {
-    this.programmerController.setBitWidth(width);
-    this.syncProgrammerState();
-  }
-
-  private toggleProgBit(bitPos: number): void {
-    this.programmerController.toggleBit(bitPos);
-    this.syncProgrammerState();
   }
 
   /** 快捷键路径：控制器变更后让已挂载的转换器面板重读快照 */

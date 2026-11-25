@@ -40,7 +40,7 @@ per-mode booleans (`scientificMode`, `programmerMode`, …) are gone — do not 
 
 Two-layer architecture:
 
-- `entry/src/main/ets/pages/` — rendering and state bridging. `Index.ets` (~744 lines) owns the
+- `entry/src/main/ets/pages/` — rendering and state bridging. `Index.ets` (~516 lines) owns the
   page `@State`, mode routing, docked history/memory pane, theme/language persistence and the keyboard
   shortcut dispatch. Chrome lives in `pages/shell/`: `ModeCatalog.ets` (mode data), `AppSideBar.ets`
   (navigation list), `AppHeader.ets` (brand/back/title/keep-on-top/graph-view/history buttons) and
@@ -48,11 +48,20 @@ Two-layer architecture:
   "suppress persist while restoring" flag). Keyboard shortcuts are routed by
   `model/modes/ShortcutRouter.ets`: `Index` injects a `ShortcutTargets` closure table in
   `aboutToAppear`, the router decides per mode, and unhandled keys keep bubbling.
-  Converter, date and currency modes live in `pages/modes/` panes (`UnitPane.ets`, `DatePane.ets`,
-  `CurrencyPane.ets`): each pane owns its render mirror as `@State`, takes the shared controller as a
-  plain parameter, and re-reads `getSnapshot()` on `aboutToAppear` and when its `syncTick` prop
-  changes. That is what preserves inputs across mode switches — never duplicate engine state in the
-  pane, always re-sync from the controller.
+  Every mode surface lives in `pages/modes/`: `UnitPane.ets`, `DatePane.ets`, `CurrencyPane.ets`,
+  `CalculatorPane.ets` (standard + scientific, picks its controller from a `mode` prop) and
+  `ProgrammerPane.ets`. Each pane owns its render mirror as `@State`, takes the shared controller as
+  a plain parameter, and re-reads `getSnapshot()` on `aboutToAppear` and when its `syncTick` prop
+  changes. That is what preserves inputs across mode switches — never duplicate engine state in a
+  pane, always re-sync from the controller. Panes that own history/memory report them up with
+  `onSessionChanged(history, memoryStack, hasMemory)` so the docked `HistoryPanel` (still in `Index`)
+  can render them. `isHistorySheetOpen`/`sidePaneTab` are `@Link`-forwarded from `Index` through the
+  panes into the views.
+  Caution when a pane switches between two controllers inside one struct: a plain (non-`@Prop`)
+  member is not refreshed when ArkUI reuses the struct instance at the same position in a branch
+  chain (standard ↔ scientific share the `else` branch), so `CalculatorPane` takes **both**
+  `standardController` and `scientificController` and selects via a `mode` prop instead of taking a
+  single `controller`.
 - `entry/src/main/ets/model/` — pure TypeScript engines with no ArkUI imports, so they can run
   under Node. State is exposed through `getSnapshot()`-style result objects. Per-mode business logic
   lives in `model/modes/` controllers (`CalculatorModeController`, `ProgrammerModeController`,
@@ -365,14 +374,12 @@ The original Windows Calculator directory previously contained its own nested `.
 
 ## Recommended next work
 
-1. Continue the Shell split (phase 3C-3 of `docs/ocp-srp-refactor-plan.md`): `Index.ets` is ~744
-   lines with 41 `@State`; converter/date/currency panes are extracted, but the calculator
-   (standard/scientific) and programmer mirrors and the docked history-panel data still live in
-   `Index`. Extract `CalculatorPane`/`ProgrammerPane` the same way (pane state + controller re-sync on
-   mount / `syncTick`), and report `history`/`memoryStack`/`hasMemory` up for the docked
-   `HistoryPanel` (or move the panel into the mode surface). `isHistorySheetOpen`/`sidePaneTab` are
-   `@Link` into the existing views; when the panes move, either forward them as `@Link` into the pane
-   or convert the views to `@Prop` + close callbacks. Graphing is fully split
+1. Shell split (phase 3 completed): `Index.ets` is ~516 lines with 20 `@State`; all mode surfaces
+   are panes in `pages/modes/` and the docked `HistoryPanel` receives history/memory from the active
+   pane through `onSessionChanged`. Remaining polish: the docked panel still needs a wide window to
+   appear (narrow windows use the half-modal sheet), and on 2in1 the settings page currently has
+   neither the sidebar toggle nor the back chevron, so there is no in-app way back — decide whether
+   to show a back affordance there. Graphing is fully split
    (`GraphingView.ets` ~1410 lines; renderer, viewport math, trace locator, keyboard model, equation
    row, analysis panel, flyouts and settings panel are separate).
 2. Keep display tokens inside expression/parenthesis mode so unary text survives in history.
