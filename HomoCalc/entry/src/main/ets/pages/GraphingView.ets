@@ -765,14 +765,12 @@ export struct GraphingView {
       // 右下角缩放控制 + 自动刷新视图开关
       Column() {
         this.zoomButton('sys.symbol.plus', 'zoom-in');
-        Divider().color($r('app.color.divider_color')).margin({ left: 6, right: 6 });
         this.zoomButton('sys.symbol.minus', 'zoom-out');
-        Divider().color($r('app.color.divider_color')).margin({ left: 6, right: 6 });
         this.zoomButton('sys.symbol.arrow_clockwise', 'auto-fit');
       }
-      .width(44)
+      .padding(6)
       .borderRadius(8)
-      .backgroundColor($r('app.color.function_background'))
+      .backgroundColor($r('app.color.divider_color'))
       .position({ x: '100%', y: '100%' })
       .markAnchor({ x: '100%', y: '100%' })
       .translate({ x: -8, y: -8 });
@@ -857,10 +855,9 @@ export struct GraphingView {
         .fontSize(18)
         .fontColor([(toolKey === 'auto-fit' && this.autoFitView) ? Color.White : $r('app.color.secondary_text')]);
     }
-    .width(toolKey === 'auto-fit' ? 34 : 44)
-    .height(toolKey === 'auto-fit' ? 34 : 40)
+    .width(34)
+    .height(34)
     .borderRadius(6)
-    .margin(toolKey === 'auto-fit' ? { top: 3, bottom: 3 } : {})
     .backgroundColor((toolKey === 'auto-fit' && this.autoFitView) ? $r('app.color.accent_color') : Color.Transparent)
     .justifyContent(FlexAlign.Center)
     .onClick(() => {
