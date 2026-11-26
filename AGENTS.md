@@ -172,7 +172,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 48 suites, 532 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 48 suites, 537 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -481,7 +481,7 @@ The Git root is the repository root, not `HomoCalc/`.
 
 - Default branch: `main`.
 - Remote: `origin` → `https://gitee.com/system_administrator/homocalc.git`.
-- Released tags: `v26.11.14.001` … `v26.11.17.001`.
+- Released tags: `v26.11.14.001` … `v26.11.26.001`.
 
 Typical workflow:
 
