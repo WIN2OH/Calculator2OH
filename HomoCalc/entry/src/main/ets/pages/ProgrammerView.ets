@@ -2,6 +2,7 @@ import { TIPS_NO_ARROW } from '../utils/Tips';
 import { groupDecimalDigits, groupRadixDigits } from '../model/NumberDisplay';
 import { resStr } from '../utils/ResourceText';
 import { HistorySheetContent } from './HistoryPanel';
+import { HistoryEntry } from '../model/HistoryEntry';
 import { MEMORY_ACCESSIBILITY, programmerKeyAccessibilityLabel } from './A11yLabels';
 
 @Component
@@ -16,7 +17,7 @@ export struct ProgrammerView {
   @Prop progDecValue: string = '0';
   @Prop progOctValue: string = '0';
   @Prop progBinValue: string = '0';
-  @Prop progHistory: string[] = [];
+  @Prop progHistory: HistoryEntry[] = [];
   @Prop progMemoryStack: string[] = [];
   @Prop hasMemory: boolean = false;
   @Prop isDocked: boolean = false;

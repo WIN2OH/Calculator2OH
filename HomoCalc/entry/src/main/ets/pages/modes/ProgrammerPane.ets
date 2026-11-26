@@ -1,4 +1,5 @@
 import { ProgrammerModeController } from '../../model/modes/ProgrammerModeController';
+import { HistoryEntry } from '../../model/HistoryEntry';
 import { ProgrammerView } from '../ProgrammerView';
 
 /**
@@ -13,12 +14,12 @@ export struct ProgrammerPane {
   @Link isHistorySheetOpen: boolean;
   @Link sidePaneTab: string;
   controller: ProgrammerModeController = new ProgrammerModeController();
-  onSessionChanged: (history: string[], memoryStack: string[], hasMemory: boolean) => void =
-    (_history: string[], _memoryStack: string[], _hasMemory: boolean) => {};
+  onSessionChanged: (history: HistoryEntry[], memoryStack: string[], hasMemory: boolean) => void =
+    (_history: HistoryEntry[], _memoryStack: string[], _hasMemory: boolean) => {};
 
   @State progDisplay: string = '0';
   @State progExpression: string = '';
-  @State progHistory: string[] = [];
+  @State progHistory: HistoryEntry[] = [];
   @State progRadix: number = 10;
   @State progBitWidth: number = 64;
   @State progHexEnabled: boolean = false;

@@ -163,11 +163,12 @@ Implemented:
 - History/memory panel — docked side pane on wide windows, half-modal sheet on narrow. Matching the
   original Windows Calculator, the programmer mode's panel has a memory tab only (`showHistoryTab`
   false), so `ProgrammerPane` reports memory and the header history button stays hidden there.
+  Calculator histories render like the original two-line list (expression above, result below).
 - Responsive layout from `getWindowWidthBreakpoint()`: `isDocked` at WIDTH_MD/LG/XL,
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 48 suites, 514 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 48 suites, 532 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -436,20 +437,39 @@ When adding ArkUI builders or helper methods, avoid naming methods `key`, becaus
 11. When a `sys.symbol.*` name fails with error `10903329 Unknown resource name`, use the
     `.dsh/skills/harmonyos-sys-symbol-lookup.md` skill instead of guessing names.
 
-## History semantics (intentional divergence)
+## History semantics (Windows parity)
 
-History recording is user-specified product behavior, not Windows parity:
+Standard and scientific calculators reproduce the Windows Calculator history mechanism
+(`calculator/src/CalcManager/CEngine/History.cpp`, `calculator/src/Calculator.Tests/HistoryTests.cs`).
+A `HistoryCollector` (`model/HistoryCollector.ets`) mirrors `CHistoryCollector`: operands are added
+to the running expression only at settlement boundaries, so the expression row shows the committed
+part (`2 +`) and the operand stays in the main display until an operator/unary/equals arrives.
 
-- Binary calculations enter history only on `=`; chained operations accumulate into one entry with
-  the full expression (`1 × 2 × 3 = 6`).
-- Unary operations record the settled full expression in function notation (`sin(30) = 0.5`,
-  `x²(sin(30)) = 0.25`), both on `=` and when `C` commits.
-- `C` commits a trailing unary result only when the last press was unary and no binary operator is
-  pending; invalid results are never recorded; `=` then `C` must not duplicate the entry.
-- Expression (parenthesis) mode still records raw tokens, so unary text is not yet preserved there.
+- Entries store expression and result separately (`HistoryEntry`, `model/HistoryEntry.ets`),
+  rendered as two right-aligned lines in `HistoryPanel` (expression above, result below), newest
+  first, capped at 20. Result text is grouped for display only; restore uses the raw result.
+- Standard mode evaluates immediately and settles an intermediate equation on every chained binary
+  operator: `1 + 2 +` records `1 + 2=` with result `2`, then the running line restarts from the
+  result (`1 + 2 + 3 =` yields `1 + 2=` and `2 + 3=`). `CalculatorModeController(standard)` passes
+  the flag; scientific mode (`new CalculatorEngine(false)`) keeps one running expression and only
+  settles it on `=`.
+- Pressing `=` always records an entry, including the bare `0=` / `5=` cases; the committed
+  expression (with `=`) stays in the expression row until the next input. Consecutive `=`
+  repeats the last binary operation on the current display (`2 + 3 = =` → `5 + 3=`).
+- Unary operations join the running line immediately in function notation (`sin(30)`,
+  `x²(sin(30))`, `√(9)`, `1/(4)`); a unary-only line settles **without** `=` when a new number
+  starts or `CE` is pressed, while `C` discards it. Invalid results are never recorded.
+- Parenthesis/expression mode uses the same collector, so unary text inside groups is preserved
+  (`(2 + √(3)) =`), groups are evaluated and collapsed when closed, and implicit multiplication
+  (`(8)2 =`) is inserted like the original.
+- Clicking a history item restores its result and expression; an operator continues the calculation
+  (`5 + 1 =`), a digit starts a new one.
 
-Do not "correct" these toward Windows behavior without confirming with the user. Regression cases
-live in `entry/src/test/CalculatorEngine.test.ets`.
+Retained divergences (also in README 已知差异): history text uses the app's compact function
+notation instead of Windows' localized engine strings (`sin₀`, `sqr`); scientific mode keeps the
+app's sequential evaluation outside parenthesis mode; `%` is not implemented inside expression
+mode; `=` after restoring a history item records `result=` instead of duplicating the restored
+expression. Regression cases live in `entry/src/test/CalculatorEngine.test.ets`.
 
 ## Git and remote
 
@@ -481,7 +501,9 @@ The original Windows Calculator directory previously contained its own nested `.
    to show a back affordance there. Graphing is fully split
    (`GraphingView.ets` ~1410 lines; renderer, viewport math, trace locator, keyboard model, equation
    row, analysis panel, flyouts and settings panel are separate).
-2. Keep display tokens inside expression/parenthesis mode so unary text survives in history.
+2. History polish: implement `%` inside expression (parenthesis) mode and decide whether to replicate
+   Windows' duplicate-entry quirk when `=` follows a restored history item. Unary text inside
+   parenthesis groups is already preserved by the shared `HistoryCollector`.
 3. Currency rates polish: auto-refresh on entry, background refresh scheduling, richer staleness
    handling on top of the existing `utils/CurrencyRateService.ets` fetch/cache flow.
 4. A11y coverage: standard/scientific/programmer/graphing keyboards (including the trig/func

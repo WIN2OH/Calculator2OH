@@ -9,11 +9,16 @@ const ANGLE_MODES: string[] = ['DEG', 'RAD', 'GRAD'];
  *
  * 页面按键、科学键位、角度制循环、科学计数法以及历史/记忆语义都在这里解释，
  * Index 只负责把 getSnapshot() 的结果投射到 @State。标准与科学各持一个实例，
- * 因此两者的历史与记忆天然隔离（与旧实现一致）。
+ * 因此两者的历史与记忆天然隔离（与旧实现一致）；standard 决定连算时是否
+ * 像原版标准模式那样中途写入历史。
  */
 export class CalculatorModeController implements HistoryMemoryCapable {
-  private engine: CalculatorEngine = new CalculatorEngine();
+  private engine: CalculatorEngine;
   private angleModeValue: string = 'DEG';
+
+  constructor(standard: boolean = true) {
+    this.engine = new CalculatorEngine(standard);
+  }
 
   /** 引擎内历史文本的错误令牌本地化器（语言切换需重启，注入一次即可） */
   setLocalizer(localizer: (token: string) => string): void {

@@ -1,4 +1,5 @@
 import { HistoryMemoryCapable } from '../model/HistoryMemoryCapable';
+import { HistoryEntry } from '../model/HistoryEntry';
 import { UNIT_CATEGORIES, UnitCategory } from '../model/UnitConverterEngine';
 import { UNIT_CATEGORY_RES } from './UnitResources';
 import { SettingsView } from './SettingsView';
@@ -46,7 +47,7 @@ import { WindowTopMostController } from './WindowTopMostController';
 @Component
 struct Index {
   /** 活跃模式的会话镜像：停靠历史面板使用，由模式面板在同步后上报 */
-  @State history: string[] = [];
+  @State history: HistoryEntry[] = [];
   @State memoryStack: string[] = [];
   @State hasMemory: boolean = false;
   @State isHistorySheetOpen: boolean = false;
@@ -72,8 +73,8 @@ struct Index {
   @State appTheme: string = 'system';
   @State appLanguage: LanguageSetting = 'auto';
 
-  private standardController: CalculatorModeController = new CalculatorModeController();
-  private scientificController: CalculatorModeController = new CalculatorModeController();
+  private standardController: CalculatorModeController = new CalculatorModeController(true);
+  private scientificController: CalculatorModeController = new CalculatorModeController(false);
   private programmerController: ProgrammerModeController = new ProgrammerModeController();
   private unitController: UnitModeController = new UnitModeController();
   private dateController: DateModeController = new DateModeController();
@@ -321,7 +322,7 @@ struct Index {
           controller: this.programmerController,
           isHistorySheetOpen: $isHistorySheetOpen,
           sidePaneTab: $sidePaneTab,
-          onSessionChanged: (history: string[], memoryStack: string[], hasMemory: boolean) => {
+          onSessionChanged: (history: HistoryEntry[], memoryStack: string[], hasMemory: boolean) => {
             this.history = history;
             this.memoryStack = memoryStack;
             this.hasMemory = hasMemory;
@@ -346,7 +347,7 @@ struct Index {
           syncTick: this.calcSyncTick,
           isHistorySheetOpen: $isHistorySheetOpen,
           sidePaneTab: $sidePaneTab,
-          onSessionChanged: (history: string[], memoryStack: string[], hasMemory: boolean) => {
+          onSessionChanged: (history: HistoryEntry[], memoryStack: string[], hasMemory: boolean) => {
             this.history = history;
             this.memoryStack = memoryStack;
             this.hasMemory = hasMemory;

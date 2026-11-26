@@ -133,7 +133,32 @@ export default function calculatorEngineTest() {
       engine.press('=');
       const state = engine.getSnapshot();
       expect(state.display).assertEqual('5');
-      expect(state.history[0]).assertEqual('2 + 3 = 5');
+      expect(state.history[0].expression).assertEqual('2 + 3=');
+      expect(state.history[0].result).assertEqual('5');
+    });
+
+    it('keeps the finished expression visible after equals', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.press('+');
+      engine.press('3');
+      expect(engine.getSnapshot().expression).assertEqual('2 +');
+      engine.press('=');
+      expect(engine.getSnapshot().expression).assertEqual('2 + 3=');
+      engine.press('7');
+      expect(engine.getSnapshot().expression).assertEqual('');
+    });
+
+    it('records a bare equals press like the original', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('=');
+      const state = engine.getSnapshot();
+      expect(state.display).assertEqual('0');
+      expect(state.history.length).assertEqual(1);
+      expect(state.history[0].expression).assertEqual('0=');
+      expect(state.history[0].result).assertEqual('0');
+      engine.press('=');
+      expect(engine.getSnapshot().history.length).assertEqual(2);
     });
 
     it('chains operations left to right', 0, () => {
@@ -208,7 +233,7 @@ export default function calculatorEngineTest() {
       engine.press('=');
       engine.restoreHistoryItem(0);
       expect(engine.getSnapshot().display).assertEqual('42');
-      expect(engine.getSnapshot().expression).assertEqual('6 × 7');
+      expect(engine.getSnapshot().expression).assertEqual('6 × 7=');
       engine.clearHistory();
       expect(engine.getSnapshot().history.length).assertEqual(0);
     });
@@ -218,13 +243,16 @@ export default function calculatorEngineTest() {
       engine.pressParenthesis(true);
       expect(engine.getSnapshot().expression).assertEqual('(');
       engine.press('2');
+      expect(engine.getSnapshot().expression).assertEqual('(');
       engine.press('+');
-      expect(engine.getSnapshot().expression).assertEqual('( 2 +');
+      expect(engine.getSnapshot().expression).assertEqual('(2 +');
       engine.press('3');
+      expect(engine.getSnapshot().expression).assertEqual('(2 +');
       engine.pressParenthesis(false);
-      expect(engine.getSnapshot().expression).assertEqual('( 2 + 3 )');
+      expect(engine.getSnapshot().expression).assertEqual('(2 + 3)');
       engine.press('=');
       expect(engine.getSnapshot().display).assertEqual('5');
+      expect(engine.getSnapshot().expression).assertEqual('(2 + 3)=');
     });
 
     it('evaluates multiplication before addition', 0, () => {
@@ -321,9 +349,10 @@ export default function calculatorEngineTest() {
       engine.pressParenthesis(true);
       expect(engine.getSnapshot().expression).assertEqual('5 − (');
       engine.press('8');
+      expect(engine.getSnapshot().expression).assertEqual('5 − (');
       engine.pressParenthesis(false);
       expect(engine.getSnapshot().display).assertEqual('8');
-      expect(engine.getSnapshot().expression).assertEqual('5 − ( 8 )');
+      expect(engine.getSnapshot().expression).assertEqual('5 − (8)');
     });
     it('eliminates IEEE754 tail for 0.1+0.2', 0, () => {
       const engine = new CalculatorEngine();
@@ -448,7 +477,7 @@ export default function calculatorEngineTest() {
       expect(engine.getSnapshot().display).assertEqual('ERR_DIV_BY_ZERO');
     });
 
-    it('records a single history entry for chained operations', 0, () => {
+    it('records an intermediate history entry per chained operator in standard mode', 0, () => {
       const engine = new CalculatorEngine();
       engine.press('1');
       engine.press('×');
@@ -458,21 +487,43 @@ export default function calculatorEngineTest() {
       engine.press('=');
       const snapshot = engine.getSnapshot();
       expect(snapshot.display).assertEqual('6');
-      expect(snapshot.history.length).assertEqual(1);
-      expect(snapshot.history[0]).assertEqual('1 × 2 × 3 = 6');
-      expect(snapshot.expression).assertEqual('');
+      expect(snapshot.history.length).assertEqual(2);
+      expect(snapshot.history[0].expression).assertEqual('2 × 3=');
+      expect(snapshot.history[0].result).assertEqual('6');
+      expect(snapshot.history[1].expression).assertEqual('1 × 2=');
+      expect(snapshot.history[1].result).assertEqual('2');
+      expect(snapshot.expression).assertEqual('2 × 3=');
     });
 
-    it('shows the accumulated expression while chaining', 0, () => {
+    it('shows the intermediate result when chaining in standard mode', 0, () => {
       const engine = new CalculatorEngine();
       engine.press('1');
       engine.press('×');
       engine.press('2');
       engine.press('×');
       const snapshot = engine.getSnapshot();
-      expect(snapshot.expression).assertEqual('1 × 2 ×');
+      expect(snapshot.expression).assertEqual('2 ×');
       expect(snapshot.display).assertEqual('2');
+      expect(snapshot.history.length).assertEqual(1);
+      expect(snapshot.history[0].expression).assertEqual('1 × 2=');
+    });
+
+    it('keeps one running expression in scientific mode until equals', 0, () => {
+      const engine = new CalculatorEngine(false);
+      engine.press('1');
+      engine.press('×');
+      engine.press('2');
+      engine.press('×');
+      let snapshot = engine.getSnapshot();
+      expect(snapshot.expression).assertEqual('1 × 2 ×');
       expect(snapshot.history.length).assertEqual(0);
+      engine.press('3');
+      engine.press('=');
+      snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('6');
+      expect(snapshot.history.length).assertEqual(1);
+      expect(snapshot.history[0].expression).assertEqual('1 × 2 × 3=');
+      expect(snapshot.history[0].result).assertEqual('6');
     });
 
     it('replaces the operator when two operators are pressed in a row', 0, () => {
@@ -484,11 +535,12 @@ export default function calculatorEngineTest() {
       engine.press('=');
       const snapshot = engine.getSnapshot();
       expect(snapshot.display).assertEqual('10');
-      expect(snapshot.history[0]).assertEqual('5 × 2 = 10');
+      expect(snapshot.history[0].expression).assertEqual('5 × 2=');
+      expect(snapshot.history[0].result).assertEqual('10');
     });
 
     it('keeps chaining with scientific binary operators', 0, () => {
-      const engine = new CalculatorEngine();
+      const engine = new CalculatorEngine(false);
       engine.press('2');
       engine.pressScientific('xʸ');
       engine.press('3');
@@ -497,7 +549,8 @@ export default function calculatorEngineTest() {
       engine.press('=');
       const snapshot = engine.getSnapshot();
       expect(snapshot.display).assertEqual('16');
-      expect(snapshot.history[0]).assertEqual('2 xʸ 3 × 2 = 16');
+      expect(snapshot.history[0].expression).assertEqual('2 xʸ 3 × 2=');
+      expect(snapshot.history[0].result).assertEqual('16');
     });
 
     it('treats pi as the current operand for chaining', 0, () => {
@@ -518,10 +571,12 @@ export default function calculatorEngineTest() {
       const snapshot = engine.getSnapshot();
       expect(snapshot.display).assertEqual('0.5');
       expect(snapshot.history.length).assertEqual(1);
-      expect(snapshot.history[0]).assertEqual('sin(30) = 0.5');
+      expect(snapshot.history[0].expression).assertEqual('sin(30)=');
+      expect(snapshot.history[0].result).assertEqual('0.5');
+      expect(snapshot.expression).assertEqual('sin(30)=');
     });
 
-    it('commits the last unary calculation to history when C is pressed', 0, () => {
+    it('discards the running unary expression when C is pressed', 0, () => {
       const engine = new CalculatorEngine();
       engine.press('3');
       engine.press('0');
@@ -530,7 +585,7 @@ export default function calculatorEngineTest() {
       const snapshot = engine.getSnapshot();
       expect(snapshot.display).assertEqual('0');
       expect(snapshot.expression).assertEqual('');
-      expect(snapshot.history[0]).assertEqual('sin(30) = 0.5');
+      expect(snapshot.history.length).assertEqual(0);
     });
 
     it('does not commit unary history when C follows a binary operator', 0, () => {
@@ -552,7 +607,8 @@ export default function calculatorEngineTest() {
       engine.press('0');
       engine.pressScientific('sin');
       engine.press('=');
-      expect(engine.getSnapshot().history[0]).assertEqual('5 + sin(30) = 5.5');
+      expect(engine.getSnapshot().history[0].expression).assertEqual('5 + sin(30)=');
+      expect(engine.getSnapshot().history[0].result).assertEqual('5.5');
     });
 
     it('nests consecutive unary expressions in history', 0, () => {
@@ -561,8 +617,9 @@ export default function calculatorEngineTest() {
       engine.press('0');
       engine.pressScientific('sin');
       engine.pressScientific('x²');
-      engine.press('C');
-      expect(engine.getSnapshot().history[0]).assertEqual('x²(sin(30)) = 0.25');
+      engine.press('=');
+      expect(engine.getSnapshot().history[0].expression).assertEqual('x²(sin(30))=');
+      expect(engine.getSnapshot().history[0].result).assertEqual('0.25');
     });
 
     it('does not duplicate history when C follows equals', 0, () => {
@@ -596,8 +653,185 @@ export default function calculatorEngineTest() {
       expect(engine.getSnapshot().expression).assertEqual('5 + sin(30)');
       engine.press('=');
       const snapshot = engine.getSnapshot();
-      expect(snapshot.expression).assertEqual('');
-      expect(snapshot.history[0]).assertEqual('5 + sin(30) = 5.5');
+      expect(snapshot.expression).assertEqual('5 + sin(30)=');
+      expect(snapshot.history[0].expression).assertEqual('5 + sin(30)=');
+      expect(snapshot.history[0].result).assertEqual('5.5');
+    });
+
+    it('commits a unary sub-expression when a new number starts', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('9');
+      engine.pressScientific('√x');
+      engine.press('5');
+      expect(engine.getSnapshot().expression).assertEqual('√(9)');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('5');
+      expect(snapshot.history.length).assertEqual(2);
+      expect(snapshot.history[0].expression).assertEqual('5=');
+      expect(snapshot.history[0].result).assertEqual('5');
+      expect(snapshot.history[1].expression).assertEqual('√(9)');
+      expect(snapshot.history[1].result).assertEqual('3');
+    });
+
+    it('commits a unary sub-expression on CE without an equals sign', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('9');
+      engine.pressScientific('√x');
+      engine.press('CE');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('0');
+      expect(snapshot.expression).assertEqual('√(9)');
+      expect(snapshot.history.length).assertEqual(1);
+      expect(snapshot.history[0].expression).assertEqual('√(9)');
+      expect(snapshot.history[0].result).assertEqual('3');
+    });
+
+    it('repeats the last operation on consecutive equals', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.press('+');
+      engine.press('3');
+      engine.press('=');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('8');
+      expect(snapshot.history.length).assertEqual(2);
+      expect(snapshot.history[0].expression).assertEqual('5 + 3=');
+      expect(snapshot.history[0].result).assertEqual('8');
+      expect(snapshot.history[1].expression).assertEqual('2 + 3=');
+      expect(snapshot.history[1].result).assertEqual('5');
+    });
+
+    it('repeats the last operation on the current display after new input', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.press('+');
+      engine.press('3');
+      engine.press('=');
+      engine.press('7');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('10');
+      expect(snapshot.history[0].expression).assertEqual('7 + 3=');
+      expect(snapshot.history[0].result).assertEqual('10');
+    });
+
+    it('clears the repeat operation when C is pressed', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.press('+');
+      engine.press('3');
+      engine.press('=');
+      engine.press('C');
+      engine.press('7');
+      engine.press('=');
+      expect(engine.getSnapshot().display).assertEqual('7');
+      expect(engine.getSnapshot().history[0].expression).assertEqual('7=');
+    });
+
+    it('uses the left operand when equals follows an operator', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.press('+');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('4');
+      expect(snapshot.history[0].expression).assertEqual('2 + 2=');
+    });
+
+    it('commits the computed result when chaining in standard mode', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.press('+');
+      engine.press('4');
+      engine.pressScientific('√x');
+      engine.press('+');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('4');
+      expect(snapshot.expression).assertEqual('4 +');
+      expect(snapshot.history.length).assertEqual(1);
+      expect(snapshot.history[0].expression).assertEqual('2 + √(4)=');
+      expect(snapshot.history[0].result).assertEqual('4');
+    });
+
+    it('keeps the unary operand in the running expression in scientific mode', 0, () => {
+      const engine = new CalculatorEngine(false);
+      engine.press('2');
+      engine.press('+');
+      engine.press('4');
+      engine.pressScientific('√x');
+      engine.press('+');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.expression).assertEqual('2 + √(4) +');
+      expect(snapshot.history.length).assertEqual(0);
+    });
+
+    it('replaces a unary operand with the next typed number', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.press('+');
+      engine.press('4');
+      engine.pressScientific('√x');
+      engine.press('5');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('7');
+      expect(snapshot.history.length).assertEqual(1);
+      expect(snapshot.history[0].expression).assertEqual('2 + 5=');
+      expect(snapshot.history[0].result).assertEqual('7');
+    });
+
+    it('restores a history item and continues with an operator', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.press('+');
+      engine.press('3');
+      engine.press('=');
+      engine.restoreHistoryItem(0);
+      expect(engine.getSnapshot().expression).assertEqual('2 + 3=');
+      engine.press('+');
+      engine.press('1');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('6');
+      expect(snapshot.expression).assertEqual('5 + 1=');
+      expect(snapshot.history[0].expression).assertEqual('5 + 1=');
+      expect(snapshot.history[1].expression).assertEqual('2 + 3=');
+    });
+
+    it('applies percent of the left operand for addition and subtraction', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.press('0');
+      engine.press('0');
+      engine.press('+');
+      engine.press('1');
+      engine.press('0');
+      engine.press('%');
+      expect(engine.getSnapshot().display).assertEqual('20');
+      expect(engine.getSnapshot().expression).assertEqual('200 + 20');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('220');
+      expect(snapshot.history[0].expression).assertEqual('200 + 20=');
+      expect(snapshot.history[0].result).assertEqual('220');
+    });
+
+    it('divides by 100 for percent in multiplication', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.press('2');
+      engine.press('0');
+      engine.press('0');
+      engine.press('×');
+      engine.press('1');
+      engine.press('0');
+      engine.press('%');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('20');
+      expect(snapshot.history[0].expression).assertEqual('200 × 0.1=');
+      expect(snapshot.history[0].result).assertEqual('20');
     });
 
     it('uses scientific notation instead of collapsing tiny results to zero', 0, () => {
@@ -735,7 +969,50 @@ export default function calculatorEngineTest() {
       engine.pressParenthesis(false);
       engine.press('=');
       expect(engine.getSnapshot().display).assertEqual('0.3');
-      expect(engine.getSnapshot().history[0]).assertEqual('( 0.1 + 0.2 ) = 0.3');
+      expect(engine.getSnapshot().history[0].expression).assertEqual('(0.1 + 0.2)=');
+      expect(engine.getSnapshot().history[0].result).assertEqual('0.3');
+      expect(engine.getSnapshot().expression).assertEqual('(0.1 + 0.2)=');
+    });
+
+    it('applies unary functions to a closed parenthesis group', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressParenthesis(true);
+      engine.press('2');
+      engine.press('+');
+      engine.press('3');
+      engine.pressParenthesis(false);
+      engine.pressScientific('√x');
+      expect(engine.getSnapshot().expression).assertEqual('√(2 + 3)');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.history[0].expression).assertEqual('√(2 + 3)=');
+      expect(snapshot.history[0].result).assertEqual('2.23606797749979');
+    });
+
+    it('keeps unary notation inside a parenthesis group', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressParenthesis(true);
+      engine.press('2');
+      engine.press('+');
+      engine.press('3');
+      engine.pressScientific('√x');
+      expect(engine.getSnapshot().expression).assertEqual('(2 + √(3)');
+      engine.pressParenthesis(false);
+      engine.press('=');
+      expect(engine.getSnapshot().history[0].expression).assertEqual('(2 + √(3))=');
+    });
+
+    it('inserts implicit multiplication after a closed group', 0, () => {
+      const engine = new CalculatorEngine();
+      engine.pressParenthesis(true);
+      engine.press('8');
+      engine.pressParenthesis(false);
+      engine.press('2');
+      engine.press('=');
+      const snapshot = engine.getSnapshot();
+      expect(snapshot.display).assertEqual('16');
+      expect(snapshot.history[0].expression).assertEqual('(8) × 2=');
+      expect(snapshot.history[0].result).assertEqual('16');
     });
   });
 }

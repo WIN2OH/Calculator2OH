@@ -1,11 +1,13 @@
 import { Decimal, decimalApply } from './Decimal';
 import { formatExact } from './cas/Format';
 import { HistoryMemoryCapable } from './HistoryMemoryCapable';
+import { HistoryEntry } from './HistoryEntry';
+import { HistoryCollector, HistoryToken } from './HistoryCollector';
 
 export interface CalculatorSnapshot {
   display: string;
   expression: string;
-  history: string[];
+  history: HistoryEntry[];
   memory: number;
   memoryStack: number[];
   hasMemory: boolean;
@@ -62,6 +64,16 @@ const HYPERBOLIC_LABELS: string[] = [
   'sinh⁻¹', 'cosh⁻¹', 'tanh⁻¹', 'sech⁻¹', 'csch⁻¹', 'coth⁻¹'
 ];
 
+class ExprGroupMark {
+  evalIndex: number;
+  displayIndex: number;
+
+  constructor(evalIndex: number, displayIndex: number) {
+    this.evalIndex = evalIndex;
+    this.displayIndex = displayIndex;
+  }
+}
+
 export class CalculatorEngine implements HistoryMemoryCapable {
   private readonly unaryOps: Map<string, UnaryOp> = new Map<string, UnaryOp>();
   private readonly binaryOps: Map<string, BinaryOp> = new Map<string, BinaryOp>();
@@ -69,16 +81,15 @@ export class CalculatorEngine implements HistoryMemoryCapable {
   private currentNumber: number = 0;
   private exactValue: Decimal = Decimal.zero();
   private storedExactValue: Decimal = Decimal.zero();
-  private expressionValue: string = '';
-  private historyValues: string[] = [];
+  private storedValueValue: number = 0;
+  private storedDisplayText: string = '0';
+  private historyEntries: HistoryEntry[] = [];
   private memoryValues: number[] = [];
   private hasMemoryValue: boolean = false;
   private pendingOperatorValue: string = '';
-  private storedValueValue: number = 0;
   private waitingForOperandValue: boolean = true;
   private lastPressWasOperatorValue: boolean = false;
   private lastPressWasUnaryValue: boolean = false;
-  private unaryExprValue: string = '';
   private angleModeValue: string = 'DEG';
   private scientificNotationValue: boolean = false;
   // exp 键：进入指数录入状态后，后续数字编辑指数部分（对齐 Windows 计算器）
@@ -86,11 +97,29 @@ export class CalculatorEngine implements HistoryMemoryCapable {
   private expMantissaValue: string = '';
   private expExponentDigitsValue: string = '';
   private expExponentNegativeValue: boolean = false;
+  // 标准模式按输入顺序即时求值，并像原版一样在连算时中途落一条历史；
+  // 科学模式沿用同一求值模型，但整条算式只在等号时结算。
+  private readonly standardMode: boolean;
+  // 运行中的算式行（对齐 CHistoryCollector）：操作数在结算边界才入行，
+  // 正在输入的数字只更新主显示。
+  private line: HistoryCollector = new HistoryCollector();
+  // 已结算算式的表达式行（等号结算后保留到下一次输入）
+  private expressionShown: string = '';
+  // true 时新的数字输入保留 expressionShown（隐式结算 / 历史恢复）
+  private expressionSticky: boolean = false;
+  // 连续按等号时重复最近一次二元运算
+  private repeatOperator: string = '';
+  private repeatOperand: string = '';
+  // 表达式（括号）模式
   private exprTokens: string[] = [];
   private exprMode: boolean = false;
   private openGroups: number = 0;
+  private exprGroupStarts: ExprGroupMark[] = [];
+  private exprOperandInLine: boolean = false;
+  private exprInvalid: boolean = false;
 
-  constructor() {
+  constructor(standardMode: boolean = true) {
+    this.standardMode = standardMode;
     this.registerOperations();
   }
 
@@ -146,7 +175,7 @@ export class CalculatorEngine implements HistoryMemoryCapable {
     return {
       display: this.displayValue,
       expression: this.expressionDisplay(),
-      history: this.historyValues.slice(),
+      history: this.historyEntries.slice(),
       memory: this.memoryValues.length > 0 ? this.memoryValues[this.memoryValues.length - 1] : 0,
       memoryStack: this.memoryValues.slice(),
       hasMemory: this.hasMemoryValue,
@@ -157,10 +186,13 @@ export class CalculatorEngine implements HistoryMemoryCapable {
     };
   }
 
-  /** 一元运算后把完整算式拼接到表达式行，保持“公式 + 结果”同时可见 */
+  /**
+   * 表达式行：运行中的算式由 token 行给出；结算后保留已结算表达式（含 "="）。
+   */
   private expressionDisplay(): string {
-    if (!this.lastPressWasUnaryValue || this.unaryExprValue === '') return this.expressionValue;
-    return this.expressionValue === '' ? this.unaryExprValue : this.expressionValue + ' ' + this.unaryExprValue;
+    const lineText: string = this.line.expressionText();
+    if (lineText !== '') return lineText;
+    return this.expressionShown;
   }
 
   setAngleMode(mode: string): void {
@@ -170,13 +202,11 @@ export class CalculatorEngine implements HistoryMemoryCapable {
   pressScientific(label: string): void {
     if (this.exprMode && label !== 'DEG' && label !== 'RAD' && label !== 'GRAD' && label !== 'F-E') {
       if (label === 'π') {
-        this.exprTokens.push(this.format(Math.PI));
-        this.displayValue = this.currentExprToken();
+        this.appendExprOperand(this.format(Math.PI));
         return;
       }
       if (label === 'e') {
-        this.exprTokens.push(this.format(Math.E));
-        this.displayValue = this.currentExprToken();
+        this.appendExprOperand(this.format(Math.E));
         return;
       }
       this.handleExprPress(label);
@@ -191,15 +221,9 @@ export class CalculatorEngine implements HistoryMemoryCapable {
       return;
     }
     this.commitExpEntry();
-    if (label === 'π') {
-      this.setNumberResult(Math.PI);
-      this.waitingForOperandValue = true;
-      this.lastPressWasOperatorValue = false;
-      this.clearUnaryRecord();
-      return;
-    }
-    if (label === 'e') {
-      this.setNumberResult(Math.E);
+    if (label === 'π' || label === 'e') {
+      this.prepareOperandInput();
+      this.setNumberResult(label === 'π' ? Math.PI : Math.E);
       this.waitingForOperandValue = true;
       this.lastPressWasOperatorValue = false;
       this.clearUnaryRecord();
@@ -222,51 +246,80 @@ export class CalculatorEngine implements HistoryMemoryCapable {
 
   private openParenthesis(): void {
     this.commitExpEntry();
-    this.clearUnaryRecord();
     if (this.exprMode) {
-      const last: string = this.exprTokens.length > 0 ? this.exprTokens[this.exprTokens.length - 1] : '';
-      if (this.isNumberToken(last)) this.exprTokens.push('×');
+      if (this.exprOperandInLine || this.hasTypedExprOperand()) {
+        this.ensureExprOperandInLine();
+        this.exprTokens.push('×');
+        this.line.addBinOp('×');
+        this.exprOperandInLine = false;
+      }
       this.exprTokens.push('(');
+      const evalIndex: number = this.exprTokens.length - 1;
+      const displayIndex: number = this.line.openBrace();
+      this.exprGroupStarts.push(new ExprGroupMark(evalIndex, displayIndex));
       this.openGroups++;
-      this.expressionValue = this.exprTokens.join(' ');
-      return;
-    }
-    // 按过运算符后，把之前的操作数和运算符都带入括号表达式
-    if (this.pendingOperatorValue !== '') {
-      const firstOperand: string = this.exactValue.toInternalString();
-      const operator: string = this.pendingOperatorValue;
-      this.exprTokens = [firstOperand, operator, '('];
-      this.expressionValue = firstOperand + ' ' + operator + ' (';
-      this.openGroups = 1;
-      this.exprMode = true;
-      this.pendingOperatorValue = '';
-      this.storedValueValue = 0;
-      this.storedExactValue = Decimal.zero();
-      this.exactValue = Decimal.zero();
-      this.currentNumber = 0;
-      this.waitingForOperandValue = true;
       this.displayValue = '0';
+      this.waitingForOperandValue = true;
+      this.expressionShown = '';
+      this.expressionSticky = false;
       return;
     }
-    if (!this.exactValue.isZero() && !this.waitingForOperandValue) {
-      const operand: string = this.exactValue.toInternalString();
-      this.exprTokens = [operand, '×', '('];
-      this.expressionValue = operand + ' × (';
+    // 已按下二元运算符时，括号算式承接该运算符：2 + ( ...
+    if (this.pendingOperatorValue !== '') {
+      this.exprTokens = [this.exactValue.toInternalString(), this.pendingOperatorValue, '('];
+      const displayIndex: number = this.line.openBrace();
+      this.exprGroupStarts = [new ExprGroupMark(2, displayIndex)];
+    } else if (this.lastPressWasUnaryValue || this.line.hasOperand() ||
+      (!this.waitingForOperandValue && !this.isErrorDisplay())) {
+      // 括号前已有操作数：按原版插入隐式乘法（2 × ( ...）
+      if (!this.line.hasOperand()) {
+        this.line.addOperand(this.localized(this.displayValue));
+      }
+      this.line.addBinOp('×');
+      const leftToken: string = this.exactValue.toInternalString();
+      this.exprTokens = [leftToken, '×', '('];
+      const displayIndex: number = this.line.openBrace();
+      this.exprGroupStarts = [new ExprGroupMark(2, displayIndex)];
     } else {
       this.exprTokens = ['('];
-      this.expressionValue = '(';
+      const displayIndex: number = this.line.openBrace();
+      this.exprGroupStarts = [new ExprGroupMark(0, displayIndex)];
     }
     this.openGroups = 1;
     this.exprMode = true;
+    this.exprOperandInLine = false;
+    this.exprInvalid = false;
+    this.pendingOperatorValue = '';
+    this.storedValueValue = 0;
+    this.storedExactValue = Decimal.zero();
+    this.storedDisplayText = '0';
     this.waitingForOperandValue = true;
+    this.lastPressWasOperatorValue = false;
     this.displayValue = '0';
+    this.expressionShown = '';
+    this.expressionSticky = false;
+    this.clearUnaryRecord();
   }
 
   private closeParenthesis(): void {
     if (!this.exprMode || this.openGroups <= 0) return;
+    this.ensureExprOperandInLine();
     this.exprTokens.push(')');
+    const mark: ExprGroupMark | undefined = this.exprGroupStarts.pop();
+    if (mark === undefined) return;
     this.openGroups--;
-    this.expressionValue = this.exprTokens.join(' ');
+    const groupValue: Decimal | null = this.evaluateGroup(mark.evalIndex);
+    this.line.closeBrace(mark.displayIndex);
+    this.exprOperandInLine = true;
+    this.waitingForOperandValue = true;
+    this.expressionShown = '';
+    this.expressionSticky = false;
+    if (groupValue === null) {
+      this.exprInvalid = true;
+      return;
+    }
+    this.collapseGroup(mark.evalIndex, groupValue);
+    this.displayValue = this.formatDecimal(groupValue);
   }
 
   private handleExprPress(label: string): void {
@@ -279,22 +332,11 @@ export class CalculatorEngine implements HistoryMemoryCapable {
       return;
     }
     if (label === 'C') {
-      this.exprTokens = [];
-      this.exprMode = false;
-      this.openGroups = 0;
-      this.displayValue = '0';
-      this.expressionValue = '';
-      this.pendingOperatorValue = '';
-      this.storedValueValue = 0;
-      this.storedExactValue = Decimal.zero();
-      this.exactValue = Decimal.zero();
-      this.currentNumber = 0;
-      this.waitingForOperandValue = true;
+      this.clearAll();
       return;
     }
     if (label === 'CE') {
-      this.displayValue = '0';
-      this.waitingForOperandValue = true;
+      this.clearEntryInExprMode();
       return;
     }
     if (label === '⌫') {
@@ -302,18 +344,10 @@ export class CalculatorEngine implements HistoryMemoryCapable {
       return;
     }
     if (label === '±') {
-      const current: string = this.currentExprToken();
-      if (current !== '0') {
-        this.exprTokens[this.exprTokens.length - 1] = current.startsWith('-') ? current.substring(1) : '-' + current;
-        this.displayValue = this.currentExprToken();
-      }
+      this.toggleExprSign();
       return;
     }
     if (label === '=') {
-      while (this.openGroups > 0) {
-        this.exprTokens.push(')');
-        this.openGroups--;
-      }
       this.evaluateExpression();
       return;
     }
@@ -326,15 +360,33 @@ export class CalculatorEngine implements HistoryMemoryCapable {
       return;
     }
     if (exprPrecedence(label) >= 0 && this.binaryOps.has(label)) {
-      this.exprTokens.push(label);
-      this.expressionValue = this.exprTokens.join(' ');
-      this.waitingForOperandValue = false;
+      this.beginExprOperator(label);
       return;
     }
     this.applyExprUnary(label);
   }
 
+  private appendExprOperand(text: string): void {
+    const last: string = this.exprTokens.length > 0 ? this.exprTokens[this.exprTokens.length - 1] : '';
+    if (this.exprOperandInLine || this.isNumberToken(last)) {
+      this.ensureExprOperandInLine();
+      this.exprTokens.push('×');
+      this.line.addBinOp('×');
+      this.exprOperandInLine = false;
+    }
+    this.exprTokens.push(text);
+    this.displayValue = text;
+    this.waitingForOperandValue = false;
+    this.expressionShown = '';
+    this.expressionSticky = false;
+  }
+
   private appendExprChar(ch: string): void {
+    if (this.exprOperandInLine) {
+      this.exprTokens.push('×');
+      this.line.addBinOp('×');
+      this.exprOperandInLine = false;
+    }
     if (this.exprTokens.length === 0) {
       this.exprTokens.push(ch);
     } else {
@@ -350,23 +402,75 @@ export class CalculatorEngine implements HistoryMemoryCapable {
       }
     }
     this.displayValue = this.currentExprToken();
-    this.expressionValue = this.exprTokens.join(' ');
     this.waitingForOperandValue = false;
+    this.expressionShown = '';
+    this.expressionSticky = false;
+  }
+
+  private beginExprOperator(label: string): void {
+    this.commitExpEntry();
+    if (this.exprTokens.length === 0) {
+      this.exprTokens.push(label);
+      this.line.addBinOp(label);
+      this.exprOperandInLine = false;
+      return;
+    }
+    const last: string = this.exprTokens[this.exprTokens.length - 1];
+    if (exprPrecedence(last) >= 0) {
+      this.exprTokens[this.exprTokens.length - 1] = label;
+      this.line.replaceBinOp(label);
+      return;
+    }
+    this.ensureExprOperandInLine();
+    this.exprTokens.push(label);
+    this.line.addBinOp(label);
+    this.exprOperandInLine = false;
+    this.expressionShown = '';
+    this.expressionSticky = false;
   }
 
   private popExprChar(): void {
     if (this.exprTokens.length === 0) {
       this.exprMode = false;
+      this.openGroups = 0;
+      this.exprGroupStarts = [];
+      this.exprInvalid = false;
+      this.line.clear();
+      this.expressionShown = '';
+      this.expressionSticky = false;
       return;
     }
     const last: string = this.exprTokens[this.exprTokens.length - 1];
-    if (last.length > 1 && this.isNumberToken(last)) {
-      this.exprTokens[this.exprTokens.length - 1] = last.substring(0, last.length - 1);
-    } else {
+    if (this.isNumberToken(last)) {
+      if (last.length > 1) {
+        this.exprTokens[this.exprTokens.length - 1] = last.substring(0, last.length - 1);
+      } else {
+        this.exprTokens.pop();
+        if (this.exprOperandInLine) {
+          this.line.removeOperand();
+          this.exprOperandInLine = false;
+        }
+      }
+      this.displayValue = this.currentExprToken();
+      return;
+    }
+    if (exprPrecedence(last) >= 0) {
       this.exprTokens.pop();
+      this.line.popToken();
+      this.exprOperandInLine = true;
+      this.displayValue = this.currentExprToken();
+      return;
+    }
+    this.exprTokens.pop();
+    this.line.popToken();
+    if (last === '(') {
+      this.openGroups = Math.max(0, this.openGroups - 1);
+      this.exprGroupStarts.pop();
+      this.exprOperandInLine = false;
+    } else if (last === ')') {
+      this.exprOperandInLine = false;
     }
     this.displayValue = this.currentExprToken();
-    this.expressionValue = this.exprTokens.join(' ');
   }
 
   private currentExprToken(): string {
@@ -384,44 +488,175 @@ export class CalculatorEngine implements HistoryMemoryCapable {
     return false;
   }
 
+  private hasTypedExprOperand(): boolean {
+    if (this.exprTokens.length === 0) return false;
+    return this.isNumberToken(this.exprTokens[this.exprTokens.length - 1]);
+  }
+
+  private ensureExprOperandInLine(): void {
+    if (this.exprOperandInLine) return;
+    if (!this.hasTypedExprOperand()) return;
+    const operand: string = this.exprTokens[this.exprTokens.length - 1];
+    this.line.addOperand(operand);
+    this.exprOperandInLine = true;
+    this.expressionShown = '';
+    this.expressionSticky = false;
+  }
+
+  private evaluateGroup(evalIndex: number): Decimal | null {
+    const tokens: string[] = this.exprTokens.slice(evalIndex);
+    const evaluator: ExprEvaluator = new ExprEvaluator(tokens, this.binaryOps);
+    return evaluator.evaluate();
+  }
+
+  private collapseGroup(evalIndex: number, value: Decimal): void {
+    const text: string = this.formatDecimal(value);
+    this.exprTokens.splice(evalIndex, this.exprTokens.length - evalIndex, text);
+  }
+
   private applyExprUnary(label: string): void {
     const op = this.unaryOps.get(label);
     if (op === undefined) return;
-    const result: number = op(Number(this.currentExprToken()));
-    const formatted: string = this.format(result);
-    if (this.exprTokens.length > 0 && this.isNumberToken(this.exprTokens[this.exprTokens.length - 1])) {
-      this.exprTokens[this.exprTokens.length - 1] = formatted;
-    } else {
+    const last: string = this.exprTokens.length > 0 ? this.exprTokens[this.exprTokens.length - 1] : '';
+    if (last === '' || exprPrecedence(last) >= 0 || last === '(') {
+      if (this.isErrorDisplay()) return;
+      this.line.addOperand(this.localized(this.displayValue));
+      const result: number = op(Number(this.displayValue));
+      const formatted: string = this.formatResultText(result);
       this.exprTokens.push(formatted);
+      this.line.wrapOperand(this.unaryDisplayName(label));
+      this.displayValue = formatted;
+      this.exprOperandInLine = true;
+      this.expressionShown = '';
+      this.expressionSticky = false;
+      return;
     }
-    this.displayValue = this.currentExprToken();
-    this.expressionValue = this.exprTokens.join(' ');
-    this.waitingForOperandValue = true;
+    if (!this.exprOperandInLine) {
+      this.line.addOperand(last);
+      this.exprOperandInLine = true;
+    }
+    const result: number = op(Number(last));
+    const formatted: string = this.formatResultText(result);
+    this.exprTokens[this.exprTokens.length - 1] = formatted;
+    this.line.wrapOperand(this.unaryDisplayName(label));
+    this.displayValue = formatted;
+    this.expressionShown = '';
+    this.expressionSticky = false;
+  }
+
+  private toggleExprSign(): void {
+    const last: string = this.exprTokens.length > 0 ? this.exprTokens[this.exprTokens.length - 1] : '';
+    if (!this.isNumberToken(last)) return;
+    const negated: number = -Number(last);
+    const formatted: string = this.formatResultText(negated);
+    this.exprTokens[this.exprTokens.length - 1] = formatted;
+    if (this.exprOperandInLine) {
+      this.line.prefixOperand('−');
+      this.exprOperandInLine = true;
+    }
+    this.displayValue = formatted;
   }
 
   private evaluateExpression(): void {
+    this.commitExpEntry();
+    while (this.openGroups > 0) {
+      this.ensureExprOperandInLine();
+      this.exprTokens.push(')');
+      const mark: ExprGroupMark | undefined = this.exprGroupStarts.pop();
+      if (mark !== undefined) this.line.closeBrace(mark.displayIndex);
+      this.openGroups--;
+    }
+    this.ensureExprOperandInLine();
     const tokens: string[] = this.exprTokens.slice();
+    const evaluator: ExprEvaluator = new ExprEvaluator(tokens, this.binaryOps);
+    const result: Decimal | null = evaluator.evaluate();
     this.exprTokens = [];
     this.exprMode = false;
     this.openGroups = 0;
-    const evaluator: ExprEvaluator = new ExprEvaluator(tokens, this.binaryOps);
-    const result: Decimal | null = evaluator.evaluate();
-    const formatted: string = result === null ? 'ERR_DIV_BY_ZERO' : this.formatDecimal(result);
-    const expressionText: string = tokens.join(' ');
-    this.displayValue = formatted;
-    if (result !== null) {
-      this.exactValue = result;
-      this.currentNumber = result.toNumber();
-    } else {
-      this.exactValue = Decimal.zero();
-      this.currentNumber = NaN;
+    this.exprGroupStarts = [];
+    this.exprOperandInLine = false;
+    const invalid: boolean = this.exprInvalid;
+    this.exprInvalid = false;
+    if (result === null || invalid) {
+      this.line.clear();
+      this.failCalculation();
+      return;
     }
-    this.historyValues = [expressionText + ' = ' + this.localized(formatted), ...this.historyValues].slice(0, 20);
-    this.expressionValue = '';
+    this.captureRepeatFromTokens(tokens);
+    this.line.appendEquals();
+    const expressionText: string = this.line.expressionText();
+    this.line.clear();
+    this.setDecimalResult(result);
+    this.commitLine(expressionText, this.displayValue);
+    this.showCommittedExpression(expressionText, false);
     this.pendingOperatorValue = '';
     this.storedValueValue = 0;
     this.storedExactValue = Decimal.zero();
     this.waitingForOperandValue = true;
+    this.lastPressWasOperatorValue = false;
+    this.lastPressWasUnaryValue = false;
+  }
+
+  private captureRepeatFromTokens(tokens: string[]): void {
+    let opIndex: number = -1;
+    for (let i = tokens.length - 2; i >= 0; i--) {
+      if (exprPrecedence(tokens[i]) >= 0) {
+        opIndex = i;
+        break;
+      }
+    }
+    if (opIndex < 0) {
+      this.repeatOperator = '';
+      this.repeatOperand = '';
+      return;
+    }
+    const rightTokens: string[] = tokens.slice(opIndex + 1);
+    const evaluator: ExprEvaluator = new ExprEvaluator(rightTokens, this.binaryOps);
+    const right: Decimal | null = evaluator.evaluate();
+    if (right === null) {
+      this.repeatOperator = '';
+      this.repeatOperand = '';
+      return;
+    }
+    this.repeatOperator = tokens[opIndex];
+    this.repeatOperand = this.formatDecimal(right);
+  }
+
+  private clearEntryInExprMode(): void {
+    const last: string = this.exprTokens.length > 0 ? this.exprTokens[this.exprTokens.length - 1] : '';
+    if (this.openGroups === 0 && this.exprOperandInLine && this.line.hasOperand() &&
+      !this.lastPressWasOperatorValue) {
+      const expressionText: string = this.line.expressionText();
+      if (expressionText !== '' && !this.isErrorDisplay()) {
+        this.commitLine(expressionText, this.displayValue);
+        this.showCommittedExpression(expressionText, true);
+      }
+      this.line.clear();
+      this.exprTokens = [];
+      this.exprMode = false;
+      this.exprGroupStarts = [];
+      this.exprOperandInLine = false;
+      this.displayValue = '0';
+      this.currentNumber = 0;
+      this.exactValue = Decimal.zero();
+      this.waitingForOperandValue = true;
+      this.lastPressWasOperatorValue = false;
+      this.lastPressWasUnaryValue = false;
+      return;
+    }
+    if (this.isNumberToken(last)) {
+      this.exprTokens.pop();
+      if (this.exprOperandInLine) {
+        this.line.removeOperand();
+        this.exprOperandInLine = false;
+      }
+    }
+    this.displayValue = '0';
+    this.currentNumber = 0;
+    this.exactValue = Decimal.zero();
+    this.waitingForOperandValue = true;
+    this.lastPressWasOperatorValue = false;
+    this.lastPressWasUnaryValue = false;
   }
 
   private trigonometric(label: string, value: number): number {
@@ -507,6 +742,7 @@ export class CalculatorEngine implements HistoryMemoryCapable {
       this.commitExpEntry();
     }
     if (label.length === 1 && label >= '0' && label <= '9') {
+      this.prepareOperandInput();
       const nextDisplay: string = this.waitingForOperandValue || this.displayValue === '0' ? label : this.displayValue + label;
       if (!canAppendNumericText(nextDisplay)) return;
       this.displayValue = nextDisplay;
@@ -519,6 +755,7 @@ export class CalculatorEngine implements HistoryMemoryCapable {
     }
     if (label === '.') {
       if (this.expEnteringValue) return;
+      this.prepareOperandInput();
       if (this.waitingForOperandValue) {
         if (!canAppendNumericText('0.')) return;
         this.displayValue = '0.';
@@ -533,76 +770,23 @@ export class CalculatorEngine implements HistoryMemoryCapable {
       return;
     }
     if (label === 'C') {
-      // 最后一步是一元运算时，先把结算结果记入历史再清零
-      this.commitUnaryHistory();
-      this.expEnteringValue = false;
-      this.displayValue = '0';
-      this.currentNumber = 0;
-      this.exactValue = Decimal.zero();
-      this.expressionValue = '';
-      this.pendingOperatorValue = '';
-      this.storedValueValue = 0;
-      this.storedExactValue = Decimal.zero();
-      this.waitingForOperandValue = true;
-      this.lastPressWasOperatorValue = false;
-      this.clearUnaryRecord();
+      this.clearAll();
       return;
     }
     if (label === 'CE') {
-      this.exitExpEntry();
-      this.displayValue = '0';
-      this.currentNumber = 0;
-      this.exactValue = Decimal.zero();
-      this.waitingForOperandValue = true;
-      this.lastPressWasOperatorValue = false;
-      this.clearUnaryRecord();
+      this.clearEntry();
       return;
     }
     if (label === '⌫') {
-      if (this.expEnteringValue) {
-        if (this.expExponentDigitsValue.length > 0) {
-          this.expExponentDigitsValue = this.expExponentDigitsValue.substring(0, this.expExponentDigitsValue.length - 1);
-          this.expCommitDisplay();
-        } else {
-          this.exitExpEntry();
-        }
-        return;
-      }
-      this.displayValue = !this.waitingForOperandValue && this.displayValue.length > 1 ?
-        this.displayValue.substring(0, this.displayValue.length - 1) : '0';
-      this.currentNumber = Number(this.displayValue);
-      this.syncExactFromDisplay();
-      this.lastPressWasOperatorValue = false;
-      this.clearUnaryRecord();
+      this.backspace();
       return;
     }
     if (label === '±') {
-      if (this.expEnteringValue) {
-        this.expExponentNegativeValue = !this.expExponentNegativeValue;
-        this.expCommitDisplay();
-        return;
-      }
-      if (this.displayValue !== '0') {
-        this.displayValue = this.displayValue.startsWith('-') ? this.displayValue.substring(1) : '-' + this.displayValue;
-        this.currentNumber = Number(this.displayValue);
-        this.syncExactFromDisplay();
-      }
-      this.lastPressWasOperatorValue = false;
-      this.clearUnaryRecord();
+      this.toggleSign();
       return;
     }
     if (label === '%') {
-      const hundred: Decimal | null = Decimal.fromString('100');
-      const percent: Decimal | null = hundred === null ? null : Decimal.divide(this.exactValue, hundred);
-      if (percent !== null) {
-        this.setDecimalResult(percent);
-      } else {
-        this.currentNumber = Number(this.displayValue) / 100;
-        this.displayValue = this.format(this.currentNumber);
-      }
-      this.waitingForOperandValue = true;
-      this.lastPressWasOperatorValue = false;
-      this.clearUnaryRecord();
+      this.applyPercent();
       return;
     }
     const unary = this.unaryOps.get(label);
@@ -611,17 +795,175 @@ export class CalculatorEngine implements HistoryMemoryCapable {
       return;
     }
     if (label === '=') {
-      if (this.pendingOperatorValue !== '') {
-        this.calculate();
-      } else if (this.lastPressWasUnaryValue && this.unaryExprValue !== '') {
-        this.recordHistory(this.unaryExprValue, this.displayValue);
-        this.clearUnaryRecord();
-      }
+      this.pressEquals();
       return;
     }
     if (label === '÷' || label === '×' || label === '−' || label === '+') {
       this.beginOperator(label);
     }
+  }
+
+  /**
+   * 数字输入前的准备（对齐 CheckAndAddLastBinOpToHistory）：
+   * 一元算式后直接输入新数字时先隐式结算（写入历史但不加 "="）；
+   * 连算中的一元结果被新操作数替换时，从表达式行移除该操作数。
+   */
+  private prepareOperandInput(): void {
+    this.commitExpEntry();
+    if (this.lastPressWasUnaryValue) {
+      if (this.pendingOperatorValue === '') {
+        this.commitImplicitLine();
+      } else {
+        this.line.removeOperand();
+      }
+      this.clearUnaryRecord();
+    }
+    if (!this.expressionSticky) this.clearCommittedExpression();
+  }
+
+  private commitImplicitLine(): void {
+    const expressionText: string = this.line.expressionText();
+    if (expressionText === '' || this.isErrorDisplay()) {
+      this.line.clear();
+      return;
+    }
+    this.commitLine(expressionText, this.displayValue);
+    this.showCommittedExpression(expressionText, true);
+    this.line.clear();
+  }
+
+  private clearAll(): void {
+    this.line.clear();
+    this.clearCommittedExpression();
+    this.expEnteringValue = false;
+    this.expMantissaValue = '';
+    this.expExponentDigitsValue = '';
+    this.expExponentNegativeValue = false;
+    this.displayValue = '0';
+    this.currentNumber = 0;
+    this.exactValue = Decimal.zero();
+    this.pendingOperatorValue = '';
+    this.storedValueValue = 0;
+    this.storedExactValue = Decimal.zero();
+    this.storedDisplayText = '0';
+    this.waitingForOperandValue = true;
+    this.lastPressWasOperatorValue = false;
+    this.clearUnaryRecord();
+    this.repeatOperator = '';
+    this.repeatOperand = '';
+    this.exprTokens = [];
+    this.exprMode = false;
+    this.openGroups = 0;
+    this.exprGroupStarts = [];
+    this.exprOperandInLine = false;
+    this.exprInvalid = false;
+  }
+
+  private clearEntry(): void {
+    this.exitExpEntry();
+    if (this.lastPressWasUnaryValue && this.pendingOperatorValue === '') {
+      this.commitImplicitLine();
+    } else if (this.line.hasOperand()) {
+      this.line.removeOperand();
+      if (this.line.isEmpty() && !this.expressionSticky) this.clearCommittedExpression();
+    } else if (!this.expressionSticky) {
+      this.clearCommittedExpression();
+    }
+    this.displayValue = '0';
+    this.currentNumber = 0;
+    this.exactValue = Decimal.zero();
+    this.waitingForOperandValue = true;
+    this.lastPressWasOperatorValue = false;
+    this.clearUnaryRecord();
+  }
+
+  private backspace(): void {
+    if (!this.expressionSticky) this.clearCommittedExpression();
+    if (this.expEnteringValue) {
+      if (this.expExponentDigitsValue.length > 0) {
+        this.expExponentDigitsValue = this.expExponentDigitsValue.substring(0, this.expExponentDigitsValue.length - 1);
+        this.expCommitDisplay();
+      } else {
+        this.exitExpEntry();
+      }
+      return;
+    }
+    if (this.lastPressWasUnaryValue && this.pendingOperatorValue === '') {
+      this.line.removeOperand();
+      this.displayValue = '0';
+      this.currentNumber = 0;
+      this.exactValue = Decimal.zero();
+      this.waitingForOperandValue = true;
+      this.lastPressWasOperatorValue = false;
+      this.clearUnaryRecord();
+      return;
+    }
+    if (this.line.hasOperand() && this.lastPressWasUnaryValue) {
+      this.line.removeOperand();
+      this.clearUnaryRecord();
+    }
+    this.displayValue = !this.waitingForOperandValue && this.displayValue.length > 1 ?
+      this.displayValue.substring(0, this.displayValue.length - 1) : '0';
+    this.currentNumber = Number(this.displayValue);
+    this.syncExactFromDisplay();
+    this.lastPressWasOperatorValue = false;
+    this.clearUnaryRecord();
+  }
+
+  private toggleSign(): void {
+    if (!this.expressionSticky) this.clearCommittedExpression();
+    if (this.expEnteringValue) {
+      this.expExponentNegativeValue = !this.expExponentNegativeValue;
+      this.expCommitDisplay();
+      return;
+    }
+    if (this.lastPressWasUnaryValue && this.line.hasOperand()) {
+      this.line.prefixOperand('−');
+      this.setDecimalResult(this.exactValue.negated());
+      this.waitingForOperandValue = true;
+      this.lastPressWasOperatorValue = false;
+      return;
+    }
+    if (this.displayValue !== '0') {
+      this.displayValue = this.displayValue.startsWith('-') ? this.displayValue.substring(1) : '-' + this.displayValue;
+      this.currentNumber = Number(this.displayValue);
+      this.syncExactFromDisplay();
+    }
+    this.lastPressWasOperatorValue = false;
+    this.clearUnaryRecord();
+  }
+
+  /**
+   * 百分号（对齐原版）：
+   * - 待定运算符为 + / − 时取左操作数的百分比（200 + 10% → 200 + 20）；
+   * - 其余情况按除以 100 处理（200 × 10% → 200 × 0.1）；
+   * 百分比值直接替换表达式行里的当前操作数。
+   */
+  private applyPercent(): void {
+    this.commitExpEntry();
+    const hundred: Decimal | null = Decimal.fromString('100');
+    if (hundred === null) return;
+    let percent: Decimal | null = null;
+    if (this.pendingOperatorValue === '+' || this.pendingOperatorValue === '−') {
+      percent = Decimal.divide(Decimal.multiply(this.storedExactValue, this.exactValue), hundred);
+    } else {
+      percent = Decimal.divide(this.exactValue, hundred);
+    }
+    if (percent !== null) {
+      this.setDecimalResult(percent);
+    } else {
+      this.setNumberResult(this.currentNumber / 100);
+    }
+    if (this.line.hasOperand()) {
+      this.line.setOperandText(this.displayValue);
+    } else {
+      this.line.addOperand(this.displayValue);
+    }
+    this.expressionShown = '';
+    this.expressionSticky = false;
+    this.waitingForOperandValue = true;
+    this.lastPressWasOperatorValue = false;
+    this.clearUnaryRecord();
   }
 
   toggleScientificNotation(): void {
@@ -744,6 +1086,11 @@ export class CalculatorEngine implements HistoryMemoryCapable {
   memoryRecall(): void {
     if (this.hasMemoryValue && this.memoryValues.length > 0) {
       this.commitExpEntry();
+      if (this.exprMode) {
+        this.clearEntryInExprMode();
+      } else {
+        this.prepareOperandInput();
+      }
       const value: number = this.memoryValues[this.memoryValues.length - 1];
       this.setNumberResult(value);
       this.waitingForOperandValue = true;
@@ -760,79 +1107,125 @@ export class CalculatorEngine implements HistoryMemoryCapable {
   }
 
   clearHistory(): void {
-    this.historyValues = [];
+    this.historyEntries = [];
   }
 
   removeHistoryAt(index: number): void {
-    if (index >= 0 && index < this.historyValues.length) {
-      this.historyValues.splice(index, 1);
-    }
-  }
-
-  restoreHistoryItem(index: number): void {
-    const entry: string = this.historyValues[index];
-    if (entry === undefined) return;
-    this.commitExpEntry();
-    const separator: string = ' = ';
-    const separatorIndex: number = entry.lastIndexOf(separator);
-    if (separatorIndex >= 0) {
-      this.displayValue = entry.substring(separatorIndex + separator.length);
-      this.expressionValue = entry.substring(0, separatorIndex);
-      this.currentNumber = Number(this.displayValue);
-      this.syncExactFromDisplay();
-      this.pendingOperatorValue = '';
-      this.storedValueValue = 0;
-      this.waitingForOperandValue = true;
-      this.lastPressWasOperatorValue = false;
-      this.clearUnaryRecord();
+    if (index >= 0 && index < this.historyEntries.length) {
+      this.historyEntries.splice(index, 1);
     }
   }
 
   /**
-   * 一元运算：记录完整算式（如 sin(30)），供等号或清零时写入历史。
+   * 恢复历史条目（对齐原版）：主显示取结果，表达式行显示已结算表达式（含 "="），
+   * 之后可直接按运算符继续计算，或输入数字开始新算式。
+   */
+  restoreHistoryItem(index: number): void {
+    const entry: HistoryEntry = this.historyEntries[index];
+    if (entry === undefined) return;
+    this.commitExpEntry();
+    this.line.clear();
+    this.exprTokens = [];
+    this.exprMode = false;
+    this.openGroups = 0;
+    this.exprGroupStarts = [];
+    this.exprOperandInLine = false;
+    this.exprInvalid = false;
+    this.pendingOperatorValue = '';
+    this.storedValueValue = 0;
+    this.storedExactValue = Decimal.zero();
+    this.storedDisplayText = '0';
+    this.repeatOperator = '';
+    this.repeatOperand = '';
+    this.displayValue = entry.result;
+    this.currentNumber = Number(entry.result);
+    const parsed: Decimal | null = Decimal.fromString(entry.result);
+    this.exactValue = parsed === null ? Decimal.zero() : parsed;
+    this.expressionShown = entry.expression;
+    this.expressionSticky = true;
+    this.waitingForOperandValue = true;
+    this.lastPressWasOperatorValue = false;
+    this.clearUnaryRecord();
+  }
+
+  /** 一元运算的显示名（与按键标签可能不同：√x → √、1/x → 1/） */
+  private unaryDisplayName(label: string): string {
+    if (label === '√x') return '√';
+    if (label === '∛x') return '∛';
+    if (label === '1/x') return '1/';
+    return label;
+  }
+
+  /**
+   * 一元运算：把当前操作数加入表达式行并包裹成函数记法（sin(30)、x²(sin(30))），
+   * 连续一元运算按原版继续向外嵌套。
    */
   private applyUnary(label: string, unary: UnaryOp): void {
-    const operand: string = this.operandExprText() !== '' ? this.operandExprText() : this.displayValue;
-    // 平方、立方、倒数可在十进制下精确完成，避免 double 尾数
+    this.commitExpEntry();
+    if (this.pendingOperatorValue !== '' && this.waitingForOperandValue && !this.line.hasOperand()) {
+      // 运算符后直接按一元键：复制左操作数作为当前操作数（原版 5 + √ → 5 + √(5)）
+      this.line.addOperand(this.localized(this.displayValue));
+    }
+    if (!this.line.hasOperand()) {
+      if (this.isErrorDisplay()) return;
+      this.line.addOperand(this.localized(this.displayValue));
+    }
     const exactResult: Decimal | null = this.exactUnary(label, this.exactValue);
     if (exactResult !== null) {
       this.setDecimalResult(exactResult);
-      this.unaryExprValue = label + '(' + operand + ')';
+      this.line.wrapOperand(this.unaryDisplayName(label));
       this.lastPressWasUnaryValue = true;
       this.waitingForOperandValue = true;
       this.lastPressWasOperatorValue = false;
+      this.expressionShown = '';
+      this.expressionSticky = false;
       return;
     }
     this.currentNumber = unary(this.currentNumber);
     const valid: boolean = isFinite(this.currentNumber) && !isNaN(this.currentNumber);
-    this.displayValue = isNaN(this.currentNumber) ? 'ERR_DIV_BY_ZERO' : this.format(this.currentNumber);
+    this.displayValue = this.formatResultText(this.currentNumber);
     const exact: Decimal | null = Decimal.fromNumber(this.currentNumber);
     this.exactValue = exact === null ? Decimal.zero() : exact;
-    this.unaryExprValue = valid ? label + '(' + operand + ')' : '';
+    if (valid) {
+      this.line.wrapOperand(this.unaryDisplayName(label));
+    }
     this.lastPressWasUnaryValue = valid;
     this.waitingForOperandValue = true;
     this.lastPressWasOperatorValue = false;
-  }
-
-  private operandExprText(): string {
-    return this.lastPressWasUnaryValue && this.unaryExprValue !== '' ? this.unaryExprValue : '';
+    this.expressionShown = '';
+    this.expressionSticky = false;
   }
 
   private clearUnaryRecord(): void {
     this.lastPressWasUnaryValue = false;
-    this.unaryExprValue = '';
   }
 
-  private recordHistory(expression: string, result: string): void {
-    const resultText: string = this.localized(result);
-    this.historyValues = [expression + ' = ' + resultText, ...this.historyValues].slice(0, 20);
+  private isErrorDisplay(): boolean {
+    return this.isErrorText(this.displayValue);
   }
 
-  /**
-   * 本地化回调：由视图层注入（引擎保持纯 TS，不依赖资源系统）。
+  private isErrorText(text: string): boolean {
+    return text === 'ERR_DIV_BY_ZERO' || text === 'ERR_INVALID_INPUT' || text === 'ERR_SYNTAX';
+  }
+
+  private showCommittedExpression(expression: string, sticky: boolean): void {
+    this.expressionShown = expression;
+    this.expressionSticky = sticky;
+  }
+
+  private clearCommittedExpression(): void {
+    this.expressionShown = '';
+    this.expressionSticky = false;
+  }
+
+  private commitLine(expression: string, result: string): void {
+    if (this.isErrorText(result)) return;
+    this.historyEntries = [new HistoryEntry(expression, this.localized(result)), ...this.historyEntries].slice(0, 20);
+  }
+
+  /** 本地化回调：由视图层注入（引擎保持纯 TS，不依赖资源系统）。
    * 用于历史记录、表达式行等复合字符串中错误令牌的本地化。
-   * 未注入或令牌不识别时原样返回。
-   */
+   * 未注入或令牌不识别时原样返回。 */
   setLocalizer(fn: ((token: string) => string) | null): void {
     this.localizer = fn;
   }
@@ -844,72 +1237,205 @@ export class CalculatorEngine implements HistoryMemoryCapable {
     return this.localizer(token);
   }
 
-  private commitUnaryHistory(): void {
-    if (!this.lastPressWasUnaryValue || this.unaryExprValue === '') return;
-    if (this.pendingOperatorValue !== '') return;
-    this.recordHistory(this.unaryExprValue, this.displayValue);
-  }
-
   /**
-   * 运算符按下：累计表达式并在后台结算上一步，历史仅在按下等号时写入。
+   * 二元运算符按下（对齐原版）：
+   * - 标准模式在连算时结算上一步并落一条历史，随后以结果为新左操作数重新起行；
+   * - 科学模式把操作数与运算符追加到同一算式，只在等号时结算。
    */
   private beginOperator(label: string): void {
+    this.commitExpEntry();
     if (this.pendingOperatorValue === '') {
-      const head: string = this.operandExprText() !== '' ? this.operandExprText() : this.localized(this.displayValue);
-      this.expressionValue = head + ' ' + label;
-    } else if (this.lastPressWasOperatorValue) {
-      // 连按运算符：替换上一个运算符，不引入新操作数
-      const pending: string = this.pendingOperatorValue;
-      const head: string = this.expressionValue.substring(0, this.expressionValue.length - pending.length).trim();
-      this.expressionValue = head + ' ' + label;
-    } else {
-      const operand: string = this.operandExprText() !== '' ? this.operandExprText() : this.displayValue;
-      this.applyPending();
-      this.expressionValue = this.expressionValue + ' ' + operand + ' ' + label;
+      if (!this.line.hasOperand() && !this.lastPressWasUnaryValue) {
+        this.line.addOperand(this.localized(this.displayValue));
+      }
+      this.line.addBinOp(label);
+      this.expressionShown = '';
+      this.expressionSticky = false;
+      this.storedValueValue = this.currentNumber;
+      this.storedExactValue = this.exactValue;
+      this.storedDisplayText = this.localized(this.displayValue);
+      this.pendingOperatorValue = label;
+      this.waitingForOperandValue = true;
+      this.lastPressWasOperatorValue = true;
+      this.clearUnaryRecord();
+      return;
     }
+    if (this.lastPressWasOperatorValue) {
+      this.line.replaceBinOp(label);
+      this.pendingOperatorValue = label;
+      return;
+    }
+    if (!this.lastPressWasUnaryValue && !this.line.hasOperand()) {
+      this.line.addOperand(this.localized(this.displayValue));
+    }
+    const operator: string = this.pendingOperatorValue;
+    const rightExact: Decimal = this.exactValue;
+    const rightValue: number = this.currentNumber;
+    const exact: Decimal | null = this.computeResult(operator, this.storedExactValue, this.storedValueValue, rightExact, rightValue);
+    if (exact === null) {
+      this.failCalculation();
+      return;
+    }
+    if (this.standardMode) {
+      this.line.appendEquals();
+      const expressionText: string = this.line.expressionText();
+      this.line.clear();
+      this.setDecimalResult(exact);
+      this.commitLine(expressionText, this.displayValue);
+      this.line.addOperand(this.localized(this.displayValue));
+      this.line.addBinOp(label);
+      this.expressionShown = '';
+      this.expressionSticky = false;
+      this.storedValueValue = this.currentNumber;
+      this.storedExactValue = this.exactValue;
+      this.storedDisplayText = this.localized(this.displayValue);
+      this.pendingOperatorValue = label;
+      this.waitingForOperandValue = true;
+      this.lastPressWasOperatorValue = true;
+      this.clearUnaryRecord();
+      return;
+    }
+    this.setDecimalResult(exact);
+    this.line.addBinOp(label);
     this.storedValueValue = this.currentNumber;
     this.storedExactValue = this.exactValue;
+    this.storedDisplayText = this.localized(this.displayValue);
     this.pendingOperatorValue = label;
     this.waitingForOperandValue = true;
     this.lastPressWasOperatorValue = true;
     this.clearUnaryRecord();
   }
 
-  private applyPending(): void {
-    const operator: string = this.pendingOperatorValue;
-    const left: Decimal = this.storedExactValue;
-    const right: Decimal = this.exactValue;
-    const exact: Decimal | null = decimalApply(operator, left, right);
-    if (exact !== null) {
-      this.setDecimalResult(exact);
-      this.pendingOperatorValue = '';
-      this.waitingForOperandValue = true;
+  private pressEquals(): void {
+    this.commitExpEntry();
+    if (this.pendingOperatorValue !== '') {
+      this.finishPendingCalculation();
       return;
     }
-    if (operator === '÷' && right.isZero()) {
-      this.currentNumber = NaN;
-      this.displayValue = 'ERR_DIV_BY_ZERO';
-      this.exactValue = Decimal.zero();
-      this.pendingOperatorValue = '';
-      this.waitingForOperandValue = true;
+    if (this.line.hasOperand()) {
+      this.finishWithCurrentOperand();
       return;
     }
-    const op = this.binaryOps.get(operator);
-    if (op === undefined) return;
-    this.setNumberResult(op(this.storedValueValue, this.currentNumber));
-    this.pendingOperatorValue = '';
-    this.waitingForOperandValue = true;
+    if (this.repeatOperator !== '') {
+      this.applyRepeatedOperation(false);
+      return;
+    }
+    this.line.addOperand(this.localized(this.displayValue));
+    this.finishWithCurrentOperand();
   }
 
-  private calculate(): void {
-    if (this.pendingOperatorValue === '') return;
-    const operand: string = this.operandExprText() !== '' ? this.operandExprText() : this.displayValue;
-    this.applyPending();
-    const expression: string = (this.expressionValue + ' ' + operand).trim();
-    this.recordHistory(expression, this.displayValue);
-    this.expressionValue = '';
+  /** 有待定运算符的等号结算（含 2 + = 的重复左操作数语义） */
+  private finishPendingCalculation(): void {
+    const operator: string = this.pendingOperatorValue;
+    let rightExact: Decimal = this.exactValue;
+    let rightValue: number = this.currentNumber;
+    if (!this.lastPressWasUnaryValue && !this.line.hasOperand()) {
+      if (this.waitingForOperandValue) {
+        rightExact = this.storedExactValue;
+        rightValue = this.storedValueValue;
+        this.line.addOperand(this.localized(this.storedDisplayText));
+      } else {
+        this.line.addOperand(this.localized(this.displayValue));
+      }
+    }
+    const exact: Decimal | null = this.computeResult(operator, this.storedExactValue, this.storedValueValue, rightExact, rightValue);
+    if (exact === null) {
+      this.failCalculation();
+      return;
+    }
+    this.line.appendEquals();
+    const expressionText: string = this.line.expressionText();
+    this.line.clear();
+    this.setDecimalResult(exact);
+    this.commitLine(expressionText, this.displayValue);
+    this.showCommittedExpression(expressionText, false);
+    this.repeatOperator = operator;
+    this.repeatOperand = this.formatDecimal(rightExact);
+    this.pendingOperatorValue = '';
+    this.storedValueValue = 0;
+    this.storedExactValue = Decimal.zero();
+    this.waitingForOperandValue = true;
     this.lastPressWasOperatorValue = false;
     this.clearUnaryRecord();
+  }
+
+  /** 无待定运算符、表达式行已有操作数（一元算式 / 恢复的历史）时按等号结算 */
+  private finishWithCurrentOperand(): void {
+    if (this.repeatOperator !== '') {
+      this.applyRepeatedOperation(true);
+      return;
+    }
+    this.line.appendEquals();
+    const expressionText: string = this.line.expressionText();
+    this.line.clear();
+    this.commitLine(expressionText, this.displayValue);
+    this.showCommittedExpression(expressionText, false);
+    this.waitingForOperandValue = true;
+    this.lastPressWasOperatorValue = false;
+    this.clearUnaryRecord();
+  }
+
+  /** 连续等号：把最近一次二元运算重复作用在当前显示值上 */
+  private applyRepeatedOperation(operandInLine: boolean): void {
+    const rightExact: Decimal | null = Decimal.fromString(this.repeatOperand);
+    if (rightExact === null) {
+      this.line.appendEquals();
+      const text: string = this.line.expressionText();
+      this.line.clear();
+      this.commitLine(text, this.displayValue);
+      this.showCommittedExpression(text, false);
+      return;
+    }
+    if (!operandInLine) {
+      this.line.addOperand(this.localized(this.displayValue));
+    }
+    this.line.addBinOp(this.repeatOperator);
+    this.line.addOperand(this.repeatOperand);
+    const exact: Decimal | null = this.computeResult(this.repeatOperator, this.exactValue, this.currentNumber, rightExact, Number(this.repeatOperand));
+    if (exact === null) {
+      this.failCalculation();
+      return;
+    }
+    this.line.appendEquals();
+    const expressionText: string = this.line.expressionText();
+    this.line.clear();
+    this.setDecimalResult(exact);
+    this.commitLine(expressionText, this.displayValue);
+    this.showCommittedExpression(expressionText, false);
+    this.waitingForOperandValue = true;
+    this.lastPressWasOperatorValue = false;
+    this.clearUnaryRecord();
+  }
+
+  private computeResult(operator: string, leftExact: Decimal, leftValue: number,
+    rightExact: Decimal, rightValue: number): Decimal | null {
+    const exact: Decimal | null = decimalApply(operator, leftExact, rightExact);
+    if (exact !== null) return exact;
+    if (operator === '÷' && rightExact.isZero()) return null;
+    const op = this.binaryOps.get(operator);
+    if (op === undefined) return null;
+    const value: number = op(leftValue, rightValue);
+    if (!isFinite(value) || isNaN(value)) return null;
+    return Decimal.fromNumber(value);
+  }
+
+  private failCalculation(): void {
+    this.displayValue = 'ERR_DIV_BY_ZERO';
+    this.currentNumber = NaN;
+    this.exactValue = Decimal.zero();
+    this.line.clear();
+    this.clearCommittedExpression();
+    this.pendingOperatorValue = '';
+    this.storedValueValue = 0;
+    this.storedExactValue = Decimal.zero();
+    this.waitingForOperandValue = true;
+    this.lastPressWasOperatorValue = false;
+    this.clearUnaryRecord();
+  }
+
+  private formatResultText(value: number): string {
+    if (isNaN(value) || !isFinite(value)) return 'ERR_DIV_BY_ZERO';
+    return this.format(value);
   }
 
   private format(value: number): string {

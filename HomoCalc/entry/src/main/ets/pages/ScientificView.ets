@@ -1,6 +1,7 @@
 import { TIPS_NO_ARROW } from '../utils/Tips';
 import { groupDecimalDigits } from '../model/NumberDisplay';
 import { HistorySheetContent } from './HistoryPanel';
+import { HistoryEntry } from '../model/HistoryEntry';
 import { keyAccessibilityLabel, MEMORY_ACCESSIBILITY } from './A11yLabels';
 import { resolveEngineDisplay } from './EngineText';
 
@@ -19,7 +20,7 @@ export struct ScientificView {
   @Prop showTrigFlyout: boolean = false;
   @Prop showFuncFlyout: boolean = false;
   @Prop accentColor: Resource = $r('app.color.accent_color');
-  @Prop history: string[] = [];
+  @Prop history: HistoryEntry[] = [];
   @Prop memoryStack: string[] = [];
   @Link isHistorySheetOpen: boolean;
   @Link sidePaneTab: string;

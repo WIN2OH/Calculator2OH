@@ -1,11 +1,18 @@
 import { TIPS_NO_ARROW } from '../utils/Tips';
+import { HistoryEntry } from '../model/HistoryEntry';
+import { groupDecimalDigits } from '../model/NumberDisplay';
+
+/**
+ * 历史列表条目，对齐 Windows 原版 HistoryList：表达式（小字、次要色）在上，
+ * 结果（大字）在下，均右对齐；点击恢复该条算式。
+ */
 @Component
 export struct HistoryPanel {
   @Prop sidePaneTab: string = 'history';
   /** 程序员模式只有记忆页签（对齐原版），其余模式两页签都在 */
   @Prop @Watch('onShowHistoryTabChange') showHistoryTab: boolean = true;
   @State currentTab: string = 'history';
-  @Prop history: string[] = [];
+  @Prop history: HistoryEntry[] = [];
   @Prop memoryStack: string[] = [];
   @Prop isUltraWide: boolean = false;
   @Prop accentColor: Resource = $r('app.color.accent_color');
@@ -20,6 +27,10 @@ export struct HistoryPanel {
 
   private onShowHistoryTabChange(): void {
     this.currentTab = this.showHistoryTab ? this.sidePaneTab : 'memory';
+  }
+
+  private entryAccessibilityText(entry: HistoryEntry): string {
+    return entry.expression + ' ' + groupDecimalDigits(entry.result);
   }
 
   @Builder
@@ -37,20 +48,31 @@ export struct HistoryPanel {
       .width('100%');
     } else {
       List() {
-        ForEach(this.history, (item: string, index: number) => {
+        ForEach(this.history, (entry: HistoryEntry, index: number) => {
           ListItem() {
-            Text(item)
-              .fontSize(16)
-              .fontColor($r('app.color.secondary_text'))
-              .textAlign(TextAlign.End)
-              .draggable(true)
-              .copyOption(CopyOptions.LocalDevice)
-              .width('100%')
-              .padding({ left: 20, right: 20, top: 14, bottom: 14 })
-              .onClick(() => this.onRestoreHistory(index))
-              .accessibilityText($r('app.string.a11y_history_item', item));
+            Column({ space: 4 }) {
+              Text(entry.expression)
+                .fontSize(16)
+                .fontColor($r('app.color.muted_text'))
+                .textAlign(TextAlign.End)
+                .draggable(true)
+                .copyOption(CopyOptions.LocalDevice)
+                .width('100%');
+              Text(groupDecimalDigits(entry.result))
+                .fontSize(24)
+                .fontColor($r('app.color.secondary_text'))
+                .textAlign(TextAlign.End)
+                .draggable(true)
+                .copyOption(CopyOptions.LocalDevice)
+                .width('100%');
+            }
+            .alignItems(HorizontalAlign.End)
+            .width('100%')
+            .padding({ left: 20, right: 20, top: 10, bottom: 14 })
+            .onClick(() => this.onRestoreHistory(index))
+            .accessibilityText($r('app.string.a11y_history_item', this.entryAccessibilityText(entry)));
           }
-        }, (item: string, index: number) => index.toString() + item);
+        }, (entry: HistoryEntry, index: number) => index.toString() + entry.expression + entry.result);
       }
       .layoutWeight(1)
       .width('100%');
@@ -184,7 +206,7 @@ export struct HistorySheetContent {
   @Link sidePaneTab: string;
   /** 程序员模式只保留记忆页签（对齐原版） */
   @Prop showHistoryTab: boolean = true;
-  @Prop history: string[] = [];
+  @Prop history: HistoryEntry[] = [];
   @Prop memoryStack: string[] = [];
   @Prop accentColor: Resource = $r('app.color.accent_color');
   onRestoreHistory: (index: number) => void = (_index: number) => {};
@@ -194,6 +216,10 @@ export struct HistorySheetContent {
   /** 实际生效的页签：没有历史页签的模式强制落在记忆 */
   private activeTab(): string {
     return this.showHistoryTab ? this.sidePaneTab : 'memory';
+  }
+
+  private entryAccessibilityText(entry: HistoryEntry): string {
+    return entry.expression + ' ' + groupDecimalDigits(entry.result);
   }
 
   build() {
@@ -249,18 +275,27 @@ export struct HistorySheetContent {
         .width('100%');
       } else if (this.activeTab() === 'history') {
         List() {
-          ForEach(this.history, (item: string, index: number) => {
+          ForEach(this.history, (entry: HistoryEntry, index: number) => {
             ListItem() {
-              Text(item)
-                .fontSize(17)
-                .fontColor($r('app.color.secondary_text'))
-                .textAlign(TextAlign.End)
-                .width('100%')
-                .padding({ left: 16, right: 16, top: 16, bottom: 16 })
-                .onClick(() => this.onRestoreHistory(index))
-                .accessibilityText($r('app.string.a11y_history_item', item));
+              Column({ space: 4 }) {
+                Text(entry.expression)
+                  .fontSize(16)
+                  .fontColor($r('app.color.muted_text'))
+                  .textAlign(TextAlign.End)
+                  .width('100%');
+                Text(groupDecimalDigits(entry.result))
+                  .fontSize(24)
+                  .fontColor($r('app.color.secondary_text'))
+                  .textAlign(TextAlign.End)
+                  .width('100%');
+              }
+              .alignItems(HorizontalAlign.End)
+              .width('100%')
+              .padding({ left: 16, right: 16, top: 10, bottom: 14 })
+              .onClick(() => this.onRestoreHistory(index))
+              .accessibilityText($r('app.string.a11y_history_item', this.entryAccessibilityText(entry)));
             }
-          }, (item: string, index: number) => index.toString() + item);
+          }, (entry: HistoryEntry, index: number) => index.toString() + entry.expression + entry.result);
         }
         .layoutWeight(1)
         .width('100%');
@@ -273,7 +308,7 @@ export struct HistorySheetContent {
                 .fontColor($r('app.color.secondary_text'))
                 .textAlign(TextAlign.End)
                 .width('100%')
-                .padding({ left: 16, right: 16, top: 16 })
+                .padding({ left: 16, right: 16, top: 16 });
             }
           }, (item: string, index: number) => index.toString() + item);
         }

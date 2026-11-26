@@ -1,4 +1,5 @@
 import { CalculatorModeController } from '../../model/modes/CalculatorModeController';
+import { HistoryEntry } from '../../model/HistoryEntry';
 import { groupDecimalDigits } from '../../model/NumberDisplay';
 import { MODE_SCIENTIFIC } from '../../model/ModeKeys';
 import { StandardView } from '../StandardView';
@@ -23,14 +24,14 @@ export struct CalculatorPane {
   @Prop @Watch('onSyncTick') syncTick: number = 0;
   @Link isHistorySheetOpen: boolean;
   @Link sidePaneTab: string;
-  standardController: CalculatorModeController = new CalculatorModeController();
-  scientificController: CalculatorModeController = new CalculatorModeController();
-  onSessionChanged: (history: string[], memoryStack: string[], hasMemory: boolean) => void =
-    (_history: string[], _memoryStack: string[], _hasMemory: boolean) => {};
+  standardController: CalculatorModeController = new CalculatorModeController(true);
+  scientificController: CalculatorModeController = new CalculatorModeController(false);
+  onSessionChanged: (history: HistoryEntry[], memoryStack: string[], hasMemory: boolean) => void =
+    (_history: HistoryEntry[], _memoryStack: string[], _hasMemory: boolean) => {};
 
   @State display: string = '0';
   @State expression: string = '';
-  @State history: string[] = [];
+  @State history: HistoryEntry[] = [];
   @State memoryStack: string[] = [];
   @State hasMemory: boolean = false;
   @State isScientificNotation: boolean = false;
@@ -76,6 +77,9 @@ export struct CalculatorPane {
   }
 
   private handleScientificRowKey(label: string, kind: string): void {
+    // 选中科学函数后收起浮层（对齐原版：三角/函数下拉选择后立即关闭）
+    this.showTrigFlyout = false;
+    this.showFuncFlyout = false;
     this.activeController().handleKey(label, kind);
     this.syncFromController();
   }

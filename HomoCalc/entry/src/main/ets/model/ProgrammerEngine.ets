@@ -1,9 +1,10 @@
 import { HistoryMemoryCapable } from './HistoryMemoryCapable';
+import { HistoryEntry } from './HistoryEntry';
 
 export interface ProgrammerSnapshot {
   display: string;
   expression: string;
-  history: string[];
+  history: HistoryEntry[];
   radix: number;
   bitWidth: number;
   hexEnabled: boolean;
@@ -29,7 +30,7 @@ export class ProgrammerEngine implements HistoryMemoryCapable {
   private waitingForOperand: boolean = true;
   private radixValue: number = 10;
   private bitWidthValue: number = 64;
-  private historyValues: string[] = [];
+  private historyValues: HistoryEntry[] = [];
   private expressionValue: string = '';
   private inputBuffer: string = '';
   private lastOperator: string = '';
@@ -245,7 +246,7 @@ export class ProgrammerEngine implements HistoryMemoryCapable {
     this.expressionValue = this.formatRadix(this.storedValue, this.radixValue) + ' ' +
       this.pendingOperatorValue + ' ' + this.formatRadix(right, this.radixValue) + ' =';
     this.currentValue = this.computeBinary(this.storedValue, right, this.pendingOperatorValue);
-    this.historyValues.unshift(this.expressionValue + ' ' + this.formatRadix(this.currentValue, this.radixValue));
+    this.historyValues.unshift(new HistoryEntry(this.expressionValue, this.formatRadix(this.currentValue, this.radixValue)));
     if (this.historyValues.length > 50) this.historyValues.pop();
     this.pendingOperatorValue = '';
     this.inputBuffer = '';
@@ -357,7 +358,7 @@ export class ProgrammerEngine implements HistoryMemoryCapable {
     }
     result = this.applyMask(result);
     const formatted: string = this.formatRadix(result, this.radixValue);
-    this.historyValues.unshift(expressionText + ' = ' + formatted);
+    this.historyValues.unshift(new HistoryEntry(expressionText + ' =', formatted));
     if (this.historyValues.length > 50) this.historyValues.pop();
     this.currentValue = result;
     this.inputBuffer = '';
@@ -705,14 +706,11 @@ export class ProgrammerEngine implements HistoryMemoryCapable {
     this.waitingForOperand = true;
   }
 
-  /** 历史条目格式为“表达式 = 结果”，结果按记录时的进制解析回当前值 */
+  /** 历史条目已按表达式与结果分开保存；结果按记录时的文本解析回当前值 */
   restoreHistoryItem(index: number): void {
-    const entry: string = this.historyValues[index];
+    const entry: HistoryEntry = this.historyValues[index];
     if (entry === undefined) return;
-    const separator: string = ' = ';
-    const separatorIndex: number = entry.lastIndexOf(separator);
-    if (separatorIndex < 0) return;
-    this.currentValue = this.applyMask(this.parseRadixToken(entry.substring(separatorIndex + separator.length)));
+    this.currentValue = this.applyMask(this.parseRadixToken(entry.result));
     this.inputBuffer = '';
     this.waitingForOperand = true;
   }
