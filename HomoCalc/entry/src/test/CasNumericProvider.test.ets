@@ -65,6 +65,18 @@ export default function casNumericProviderTest() {
       expect(data.monotone[1].direction).assertEqual(MONOTONE_DECREASING);
     });
 
+    it('extends the sampled range into the outer window segments', 0, () => {
+      // x·sin(x) 在 ±100 主窗口内 |y| ≤ 100；远端分段（至 ±10000）负责发现尾部极值，
+      // 值域端点应明显越过主窗口，而不是被窗口边界截断
+      const data = analyze('x*sin(x)');
+      expect(data.range !== null).assertTrue();
+      if (data.range !== null) {
+        const intervals = data.range.getIntervals();
+        expect(intervals.length).assertEqual(1);
+        expect(intervals[0].low).assertLess(-1000);
+      }
+    });
+
     it('analyzes a cubic including range and inflection', 0, () => {
       const data = analyze('x^3');
       expect(data.range !== null).assertTrue();

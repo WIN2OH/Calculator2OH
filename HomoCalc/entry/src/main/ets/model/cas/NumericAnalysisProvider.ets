@@ -44,9 +44,28 @@ class AnalysisSegment {
   }
 }
 
+/** 主窗口与远端分段合并后的值域端点 */
+class ExtendedRange {
+  low: number;
+  high: number;
+
+  constructor(low: number, high: number) {
+    this.low = low;
+    this.high = high;
+  }
+}
+
 const SAMPLE_COUNT: number = 2000;
 const SAMPLE_MIN_X: number = -100;
 const SAMPLE_MAX_X: number = 100;
+/**
+ * 远端分段的边界：主窗口（±100）负责零点/极值/单调等特征检测，
+ * 窗口外的两段只做粗采样，用来发现缓慢增长的尾部极值（如 x·sin(x)、
+ * 多项式尾部），避免值域端点永远停在被窗口截断的位置。
+ */
+const TAIL_MIN_X: number = -10000;
+const TAIL_MAX_X: number = 10000;
+const TAIL_SEGMENT_COUNT: number = 200;
 const MAX_ITEMS: number = 8;
 /**
  * 采样幅值上限：曲线在窗口末端可能已经爆到 1e43（如 e^x·sin x），
@@ -107,6 +126,8 @@ export class NumericAnalysisProvider implements FunctionAnalysisProvider {
     const usableMaxY: number = boundedCount > 0 ? boundedMaxY : maxY;
     const allDefined: boolean = finiteCount === count + 1;
     const eps: number = Math.max(1e-9, (usableMaxY - usableMinY) * 1e-7);
+    // 远端分段：只扩展值域端点（主窗口内的特征检测与单调阈值保持不变）
+    const extended: ExtendedRange = this.extendRangeWithTails(analyzer, usableMinY, usableMaxY);
 
     // 截距：采样零点与变号处线性插值
     const roots: number[] = [];
@@ -255,7 +276,8 @@ export class NumericAnalysisProvider implements FunctionAnalysisProvider {
     }
 
     data.domain = allDefined ? IntervalSet.all() : null;
-    data.range = this.buildRange(allDefined, finiteCount, usableMinY, usableMaxY, tailLow, tailHigh);
+    data.range = this.buildRange(allDefined, finiteCount, extended.low, extended.high,
+      tailLow, tailHigh);
     data.xIntercepts = roots;
     const y0: number = analyzer.evaluateAt(0);
     data.yIntercept = isFinite(y0) ? y0 : null;
@@ -280,6 +302,33 @@ export class NumericAnalysisProvider implements FunctionAnalysisProvider {
       data.monotoneStatus = MONOTONE_STATUS_ERROR;
     }
     return data;
+  }
+
+  /**
+   * 远端分段粗采样：在 [TAIL_MIN_X, SAMPLE_MIN_X] 与 [SAMPLE_MAX_X, TAIL_MAX_X]
+   * 上各取 TAIL_SEGMENT_COUNT 个点，把幅值可信（≤ SAMPLE_Y_CAP）的极值并入值域端点。
+   * 只影响值域：零点/极值/单调等特征仍以主窗口为准，避免粗采样引入伪特征。
+   */
+  private extendRangeWithTails(analyzer: FunctionPlotterEngine, low: number,
+    high: number): ExtendedRange {
+    let minY: number = low;
+    let maxY: number = high;
+    for (let i = 0; i <= TAIL_SEGMENT_COUNT; i++) {
+      const fraction: number = i / TAIL_SEGMENT_COUNT;
+      const leftX: number = TAIL_MIN_X + fraction * (SAMPLE_MIN_X - TAIL_MIN_X);
+      const rightX: number = SAMPLE_MAX_X + fraction * (TAIL_MAX_X - SAMPLE_MAX_X);
+      const leftY: number = analyzer.evaluateAt(leftX);
+      if (isFinite(leftY) && Math.abs(leftY) <= SAMPLE_Y_CAP) {
+        minY = Math.min(minY, leftY);
+        maxY = Math.max(maxY, leftY);
+      }
+      const rightY: number = analyzer.evaluateAt(rightX);
+      if (isFinite(rightY) && Math.abs(rightY) <= SAMPLE_Y_CAP) {
+        minY = Math.min(minY, rightY);
+        maxY = Math.max(maxY, rightY);
+      }
+    }
+    return new ExtendedRange(minY, maxY);
   }
 
   private analysisX(index: number, step: number): number {

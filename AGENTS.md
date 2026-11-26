@@ -78,7 +78,9 @@ Two-layer architecture:
   Rational functions live in
   `model/cas/RationalAnalysis.ets` and run after the pipeline; numeric fallback enrichment lives in
   `model/cas/FallbackEnrichment.ets`. Adding a family means a new `*Analysis.ets` plus one registry
-  line — do not add branches to `SymbolicAnalysisProvider.ets`.
+  line — do not add branches to `SymbolicAnalysisProvider.ets`; the numeric-fallback enrichment
+  families (`TrigTransformAnalysis`, `AbsTrigAnalysis`, `TrigCombinationAnalysis`,
+  `CompositeTrigFamilies`) are hooked from `FallbackEnrichment.ets` instead.
   Graphing rendering is side-effect free in `model/graph/`: `GraphRenderer.ets` draws from a
   `GraphRenderInput` (equations/`Viewport`/line width/fine-sampling/dark) and returns the trace
   caches; `ViewportTransform.ets` owns world↔screen math and grid steps; `TraceLocator.ets` finds
@@ -146,7 +148,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 46 suites, 494 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 48 suites, 504 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -190,11 +192,28 @@ bounded inners (`sin(sin(x))`); inflections of such composites are still sampled
 inherited, y values are mapped by `sign·|A|·y + c`, and a tangent zero (`|c| = |A|`) becomes a
 periodic family at the extremum positions — when `0 < |c| < |A|` the zeros stay sampled because
 they are no longer π-fractions; and absolute values `|sin x| / |cos x| / |tan x| / |cot x| /
-|sec x| / |csc x|` (bare `x` only) get exact period-π families with the halved period. The shared
+|sec x| / |csc x|` (bare `x` only) get exact period-π families with the halved period.
+Same-frequency sine/cosine combinations and the product identity are handled by
+`TrigCombinationAnalysis`: `A·sin(kx)+B·cos(kx)` gives exact families with the amplitude written as
+an exact rational square root (`3sin(x)+4cos(x)` → 5, `sin(x)+cos(x)` → √2, `sin(x)+2cos(x)` → √5,
+`√3·sin(x)+cos(x)` → 2) and the phase either as an exact π fraction (`sin(x)+cos(x)` →
+`x = π(4n₁ − 1)/4`) or as an arctan family (`2sin(x)+3cos(x)` → `x = πn₁ − arctan(3/2)`, maxima
+`(π(4n₁ + 1)/2 − arctan(3/2), √13)`); frequency scaling (`sin(2x)+cos(2x)` → period π, zeros
+`π(4n₁ − 1)/8`, `sin(2x)+2cos(2x)` → `πn₁/2 − arctan(2)/2`) and the product identity
+`sin(kx)·cos(kx) = sin(2kx)/2` (`sin(x)·cos(x)` → `y ∈ [-0.5, 0.5]`, period π, including radical
+coefficients such as `√2·sin(x)·cos(x)` → `y ∈ [-√2/2, √2/2]`) are exact too. Phased sums
+(`sin(x+π/4)+cos(x+π/4)`), sums with an added constant, non-integer slopes (`sin(x/2)+cos(x/2)`),
+irrational ratios (`2/√3·sin(x)+cos(x)`) and same-name products (`sin(x)·sin(x)`) still fall back
+to sampling. The shared
 `model/cas/Limit.ets` engine proves limits for rational functions, elementary functions and common
 composites (exp/ln/sqrt, exponential decay × polynomial, log/polynomial, exp/polynomial), returns
 `unknown` for uncovered forms instead of sampling, and backs horizontal asymptotes plus the rational
-range endpoints. Remaining composite limits/ranges still fall back to sampling. Provider entry also enforces
+range endpoints. Remaining composite limits/ranges still fall back to sampling.
+`NumericAnalysisProvider` samples the main ±100 window (2000 points) for features and then probes the
+outer segments `[−10000,−100]` / `[100,10000]` (200 points each) purely to extend the range
+endpoints — the zero/extremum/monotone thresholds stay on the main window. `CasCoverageGolden.test.ets`
+pins one row per canonical expression recording every panel field as exact text / numeric / absent,
+so a field regressing from exact to sampling fails immediately. Provider entry also enforces
 the `AnalysisOptions` AST-node and wall-clock budgets (`too_complex`).
 Page restore across restart
 is done (`Index.ets` restoreLastPage/persistUiState: last mode + converter category + currency

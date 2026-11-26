@@ -23,6 +23,7 @@ import { composeCompositeRange, composeExponentialRange, innerRangeOf } from './
 import { analyzeCompositeTrigFamilies, CompositeTrigFamiliesResult } from './CompositeTrigFamilies';
 import { analyzeScaledTrig } from './TrigTransformAnalysis';
 import { analyzeAbsTrig } from './AbsTrigAnalysis';
+import { analyzeTrigCombination } from './TrigCombinationAnalysis';
 import { Interval, IntervalSet } from './IntervalSet';
 import { analyzeParity } from './ParityAnalysis';
 import { detectTrigPeriodicity } from './PeriodicityAnalysis';
@@ -174,6 +175,12 @@ export function enrichFallbackAnalysis(node: ExprNode | null, data: GraphAnalysi
       const absTrig: GraphAnalysisData | null = analyzeAbsTrig(node);
       if (absTrig !== null) {
         return absTrig;
+      }
+      // 同频正余弦叠加（sin(x)+cos(x) → √2·sin(x+π/4)）与乘积恒等式
+      // （sin(x)·cos(x) → sin(2x)/2）：合振幅与合相位都是闭式，直接给出周期族
+      const combined: GraphAnalysisData | null = analyzeTrigCombination(node);
+      if (combined !== null) {
+        return combined;
       }
     }
     // 复合定义域：rad 制下支持 tan/sec/csc/cot 极点周期族（如 sin(tan(x))）

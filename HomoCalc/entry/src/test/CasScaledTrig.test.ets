@@ -114,10 +114,12 @@ export default function casScaledTrigTest() {
       expect(data.parity).assertEqual(PARITY_NEITHER);
     });
 
-    it('leaves products of two trig factors to sampling', 0, () => {
+    it('folds same-frequency sine and cosine products into the doubled-angle family', 0, () => {
+      // sin(x)·cos(x) = sin(2x)/2：由 TrigCombinationAnalysis 接管（详见 CasTrigCombination）
       const data = provider.analyze('sin(x)*cos(x)', new AnalysisOptions());
-      expect(data.overrides === null ? '' : data.overrides.range).assertEqual('');
-      expect(data.monotone.length > 0).assertTrue();
+      expect(data.overrides === null ? '' : data.overrides.range).assertEqual('y ∈ [-0.5, 0.5]');
+      expect(data.overrides === null ? '' : data.overrides.periodicity).assertEqual('π');
+      expect(data.parity).assertEqual(PARITY_ODD);
     });
 
     it('analyzes absolute sine and cosine exactly', 0, () => {
