@@ -100,9 +100,65 @@ export default function casCompositeRangeTest() {
 
     it('declines unsupported compositions', 0, () => {
       expect(rangeOf('sqrt(tan(x))') === null).assertTrue();
-      expect(rangeOf('ln(sin(x))') === null).assertTrue();
       expect(rangeOf('sin(x) + tan(x)') === null).assertTrue();
       expect(rangeOf('x^2') === null).assertTrue();
+      // ln(sin(x)) 现在可组合为 (-∞, 0]，由下一个用例覆盖
+      expect(rangeOf('ln(sin(x))') === null).assertFalse();
+    });
+
+    it('maps ln and log over exact inner ranges', 0, () => {
+      // sin(x)+√2 ∈ [√2−1, √2+1]（常数 √2 是 sqrt 节点，需常数折叠）
+      const logSine = rangeOf('ln(sin(x)+sqrt(2))');
+      expect(logSine === null ? -1 : logSine.intervalCount()).assertEqual(1);
+      const sineInterval = logSine === null ? null : logSine.getIntervals()[0];
+      expect(sineInterval === null ? false
+        : Math.abs(sineInterval.low - Math.log(Math.SQRT2 - 1)) < 1e-12).assertTrue();
+      expect(sineInterval === null ? false
+        : Math.abs(sineInterval.high - Math.log(Math.SQRT2 + 1)) < 1e-12).assertTrue();
+      expect(sineInterval === null ? false : sineInterval.lowClosed).assertTrue();
+      expect(sineInterval === null ? false : sineInterval.highClosed).assertTrue();
+
+      // 十进 log：端点除以 ln 10
+      const decimal = rangeOf('log(sin(x)+sqrt(2))');
+      const decimalInterval = decimal === null ? null : decimal.getIntervals()[0];
+      expect(decimalInterval === null ? false
+        : Math.abs(decimalInterval.high - Math.log10(Math.SQRT2 + 1)) < 1e-12).assertTrue();
+
+      // 内层跨 0：ln(cos(x)+0.5) 的负段不贡献，端点 0 取不到
+      const crossing = rangeOf('ln(cos(x)+0.5)');
+      const crossingInterval = crossing === null ? null : crossing.getIntervals()[0];
+      expect(crossingInterval === null ? false
+        : crossingInterval.low === Number.NEGATIVE_INFINITY).assertTrue();
+      expect(crossingInterval === null ? false
+        : Math.abs(crossingInterval.high - Math.log(1.5)) < 1e-12).assertTrue();
+      expect(crossingInterval === null ? false : crossingInterval.highClosed).assertTrue();
+
+      // ln(x^2+1) → [0, ∞)：内层 [1, ∞) 单调映射，0 端闭合
+      const polynomial = rangeOf('ln(x^2+1)');
+      const polynomialInterval = polynomial === null ? null : polynomial.getIntervals()[0];
+      expect(polynomialInterval === null ? false
+        : polynomialInterval.low === 0 && polynomialInterval.lowClosed).assertTrue();
+      expect(polynomialInterval === null ? false
+        : polynomialInterval.high === Number.POSITIVE_INFINITY).assertTrue();
+
+      // 外层仿射包装：2·ln(sin(x)+√2)+1
+      const wrapped = rangeOf('2*ln(sin(x)+sqrt(2))+1');
+      const wrappedInterval = wrapped === null ? null : wrapped.getIntervals()[0];
+      expect(wrappedInterval === null ? false
+        : Math.abs(wrappedInterval.low - (1 + 2 * Math.log(Math.SQRT2 - 1))) < 1e-12).assertTrue();
+      expect(wrappedInterval === null ? false
+        : Math.abs(wrappedInterval.high - (1 + 2 * Math.log(Math.SQRT2 + 1))) < 1e-12).assertTrue();
+
+      // ln 叠在 abs 上：abs(sin(x)) ∈ [0, 1] → (-∞, 0]，0 端闭合
+      const absolute = rangeOf('ln(abs(sin(x)))');
+      const absoluteInterval = absolute === null ? null : absolute.getIntervals()[0];
+      expect(absoluteInterval === null ? false
+        : absoluteInterval.low === Number.NEGATIVE_INFINITY).assertTrue();
+      expect(absoluteInterval === null ? false
+        : absoluteInterval.high === 0 && absoluteInterval.highClosed).assertTrue();
+
+      // sqrt 外层仍不合成
+      expect(rangeOf('sqrt(sin(x)+2)') === null).assertTrue();
     });
 
     it('publishes the composed range through the numeric fallback', 0, () => {

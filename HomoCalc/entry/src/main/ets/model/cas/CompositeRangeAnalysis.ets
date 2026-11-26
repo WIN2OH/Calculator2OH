@@ -6,7 +6,8 @@
  *   - 内层精确值域：仿射线性/奇数幂 → ℝ，偶数幂 → [0, ∞)，tan/cot（无界参数）→ ℝ，
  *     sin/cos → [−1, 1]，sec/csc → (−∞, −1] ∪ [1, ∞)，常系数缩放；
  *   - 外层组合：sin/cos 取候选极值（端点 + 内部 π/2 + kπ / kπ 采样）、
- *     tan/cot 逐段单调并在极点处返回 ℝ、abs/exp 按区间映射。
+ *     tan/cot 逐段单调并在极点处返回 ℝ、abs/exp 按区间映射、ln/log 只取正值段
+ *     （ln(sin(x)+√2) → [ln(√2−1), ln(√2+1)]、ln(x²+1) → [0, ∞)）。
  * 无法证明时返回 null，调用方保留数值结果。
  */
 
@@ -25,9 +26,18 @@ const TWO_PI: number = 2 * Math.PI;
 const HALF_PI: number = Math.PI / 2;
 /** 极大区间长度上限保护（避免端点值巨大时循环过久） */
 const MAX_SCAN: number = 1e9;
+const MAX_CONSTANT_DEPTH: number = 32;
 
-/** 常数节点的数值（π/e）；其它返回 null */
-function constantValueOf(node: ExprNode): number | null {
+/**
+ * 纯代数常数子树的数值：数字、π/e、取负/四则/幂，以及
+ * sqrt/abs/exp/ln/log/floor/ceil/round/sign。
+ * 解析器把 `√2` 保留为 sqrt(2) 节点而不是数字，因此 `sin(x)+√2`
+ * 的常数平移必须在这里折叠，复合值域才能拿到精确内层值域。
+ */
+function constantValueAt(node: ExprNode, depth: number): number | null {
+  if (depth > MAX_CONSTANT_DEPTH) {
+    return null;
+  }
   if (node instanceof NumberNode) {
     const value: number = node.value.toNumber();
     return isFinite(value) ? value : null;
@@ -39,8 +49,92 @@ function constantValueOf(node: ExprNode): number | null {
     if (node.name === 'e') {
       return Math.E;
     }
+    return null;
+  }
+  if (node instanceof UnaryNode) {
+    const inner: number | null = constantValueAt(node.operand, depth + 1);
+    if (inner === null) {
+      return null;
+    }
+    if (node.operator === '+') {
+      return inner;
+    }
+    if (node.operator === '-') {
+      return -inner;
+    }
+    return null;
+  }
+  if (node instanceof BinaryNode) {
+    const left: number | null = constantValueAt(node.left, depth + 1);
+    if (left === null) {
+      return null;
+    }
+    const right: number | null = constantValueAt(node.right, depth + 1);
+    if (right === null) {
+      return null;
+    }
+    let value: number = 0;
+    if (node.operator === '+') {
+      value = left + right;
+    } else if (node.operator === '-') {
+      value = left - right;
+    } else if (node.operator === '*') {
+      value = left * right;
+    } else if (node.operator === '/') {
+      if (right === 0) {
+        return null;
+      }
+      value = left / right;
+    } else if (node.operator === '^') {
+      value = Math.pow(left, right);
+    } else {
+      return null;
+    }
+    return isFinite(value) ? value : null;
+  }
+  if (node instanceof FunctionNode) {
+    const argument: number | null = constantValueAt(node.argument, depth + 1);
+    if (argument === null) {
+      return null;
+    }
+    let value: number = 0;
+    if (node.name === 'sqrt') {
+      if (argument < 0) {
+        return null;
+      }
+      value = Math.sqrt(argument);
+    } else if (node.name === 'abs') {
+      value = Math.abs(argument);
+    } else if (node.name === 'exp') {
+      value = Math.exp(argument);
+    } else if (node.name === 'ln') {
+      if (argument <= 0) {
+        return null;
+      }
+      value = Math.log(argument);
+    } else if (node.name === 'log') {
+      if (argument <= 0) {
+        return null;
+      }
+      value = Math.log10(argument);
+    } else if (node.name === 'floor') {
+      value = Math.floor(argument);
+    } else if (node.name === 'ceil') {
+      value = Math.ceil(argument);
+    } else if (node.name === 'round') {
+      value = Math.round(argument);
+    } else if (node.name === 'sign') {
+      value = Math.sign(argument);
+    } else {
+      return null;
+    }
+    return isFinite(value) ? value : null;
   }
   return null;
+}
+
+function constantValueOf(node: ExprNode): number | null {
+  return constantValueAt(node, 0);
 }
 
 function isUnbounded(interval: Interval): boolean {
@@ -184,6 +278,14 @@ export function innerRangeOf(node: ExprNode): IntervalSet | null {
     }
     if (name === 'exp') {
       return expRangeOf(argument);
+    }
+    if (name === 'abs') {
+      return absRangeOf(argument);
+    }
+    // ln/log 只在正数上有定义：内层值域直接映射（ln(sin(x)+√2) → 有限区间，
+    // ln(x²+1) → [0, ∞)）；整段 ≤ 0 的区间不贡献
+    if (name === 'ln' || name === 'log') {
+      return logRangeOf(argument, name === 'log' ? Math.LN10 : 1);
     }
     return null;
   }
@@ -344,6 +446,43 @@ function expRangeOf(set: IntervalSet): IntervalSet {  const intervals: Interval[
   return result;
 }
 
+/**
+ * ln/log 在区间集合上的值域：定义域只含正值。
+ * 完全落在 (−∞, 0] 的区间无贡献；跨 0 的区间映射成 (−∞, ln high]；
+ * 端点开闭随内层保持，0 与 ∞ 永远取不到。
+ * divisor：ln 为 1，log（十进）为 ln 10，结果即 ln(x)/divisor。
+ */
+function logRangeOf(set: IntervalSet, divisor: number): IntervalSet {
+  const intervals: Interval[] = set.getIntervals();
+  let result: IntervalSet = IntervalSet.empty();
+  for (let i = 0; i < intervals.length; i++) {
+    const iv: Interval = intervals[i];
+    if (!(iv.high > 0)) {
+      continue;
+    }
+    let low: number;
+    let lowClosed: boolean;
+    if (iv.low <= 0) {
+      low = Number.NEGATIVE_INFINITY;
+      lowClosed = false;
+    } else {
+      low = Math.log(iv.low) / divisor;
+      lowClosed = iv.lowClosed;
+    }
+    let high: number;
+    let highClosed: boolean;
+    if (iv.high === Number.POSITIVE_INFINITY) {
+      high = Number.POSITIVE_INFINITY;
+      highClosed = false;
+    } else {
+      high = Math.log(iv.high) / divisor;
+      highClosed = iv.highClosed;
+    }
+    result = result.union(new IntervalSet([new Interval(low, high, lowClosed, highClosed)]));
+  }
+  return result;
+}
+
 /** 反三角外层的值域结果：set 供数值排版，text 为可精确写出的 π 文本（否则空串） */
 export class InverseTrigRange {
   readonly set: IntervalSet;
@@ -482,9 +621,61 @@ export function composeInverseTrigRange(node: ExprNode): InverseTrigRange | null
 
 /**
  * 复合函数 outer(inner) 的精确值域；无法证明时返回 null。
- * 外层只覆盖 sin/cos/tan/cot/abs/exp（单射或单调可判定），其余交给数值结果。
+ * 外层覆盖 sin/cos/tan/cot/abs/exp 与 ln/log（单调映射），
+ * 其余外层（含反三角）由专用分析或数值结果处理。
  */
 export function composeCompositeRange(node: ExprNode): IntervalSet | null {
+  // 外层仿射包装（−f、c·f、f+c）按单调映射逐层作用，便于形如
+  // 2·ln(sin(x)+√2)、sin(tan(x))+1 的组合也拿到精确值域。
+  if (node instanceof UnaryNode) {
+    const inner: IntervalSet | null = composeCompositeRange(node.operand);
+    if (inner === null) {
+      return null;
+    }
+    return node.operator === '-' ? negateSet(inner) : inner;
+  }
+  if (node instanceof BinaryNode) {
+    if (node.operator === '+' || node.operator === '-') {
+      const rightShift: number | null = constantValueOf(node.right);
+      if (rightShift !== null) {
+        const base: IntervalSet | null = composeCompositeRange(node.left);
+        if (base === null) {
+          return null;
+        }
+        return shiftSet(base, node.operator === '+' ? rightShift : -rightShift);
+      }
+      if (node.operator === '+') {
+        const leftShift: number | null = constantValueOf(node.left);
+        if (leftShift !== null) {
+          const base: IntervalSet | null = composeCompositeRange(node.right);
+          return base === null ? null : shiftSet(base, leftShift);
+        }
+      }
+      return null;
+    }
+    if (node.operator === '*') {
+      const leftConstant: number | null = constantValueOf(node.left);
+      if (leftConstant !== null) {
+        const base: IntervalSet | null = composeCompositeRange(node.right);
+        return base === null ? null : scaleSet(base, leftConstant);
+      }
+      const rightConstant: number | null = constantValueOf(node.right);
+      if (rightConstant !== null) {
+        const base: IntervalSet | null = composeCompositeRange(node.left);
+        return base === null ? null : scaleSet(base, rightConstant);
+      }
+      return null;
+    }
+    if (node.operator === '/') {
+      const divisor: number | null = constantValueOf(node.right);
+      if (divisor === null || divisor === 0) {
+        return null;
+      }
+      const base: IntervalSet | null = composeCompositeRange(node.left);
+      return base === null ? null : scaleSet(base, 1 / divisor);
+    }
+    return null;
+  }
   if (!(node instanceof FunctionNode)) {
     return null;
   }
@@ -504,6 +695,9 @@ export function composeCompositeRange(node: ExprNode): IntervalSet | null {
   }
   if (name === 'exp') {
     return expRangeOf(inner);
+  }
+  if (name === 'ln' || name === 'log') {
+    return logRangeOf(inner, name === 'log' ? Math.LN10 : 1);
   }
   return null;
 }

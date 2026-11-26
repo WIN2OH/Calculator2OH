@@ -148,7 +148,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 48 suites, 508 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 48 suites, 510 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -177,11 +177,15 @@ slopes such as `e^x·sin(2x)` still fall back to sampling because their critical
 arctan of a non-π fraction; ASCII `pi` is accepted alongside `π` in both the analyzer and
 `FunctionPlotterEngine`; sin^n/cos^n (n = 2..12) are exact, while for n ≥ 3 no inflections
 are listed (their inflections solve cos²θ = 1/n and are irrational);
-other nested compositions (e.g. ln(sin(2x) + √2)) still fall back to sampling, except the
-composite facts filled in by `FallbackEnrichment`: in radians `analyzeDomainDetailed` excludes
+other nested compositions (e.g. ln(sin(2x) + √2)) still fall back for extrema/monotone/zeros,
+but `FallbackEnrichment` composes the provable parts: outer `ln`/`log` over any exact inner range
+(`ln(sin(2x) + √2)` → `y ∈ [ln(√2−1), ln(√2+1)]`, `ln(x²+1)` → `[0, ∞)`, `ln(cos(x)+0.5)` →
+`(-∞, ln(3/2)]`, with the `√2` node constant-folded so the shift is recognized), affine wrappers
+around a composed outer (`-f`, `c·f`, `f+c`, so `2·ln(sin(x)+√2)+1` maps too), and `analyzeDomainDetailed` excludes
 inner trig poles (`sin(tan(x))` → `x ≠ πn₁ + π/2, ∀n₁ ∈ ℤ`, including e/√n slopes and raw radian
 phases such as `sin(tan(√2x))`), `CompositeRangeAnalysis` composes the
-outer sin/cos/tan/cot/abs/exp range over the inner exact range (`sin(tan(x))` → `y ∈ [-1, 1]`),
+outer sin/cos/tan/cot/abs/exp/ln/log range over the inner exact range (`sin(tan(x))` → `y ∈ [-1, 1]`,
+`ln(sin(x)+√2)` → `[ln(√2−1), ln(√2+1)]`),
 `PeriodicityAnalysis` inherits the inner period through period-preserving outers (`sin(tan(x))` → π),
 and `CompositeTrigFamilies` gives arctan-family monotone/zero/extremum rows for `sin/cos/tan/cot`
 over `tan(x)` (e.g. monotone `(arctan(π(4m₁ − 1)/2) + πn₁, arctan(π(4m₁ + 1)/2) + πn₁), m₁, n₁ ∈ ℤ`,
@@ -215,8 +219,14 @@ sampled when `|c| < R`, coincide with extrema when `|c| = R`; `sin(x)·cos(x)+1`
 rational slopes scale exactly (`sin(x/2)+cos(x/2)` → period 4π, zeros `π(4n₁ − 1)/2`;
 `sin(x/2)+2cos(x/2)` → `2πn₁ − 2arctan(2)`), and a differing-phase pair is accepted when the combined
 vector `P·sin(kx)+Q·cos(kx)` has P/Q recognizable as a rational or single radical
-(`sin(x+π/2)+cos(x)` → 2·cos x); nested radicals such as `sin(x+π/4)+cos(x)`, π-absorbed slopes with
-phases and same-name products (`sin(x)·sin(x)`) still fall back to sampling. The shared
+(`sin(x+π/2)+cos(x)` → 2·cos x). Equal-slope products are normalized by sum-to-product identities:
+`sin(x)·sin(x)` → `y ∈ [0, 1]` with period π, exact tangent zeros at `πn₁`, maxima
+`(π(2n₁ − 1)/2, 1)` and even parity (`cos(x)·cos(x)` likewise, `2sin²(x)+1` → `[1, 3]`,
+`-sin²(x)` → `[-1, 0]`); phase-shifted pairs with a rational constant term are exact too
+(`sin(x)·sin(x+π/3)` → `[-1/4, 3/4]` with extrema at `π(3n₁−2)/3` / `π(6n₁−1)/6`,
+`sin(x)·cos(x+π/2)` → `[-1, 0]`). Nested radicals such as `sin(x+π/4)+cos(x)`, π-absorbed slopes with
+phases, products with an irrational phase constant (`sin(x)·sin(x+1)`) and unequal frequencies
+(`sin(x)·sin(2x)`) still fall back to sampling. The shared
 `model/cas/Limit.ets` engine proves limits for rational functions, elementary functions and common
 composites (exp/ln/sqrt, exponential decay × polynomial, log/polynomial, exp/polynomial), returns
 `unknown` for uncovered forms instead of sampling, and backs horizontal asymptotes plus the rational

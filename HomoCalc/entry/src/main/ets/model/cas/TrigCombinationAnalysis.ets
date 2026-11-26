@@ -12,6 +12,10 @@
  *   - 垂直平移：A·sin(kx+φ) + B·cos(kx+ψ) + c：x 方向族不变，极值/值域
  *     按 c ± R 精确排版（如 sin(x)+cos(x)+1 → y ∈ [1 − √2, 1 + √2]）。
  *   - 乘积：sin(kx+φ)·cos(kx+φ) = sin(2kx+2φ)/2（同参数），化为倍角正弦族。
+ *   - 积化和差：同斜率三角因子 sin·sin / cos·cos / sin·cos 的和差公式把振荡项
+ *     化为 2k 斜率的正弦族，常数项 c/2·cos(u−v)（或 c/2·sin(u−v)）并入平移。
+ *     常数项须为有理数（特殊角），故 sin²(x)、sin(x)·sin(x+π/3)、
+ *     sin(x)·cos(x+π/2) 精确；sin(x)·sin(x+1) 的常数项含 cos 1 仍回退。
  *   - 有理斜率：k = p/q（如 sin(x/2)+cos(x/2) → 周期 4π），族文本按 p/q 缩放。
  *
  * 振幅文本补上了有理数开方：3sin(x) + 4cos(x) → 5，sin(x) + cos(x) → √2，
@@ -661,6 +665,22 @@ function recognizeRational(value: number, maxDenominator: number): Rational | nu
   return null;
 }
 
+/**
+ * 数值 → 分母不超过 12 的有理数，要求 1e-12 级吻合；
+ * 专门用于识别 cos/sin 特殊角的精确值。
+ */
+function recognizeRationalTrig(value: number): Rational | null {
+  const rational: Rational | null = recognizeRational(value, 12);
+  if (rational === null) {
+    return null;
+  }
+  const scale: number = Math.max(1, Math.abs(value));
+  if (Math.abs(value - rational.toNumber()) > 1e-12 * scale) {
+    return null;
+  }
+  return rational;
+}
+
 /** 数值 → q·√r（r 为无平方因子小整数）；无法识别返回 null */
 function recognizeRadical(value: number): RadicalCoefficient | null {
   const scale: number = Math.max(1, Math.abs(value));
@@ -944,13 +964,15 @@ function buildSineFamilyData(spec: SineFamilySpec): GraphAnalysisData {
     overrides.xIntercepts = null;
   }
 
-  // 奇偶性：有垂直平移或弧度/arctan 相位时为非奇非偶
-  if (!spec.offset.isZero() || !spec.phaseRad.isZero() || spec.arctanSign !== 0) {
+  // 奇偶性：弧度/arctan 相位破坏对称；π 相位 0 要求无垂直平移才是奇函数，
+  // π 相位 1/2（正弦 → ±cos）无论是否平移都是偶函数——sin²(x) 的值域
+  // [0, 1] 正是 offset + A·cos 的偶函数形态。
+  if (!spec.phaseRad.isZero() || spec.arctanSign !== 0) {
     data.parity = PARITY_NEITHER;
   } else {
     const modulo: Rational = phaseModuloOne(spec.phasePi);
     if (modulo.isZero()) {
-      data.parity = PARITY_ODD;
+      data.parity = spec.offset.isZero() ? PARITY_ODD : PARITY_NEITHER;
     } else if (modulo.numerator * 2n === modulo.denominator) {
       data.parity = PARITY_EVEN;
     } else {
@@ -1084,6 +1106,102 @@ function finishSineFamily(term: TrigTerm, amplitude: Amplitude, phasePi: Rationa
     phasePi, phaseRad, arctanSign, arctanValue, offset, square, yValue, yText));
 }
 
+/** 积化和差后的 y 截距文本：命中 offset ± A 时按精确排版，其余走近似格式化 */
+function productYInterceptText(offset: Rational, amplitude: Amplitude, value: number): string {
+  const tolerance: number = 1e-12 * Math.max(1, Math.abs(amplitude.value));
+  if (Math.abs(value - (offset.toNumber() + amplitude.value)) <= tolerance) {
+    return composeValueText(offset, amplitude, 1, MINUS_SIGN);
+  }
+  if (Math.abs(value - (offset.toNumber() - amplitude.value)) <= tolerance) {
+    return composeValueText(offset, amplitude, -1, MINUS_SIGN);
+  }
+  return formatTrigValue(value);
+}
+
+/**
+ * 同斜率三角因子的积化和差：
+ *   sin u·sin v = [cos(u−v) − cos(u+v)]/2
+ *   cos u·cos v = [cos(u−v) + cos(u+v)]/2
+ *   sin u·cos v = [sin(u+v) + sin(u−v)]/2
+ * 振荡项频率加倍、相位取 u+v；常数项是 c/2·cos(u−v) 或 c/2·sin(u−v)。
+ * 常数项必须可识别为有理数（cos/sin 特殊角）才能用正弦族表示，因此
+ * sin(x)·sin(x)、sin(x)·sin(x+π/3)、sin(x)·cos(x+π/2) 精确，
+ * sin(x)·sin(x+1) 这类常数项无理的组合仍回退采样。
+ */
+function analyzeProductToSum(node: ExprNode): GraphAnalysisData | null {
+  const additive: AdditiveScan = new AdditiveScan();
+  if (!collectAdditiveParts(node, 1, additive, 0) || additive.parts.length !== 1) {
+    return null;
+  }
+  const part: SignedPart = additive.parts[0];
+  const scan: ProductScan = new ProductScan();
+  if (!collectProductFactors(part.node, scan, 0)) {
+    return null;
+  }
+  if (part.sign < 0) {
+    scan.coefficient = scan.coefficient.negate();
+  }
+  if (scan.names.length !== 2 || scan.arguments.length !== 2) {
+    return null;
+  }
+  if (!scan.coefficient.isRational() || scan.coefficient.isZero()) {
+    return null;
+  }
+  const nameA: string = scan.names[0];
+  const nameB: string = scan.names[1];
+  if ((nameA !== 'sin' && nameA !== 'cos') || (nameB !== 'sin' && nameB !== 'cos')) {
+    return null;
+  }
+  const argA: TermArgument = scan.arguments[0];
+  const argB: TermArgument = scan.arguments[1];
+  if (!argA.slope.equals(argB.slope)) {
+    return null;
+  }
+  const coefficient: Rational = scan.coefficient.rational;
+  const halfCoefficient: Rational = coefficient.divide(new Rational(2n));
+
+  let constantTerm: Rational;
+  let phaseShift: Rational;
+  if (nameA === nameB) {
+    const deltaPi: Rational = argA.pi.subtract(argB.pi);
+    const deltaRad: Rational = argA.rad.subtract(argB.rad);
+    const deltaAngle: number = Math.PI * deltaPi.toNumber() + deltaRad.toNumber();
+    const cosDelta: Rational | null = recognizeRationalTrig(Math.cos(deltaAngle));
+    if (cosDelta === null) {
+      return null;
+    }
+    constantTerm = halfCoefficient.multiply(cosDelta);
+    phaseShift = nameA === 'sin' ? new Rational(-1n, 2n) : new Rational(1n, 2n);
+  } else {
+    const sinArgument: TermArgument = nameA === 'sin' ? argA : argB;
+    const cosArgument: TermArgument = nameA === 'sin' ? argB : argA;
+    const deltaPi: Rational = sinArgument.pi.subtract(cosArgument.pi);
+    const deltaRad: Rational = sinArgument.rad.subtract(cosArgument.rad);
+    const deltaAngle: number = Math.PI * deltaPi.toNumber() + deltaRad.toNumber();
+    const sinDelta: Rational | null = recognizeRationalTrig(Math.sin(deltaAngle));
+    if (sinDelta === null) {
+      return null;
+    }
+    constantTerm = halfCoefficient.multiply(sinDelta);
+    phaseShift = Rational.zero();
+  }
+  // c/2 带符号：负系数把振荡项再平移 π，使振幅保持正数
+  if (coefficient.isNegative()) {
+    phaseShift = phaseShift.add(Rational.one());
+  }
+  const totalPi: Rational = argA.pi.add(argB.pi).add(phaseShift);
+  const totalRad: Rational = argA.rad.add(argB.rad);
+  const amplitudeValue: Rational = coefficient.abs().divide(new Rational(2n));
+  const amplitude: Amplitude = amplitudeFromRational(amplitudeValue);
+  const offset: Rational = additive.offset.add(constantTerm);
+  const square: Rational = amplitudeValue.multiply(amplitudeValue);
+  const phaseAngle: number = Math.PI * totalPi.toNumber() + totalRad.toNumber();
+  const yValue: number = offset.toNumber() + amplitude.value * Math.sin(phaseAngle);
+  const yText: string = productYInterceptText(offset, amplitude, yValue);
+  return buildSineFamilyData(new SineFamilySpec(argA.slope.multiply(new Rational(2n)),
+    amplitude, totalPi, totalRad, 0, Rational.zero(), offset, square, yValue, yText));
+}
+
 /** sin(kx+φ)·cos(kx+φ) = sin(2kx+2φ)/2（可带常数 c）的精确分析；不匹配返回 null */
 function analyzeProduct(node: ExprNode): GraphAnalysisData | null {
   const additive: AdditiveScan = new AdditiveScan();
@@ -1143,7 +1261,7 @@ function analyzeProduct(node: ExprNode): GraphAnalysisData | null {
 }
 
 /**
- * 同频正余弦叠加（含相位/常数/有理斜率）与乘积恒等式的精确分析；
+ * 同频正余弦叠加（含相位/常数/有理斜率）、乘积恒等式与积化和差的精确分析；
  * 不匹配返回 null（调用方保留数值结果）。只处理弧度制。
  */
 export function analyzeTrigCombination(node: ExprNode): GraphAnalysisData | null {
@@ -1151,5 +1269,9 @@ export function analyzeTrigCombination(node: ExprNode): GraphAnalysisData | null
   if (sum !== null) {
     return sum;
   }
-  return analyzeProduct(node);
+  const product: GraphAnalysisData | null = analyzeProduct(node);
+  if (product !== null) {
+    return product;
+  }
+  return analyzeProductToSum(node);
 }

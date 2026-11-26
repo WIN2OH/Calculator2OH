@@ -235,9 +235,53 @@ export default function casTrigCombinationTest() {
       const piAbsorbed = provider.analyze('sin(pi*x+pi/6)+cos(pi*x+pi/6)', options);
       expect(rangeText(piAbsorbed)).assertEqual('');
 
-      // 同频同名的乘积（sin²）由 TrigPower 负责，乘积恒等式不接管
-      const squareProduct = provider.analyze('sin(x)*sin(x)', options);
-      expect(rangeText(squareProduct)).assertEqual('');
+      // 同频同名的乘积（sin²）现在由积化和差接管（见下一个用例）
+    });
+
+    it('normalizes same-slope trig products through sum-to-product identities', 0, () => {
+      const square = provider.analyze('sin(x)*sin(x)', options);
+      expect(rangeText(square)).assertEqual('y ∈ [0, 1]');
+      expect(zeroText(square, 0)).assertEqual('(πn₁, 0), n₁ ∈ ℤ');
+      expect(extremeText(square, 'max', 0)).assertEqual('(π(2n₁ − 1)/2, 1), n₁ ∈ ℤ');
+      expect(extremeText(square, 'min', 0)).assertEqual('(πn₁, 0), n₁ ∈ ℤ');
+      expect(periodTextOf(square)).assertEqual('π');
+      expect(square.parity).assertEqual(PARITY_EVEN);
+      expect(yInterceptText(square)).assertEqual('y = 0');
+
+      const cosineSquare = provider.analyze('cos(x)*cos(x)', options);
+      expect(rangeText(cosineSquare)).assertEqual('y ∈ [0, 1]');
+      expect(extremeText(cosineSquare, 'max', 0)).assertEqual('(πn₁, 1), n₁ ∈ ℤ');
+      expect(extremeText(cosineSquare, 'min', 0)).assertEqual('(π(2n₁ + 1)/2, 0), n₁ ∈ ℤ');
+      expect(yInterceptText(cosineSquare)).assertEqual('y = 1');
+
+      const scaled = provider.analyze('2*sin(x)*sin(x)+1', options);
+      expect(rangeText(scaled)).assertEqual('y ∈ [1, 3]');
+      expect(extremeText(scaled, 'max', 0)).assertEqual('(π(2n₁ − 1)/2, 3), n₁ ∈ ℤ');
+      expect(extremeText(scaled, 'min', 0)).assertEqual('(πn₁, 1), n₁ ∈ ℤ');
+      expect(scaled.overrides === null ? false : scaled.overrides.xIntercepts).assertEqual([]);
+
+      const negated = provider.analyze('-sin(x)*sin(x)', options);
+      expect(rangeText(negated)).assertEqual('y ∈ [-1, 0]');
+      expect(extremeText(negated, 'min', 0)).assertEqual('(π(2n₁ + 1)/2, −1), n₁ ∈ ℤ');
+
+      // 异相位但同斜率：sin u·sin v = [cos(u−v) − cos(u+v)]/2，常数项 1/4
+      const phased = provider.analyze('sin(x)*sin(x+pi/3)', options);
+      expect(rangeText(phased)).assertEqual('y ∈ [-0.25, 0.75]');
+      expect(extremeText(phased, 'max', 0)).assertEqual('(π(3n₁ − 2)/3, 0.75), n₁ ∈ ℤ');
+      expect(extremeText(phased, 'min', 0)).assertEqual('(π(6n₁ − 1)/6, −0.25), n₁ ∈ ℤ');
+      expect(periodTextOf(phased)).assertEqual('π');
+      expect(phased.parity).assertEqual(PARITY_NEITHER);
+      expect(phased.overrides === null ? true : phased.overrides.xIntercepts === null).assertTrue();
+
+      const phasedCosine = provider.analyze('cos(x)*cos(x+pi/3)', options);
+      expect(yInterceptText(phasedCosine)).assertEqual('y = 0.5');
+      expect(rangeText(phasedCosine)).assertEqual('y ∈ [-0.25, 0.75]');
+
+      // 常数项无理的相位差（cos 1）与异频乘积仍回退采样
+      const irrationalPhase = provider.analyze('sin(x)*sin(x+1)', options);
+      expect(rangeText(irrationalPhase)).assertEqual('');
+      const differentFrequencies = provider.analyze('sin(x)*sin(2x)', options);
+      expect(rangeText(differentFrequencies)).assertEqual('');
     });
   });
 }

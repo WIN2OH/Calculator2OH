@@ -251,9 +251,10 @@ const GOLDEN_CASES: CoverageGolden[] = [
         FieldGolden.numeric(), FieldGolden.numeric(), FieldGolden.numeric(),
         FieldGolden.numeric(), FieldGolden.absent(), 'even'),
       new CoverageGolden('sin(x)*sin(x)',
-        FieldGolden.numeric(), FieldGolden.numeric(),
-        FieldGolden.numeric(), FieldGolden.numeric(), FieldGolden.numeric(),
-        FieldGolden.numeric(), FieldGolden.exact('π'), 'even'),
+        FieldGolden.exact('x ∈ ℝ'), FieldGolden.exact('y ∈ [0, 1]'),
+        FieldGolden.exact('(πn₁, 0), n₁ ∈ ℤ'), FieldGolden.exact('(π(2n₁ − 1)/2, 1), n₁ ∈ ℤ'),
+        FieldGolden.exact('(πn₁, 0), n₁ ∈ ℤ'),
+        FieldGolden.exact('(π(2n₁ − 1)/2, πn₁), n₁ ∈ ℤ'), FieldGolden.exact('π'), 'even'),
       new CoverageGolden('sin(x/2)+cos(x/2)',
         FieldGolden.exact('x ∈ ℝ'), FieldGolden.exact('y ∈ [-√2, √2]'),
         FieldGolden.exact('x = π(4n₁ − 1)/2, n₁ ∈ ℤ'), FieldGolden.exact('(π(8n₁ + 1)/2, √2), n₁ ∈ ℤ'), FieldGolden.exact('(π(8n₁ + 5)/2, −√2), n₁ ∈ ℤ'),
@@ -357,7 +358,7 @@ export default function casCoverageGoldenTest() {
     it('covers the combination and product families added in this round', 0, () => {
       const required: string[] = [
         'sin(x)+cos(x)', '2*sin(x)+3*cos(x)', 'sqrt(3)*sin(x)+cos(x)',
-        'sin(2*x)+2*cos(2*x)', 'sin(x)*cos(x)',
+        'sin(2*x)+2*cos(2*x)', 'sin(x)*cos(x)', 'sin(x)*sin(x)',
       ];
       for (let i = 0; i < required.length; i++) {
         let found: boolean = false;
