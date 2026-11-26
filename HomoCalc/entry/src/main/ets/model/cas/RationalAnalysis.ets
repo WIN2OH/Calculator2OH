@@ -21,6 +21,8 @@ import { limitAtInfinity, LimitValue, LIMIT_FINITE } from './Limit';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { DerivativeAnalysisResult, analyzeDerivative } from './DerivativeAnalysis';
 import { exactZeroTextsFor } from './QuadraticRoots';
+import { exactCubicZeroTextsFor } from './CubicRoots';
+import { rationalText } from './ExactFormat';
 import { IntervalSet } from './IntervalSet';
 import { containsRoot, pushUniqueValue, sortRoots } from './AnalysisMath';
 import { NumericAnalysisProvider } from './NumericAnalysisProvider';
@@ -121,15 +123,19 @@ function applyAsymptotes(node: ExprNode, fn: RationalFunction, data: GraphAnalys
 }
 
 /**
- * 二次分子的零点用求根公式的精确形式排版（x = −√2、(1 ± √3)/2 …）；
- * 数值零点与公式根不能一一对应（如数值求根遗漏）时保留数值排版。
+ * 二次/三次分子用求根公式的精确形式排版；数值零点不能一一对应时保留数值排版。
  */
-function applyExactQuadraticZeros(numerator: Polynomial, zeros: number[],
+function applyExactZeros(numerator: Polynomial, realRoots: number[], zeros: number[],
   overrides: AnalysisTextOverrides): void {
   if (zeros.length === 0) {
     return;
   }
-  const texts: string[] | null = exactZeroTextsFor(numerator, zeros);
+  let texts: string[] | null = null;
+  if (numerator.degree() === 2) {
+    texts = exactZeroTextsFor(numerator, zeros);
+  } else if (numerator.degree() === 3) {
+    texts = exactCubicZeroTextsFor(numerator, realRoots, zeros);
+  }
   if (texts !== null) {
     overrides.xIntercepts = texts;
   }
@@ -154,7 +160,7 @@ function applySymbolic(fn: RationalFunction, node: ExprNode, data: GraphAnalysis
     }
     data.xIntercepts = sortRoots(zeros);
     // 二次分子：零点用求根公式的精确形式（x = −√2、(1 ± √3)/2 …）
-    applyExactQuadraticZeros(fn.numerator, data.xIntercepts, overrides);
+    applyExactZeros(fn.numerator, numeratorRoots.roots, data.xIntercepts, overrides);
   }
   if (denominatorRoots.complete) {
     data.verticalAsymptotes = sortRoots(denominatorRoots.roots);
@@ -167,7 +173,10 @@ function applySymbolic(fn: RationalFunction, node: ExprNode, data: GraphAnalysis
   if (denominatorAtZero.isZero() || domainAtZero.isZero()) {
     data.yIntercept = null;
   } else {
-    data.yIntercept = fn.numerator.evaluate(zero).divide(denominatorAtZero).toNumber();
+    const exactY: Rational = fn.numerator.evaluate(zero).divide(denominatorAtZero);
+    data.yIntercept = exactY.toNumber();
+    // 截距本身是精确有理数：直接写最简分数（如 y = 1/2）
+    overrides.yIntercepts = ['y = ' + rationalText(exactY)];
   }
   data.parity = rationalParity(fn);
 
@@ -187,6 +196,20 @@ function applySymbolic(fn: RationalFunction, node: ExprNode, data: GraphAnalysis
     data.monotoneStatus = derivative.monotoneStatus;
     if (derivative.range !== null) {
       data.range = derivative.range;
+    }
+    // 极值/拐点坐标为分数或根式的精确形式
+    if (derivative.minimaText.length > 0 && derivative.minimaText.length === derivative.minima.length) {
+      overrides.minima = derivative.minimaText;
+    }
+    if (derivative.maximaText.length > 0 && derivative.maximaText.length === derivative.maxima.length) {
+      overrides.maxima = derivative.maximaText;
+    }
+    if (derivative.inflectionsText.length > 0
+      && derivative.inflectionsText.length === derivative.inflections.length) {
+      overrides.inflections = derivative.inflectionsText;
+    }
+    if (derivative.monotoneText.length > 0) {
+      overrides.monotoneRows = derivative.monotoneText;
     }
     // 值域端点含二次根式（如 (x²+1)/(x−1) → [2+2√2, ∞)）时用精确文本覆盖
     if (derivative.rangeText.length > 0) {

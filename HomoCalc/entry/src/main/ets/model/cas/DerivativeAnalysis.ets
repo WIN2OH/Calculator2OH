@@ -17,7 +17,9 @@ import { RationalFunction } from './RationalFunction';
 import { Interval, IntervalSet } from './IntervalSet';
 import { limitOfRationalAtInfinity, LimitValue, LIMIT_FINITE, LIMIT_POSITIVE_INFINITY, LIMIT_NEGATIVE_INFINITY } from './Limit';
 import { formatApproximate } from './Format';
+import { exactPointTexts, ExactRootText, exactRootTexts } from './ExactPointText';
 import {
+  AnalysisGridRow,
   AnalysisPoint,
   MonotoneIntervalData,
   MONOTONE_INCREASING,
@@ -61,6 +63,12 @@ export class DerivativeAnalysisResult {
   minima: AnalysisPoint[] = [];
   maxima: AnalysisPoint[] = [];
   inflections: AnalysisPoint[] = [];
+  /** 极值/拐点的精确坐标文本；空数组表示保留数值排版 */
+  minimaText: string[] = [];
+  maximaText: string[] = [];
+  inflectionsText: string[] = [];
+  /** 单调区间的精确端点文本；空数组表示保留数值排版 */
+  monotoneText: AnalysisGridRow[] = [];
   monotone: MonotoneIntervalData[] = [];
   /** 值域：由各单调支的端点极限取并 */
   range: IntervalSet | null = null;
@@ -593,6 +601,29 @@ function buildRange(fn: RationalFunction, segments: MonotoneSegment[],
   return new IntervalSet(intervals);
 }
 
+/** 单调区间端点的精确文本：临界点或极点的根式形式，无穷写 ±∞ */
+function findBoundaryText(value: number, criticalTexts: ExactRootText[],
+  poleTexts: ExactRootText[]): string | null {
+  if (value === Number.NEGATIVE_INFINITY) {
+    return '−∞';
+  }
+  if (value === Number.POSITIVE_INFINITY) {
+    return '∞';
+  }
+  const scale: number = Math.max(1, Math.abs(value));
+  for (let i = 0; i < criticalTexts.length; i++) {
+    if (Math.abs(criticalTexts[i].value - value) <= POINT_MERGE_TOLERANCE * scale) {
+      return criticalTexts[i].text;
+    }
+  }
+  for (let i = 0; i < poleTexts.length; i++) {
+    if (Math.abs(poleTexts[i].value - value) <= POINT_MERGE_TOLERANCE * scale) {
+      return poleTexts[i].text;
+    }
+  }
+  return null;
+}
+
 /** 分析有理函数的极值、拐点、单调区间与值域 */
 export function analyzeDerivative(fn: RationalFunction): DerivativeAnalysisResult | null {
   const numerator: Polynomial = fn.numerator;
@@ -655,6 +686,17 @@ export function analyzeDerivative(fn: RationalFunction): DerivativeAnalysisResul
       result.maxima.push(new AnalysisPoint(x, y));
     }
   }
+  // 极值坐标的精确文本（有理根 / 二次根式）
+  const minimaText: string[] | null = exactPointTexts(fn, firstNumerator,
+    criticalRoots.roots, result.minima);
+  if (minimaText !== null) {
+    result.minimaText = minimaText;
+  }
+  const maximaText: string[] | null = exactPointTexts(fn, firstNumerator,
+    criticalRoots.roots, result.maxima);
+  if (maximaText !== null) {
+    result.maximaText = maximaText;
+  }
 
   // 拐点：二阶导数分子变号且不在无定义点
   if (!secondNumerator.isZero()) {
@@ -676,6 +718,11 @@ export function analyzeDerivative(fn: RationalFunction): DerivativeAnalysisResul
         }
       }
     }
+  }
+  const inflectionTexts: string[] | null = exactPointTexts(fn, secondNumerator,
+    inflectionRoots.roots, result.inflections);
+  if (inflectionTexts !== null) {
+    result.inflectionsText = inflectionTexts;
   }
 
   // 单调区间：以极值点与无定义点为界；一阶导恒为零时各段为常量
@@ -733,6 +780,26 @@ export function analyzeDerivative(fn: RationalFunction): DerivativeAnalysisResul
   }
   if (allConstant) {
     result.monotone.sort((left: MonotoneIntervalData, right: MonotoneIntervalData) => right.low - left.low);
+  }
+  // 单调区间端点的精确文本（临界点 1±√2、极点 1 等）
+  const criticalTexts: ExactRootText[] | null = exactRootTexts(firstNumerator, criticalRoots.roots);
+  const poleTexts: ExactRootText[] | null = exactRootTexts(fn.domainDenominator, domainRoots.roots);
+  if (criticalTexts !== null && poleTexts !== null) {
+    const rows: AnalysisGridRow[] = [];
+    let complete: boolean = true;
+    for (let i = 0; i < result.monotone.length; i++) {
+      const lowText: string | null = findBoundaryText(result.monotone[i].low, criticalTexts, poleTexts);
+      const highText: string | null = findBoundaryText(result.monotone[i].high, criticalTexts, poleTexts);
+      if (lowText === null || highText === null) {
+        complete = false;
+        break;
+      }
+      rows.push(new AnalysisGridRow('(' + lowText + ', ' + highText + ')',
+        result.monotone[i].direction));
+    }
+    if (complete && rows.length > 0) {
+      result.monotoneText = rows;
+    }
   }
   return result;
 }

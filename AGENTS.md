@@ -137,6 +137,16 @@ Implemented:
   root is listed once. It is wired into the rational numerator, `sqrt(ax²+bx+c)` zeros,
   `ln/log(g)` zeros (`g = 1`) and the fallback `sqrt/abs/ln/log` paths whose inner polynomial is
   quadratic; `exactZeroTextsFor` skips exact text when a numeric root has no closed-form match.
+  Cubic zeros (`model/cas/CubicRoots.ets`) are reduced to a rational root plus a quadratic factor when
+  possible (`x³−3x+2` → `x = −2`, `x = 1`) and otherwise use the trigonometric solution for three
+  real roots, keeping the radicals and `arccos` (`x³−2x²−3x+2` →
+  `x = (2 + 2√13 cos(arccos(8√13/169)/3))/3` and the two companion forms); an irreducible cubic with a
+  single real root still falls back to numeric zeros. `model/cas/ExactPointText.ets` also restores
+  extrema/inflection coordinates as exact fractions or radicals (`x⁴+x³−2x²−3x+2` → maxima
+  `(−3/4, 773/256)`, inflections `((−3 ± √57)/12, …)`; `x³−2x²−3x+2` → extrema
+  `((2 ± √13)/3, (−16 ∓ 26√13)/27)`), and `RationalAnalysis` prints the y-intercept as a reduced
+  fraction (`y = 1/2`) and monotone interval endpoints with the same exact boundary texts.
+  `model/cas/ExactFormat.ets` owns the fraction/radical/term formatting shared by those modules.
 - Unit converter: 12 categories (volume, length, weight, temperature, energy, area, speed,
   time, power, data, pressure, angle) with bidirectional pickers and supplementary results.
 - Date calculator (difference and add/subtract) and currency converter (bundled rate snapshot
@@ -154,7 +164,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 48 suites, 511 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 48 suites, 513 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic

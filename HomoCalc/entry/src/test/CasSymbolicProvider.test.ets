@@ -58,6 +58,63 @@ export default function casSymbolicProviderTest() {
         .assertEqual(['x = −√3', 'x = √3']);
     });
 
+    it('writes exact cubic zero texts', 0, () => {
+      // 三个实根且无有理根：三角解法（与 Windows 原版同源）
+      const trigonometric = provider.analyze('x^3 - 2*x^2 - 3*x + 2', new AnalysisOptions());
+      expect(trigonometric.overrides === null ? null : trigonometric.overrides.xIntercepts)
+        .assertEqual([
+          'x = (2 − √13 cos(arccos(8√13/169)/3) − √39 sin(arccos(8√13/169)/3))/3',
+          'x = (2 − √13 cos(arccos(8√13/169)/3) + √39 sin(arccos(8√13/169)/3))/3',
+          'x = (2 + 2√13 cos(arccos(8√13/169)/3))/3',
+        ]);
+
+      // 有理根 + 二次因式：直接化简
+      const reducible = provider.analyze('x^3 - 3*x + 2', new AnalysisOptions());
+      expect(reducible.overrides === null ? null : reducible.overrides.xIntercepts)
+        .assertEqual(['x = −2', 'x = 1']);
+      const monomial = provider.analyze('x^3 - x', new AnalysisOptions());
+      expect(monomial.overrides === null ? null : monomial.overrides.xIntercepts)
+        .assertEqual(['x = −1', 'x = 0', 'x = 1']);
+
+      // 只有一个实根且无有理根：当前回退数值
+      const cardanoOnly = provider.analyze('x^3 + x + 1', new AnalysisOptions());
+      expect(cardanoOnly.overrides === null ? true : cardanoOnly.overrides.xIntercepts === null)
+        .assertTrue();
+    });
+
+    it('writes exact extrema, inflections and y-intercept fractions', 0, () => {
+      const cubic = provider.analyze('x^3 - 2*x^2 - 3*x + 2', new AnalysisOptions());
+      expect(cubic.overrides === null ? null : cubic.overrides.minima)
+        .assertEqual(['((2 + √13)/3, (−16 − 26√13)/27)']);
+      expect(cubic.overrides === null ? null : cubic.overrides.maxima)
+        .assertEqual(['((2 − √13)/3, (−16 + 26√13)/27)']);
+      expect(cubic.overrides === null ? null : cubic.overrides.inflections)
+        .assertEqual(['(2/3, −16/27)']);
+
+      // 四阶（三次导数含有理根 + 二次因式）：分数与 √57 根式
+      const quartic = provider.analyze('x^4 + x^3 - 2*x^2 - 3*x + 2', new AnalysisOptions());
+      expect(quartic.overrides === null ? null : quartic.overrides.minima)
+        .assertEqual(['(−1, 3)', '(1, −1)']);
+      expect(quartic.overrides === null ? null : quartic.overrides.maxima)
+        .assertEqual(['(−3/4, 773/256)']);
+      expect(quartic.overrides === null ? null : quartic.overrides.inflections)
+        .assertEqual([
+          '((−3 − √57)/12, (527 + 45√57)/288)',
+          '((−3 + √57)/12, (527 − 45√57)/288)',
+        ]);
+
+      // 有理函数极值的根式坐标与截距分数
+      const quotient = provider.analyze('(x^2 + 1)/(x - 1)', new AnalysisOptions());
+      expect(quotient.overrides === null ? null : quotient.overrides.minima)
+        .assertEqual(['(1 + √2, 2 + 2√2)']);
+      expect(quotient.overrides === null ? null : quotient.overrides.maxima)
+        .assertEqual(['(1 − √2, 2 − 2√2)']);
+
+      const fraction = provider.analyze('(x^2 - 1)/(x - 2)', new AnalysisOptions());
+      expect(fraction.overrides === null ? null : fraction.overrides.yIntercepts)
+        .assertEqual(['y = 1/2']);
+    });
+
     it('analyzes 1/x with an exact domain and asymptote', 0, () => {
       const data = provider.analyze('1/x', new AnalysisOptions());
       expect(data.error).assertEqual('');
