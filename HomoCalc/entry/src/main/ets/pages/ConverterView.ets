@@ -71,7 +71,7 @@ export struct ConverterView {
             .hitTestBehavior(HitTestMode.Transparent)
           Blank()
         }
-          .onFocus(() => { this.onToggleActiveSide('to'); });
+          .onFocus(() => { this.onToggleActiveSide('from'); });
         Row({ space: 8 }) {
           Text(this.unitDisplayName(this.unitFrom) + ' 󰃛')
             .fontSize(18)

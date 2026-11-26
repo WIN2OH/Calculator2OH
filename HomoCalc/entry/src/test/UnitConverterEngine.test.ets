@@ -108,5 +108,75 @@ export default function unitConverterEngineTest() {
       const result = engine.convertDirect(100, 'c', 'f', 'temperature');
       expect(Math.round(result)).assertEqual(212);
     });
+
+    it('keeps the active bottom value when the top unit changes', 0, () => {
+      const engine = new UnitConverterEngine();
+      engine.selectCategory('length');
+      engine.selectFromUnit('ft');
+      engine.selectToUnit('cm');
+      engine.clearInput();
+      engine.setActiveSide('to');
+      engine.pressDigit('1');
+      expect(engine.getSnapshot().output).assertEqual('1');
+      expect(engine.getSnapshot().input).assertEqual('0.032808399');
+      // 底部为源：换上方单位只重算上方，底部数值不变
+      engine.selectFromUnit('m');
+      expect(engine.getSnapshot().output).assertEqual('1');
+      expect(engine.getSnapshot().input).assertEqual('0.01');
+    });
+
+    it('keeps the active bottom value when the bottom unit changes', 0, () => {
+      const engine = new UnitConverterEngine();
+      engine.selectCategory('length');
+      engine.selectFromUnit('m');
+      engine.selectToUnit('cm');
+      engine.clearInput();
+      engine.setActiveSide('to');
+      engine.pressDigit('1');
+      expect(engine.getSnapshot().input).assertEqual('0.01');
+      engine.selectToUnit('mm');
+      expect(engine.getSnapshot().output).assertEqual('1');
+      expect(engine.getSnapshot().input).assertEqual('0.001');
+    });
+
+    it('keeps the active top value when a unit changes', 0, () => {
+      const engine = new UnitConverterEngine();
+      engine.selectCategory('length');
+      engine.selectFromUnit('m');
+      engine.selectToUnit('ft');
+      engine.clearInput();
+      engine.pressDigit('1');
+      expect(engine.getSnapshot().output).assertEqual('3.280839895');
+      engine.selectToUnit('cm');
+      expect(engine.getSnapshot().input).assertEqual('1');
+      expect(engine.getSnapshot().output).assertEqual('100');
+      engine.selectFromUnit('km');
+      expect(engine.getSnapshot().input).assertEqual('1');
+      expect(engine.getSnapshot().output).assertEqual('100000');
+    });
+
+    it('derives suggestions from the active side', 0, () => {
+      const engine = new UnitConverterEngine();
+      engine.selectCategory('length');
+      engine.selectFromUnit('m');
+      engine.selectToUnit('ft');
+      engine.clearInput();
+      engine.pressDigit('1');
+      const fromSide = engine.getSnapshot().suggested.find((item) => item.key === 'cm');
+      expect(fromSide !== undefined && fromSide.value === '100').assertTrue();
+      engine.clearInput();
+      engine.setActiveSide('to');
+      engine.pressDigit('1');
+      expect(engine.getSnapshot().output).assertEqual('1');
+      const toSide = engine.getSnapshot().suggested.find((item) => item.key === 'cm');
+      expect(toSide !== undefined && toSide.value === '30.48').assertTrue();
+    });
+
+    it('reports the active side in the snapshot', 0, () => {
+      const engine = new UnitConverterEngine();
+      expect(engine.getSnapshot().activeSide).assertEqual('from');
+      engine.setActiveSide('to');
+      expect(engine.getSnapshot().activeSide).assertEqual('to');
+    });
   });
 }

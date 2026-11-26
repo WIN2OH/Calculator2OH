@@ -43,6 +43,8 @@ export struct UnitPane {
     this.unitInput = snapshot.input;
     this.unitOutput = snapshot.output;
     this.unitSuggested = snapshot.suggested;
+    // 活跃输入侧也属于会话状态：切走再回来要保持粗体侧与换算方向一致
+    this.unitActiveSide = snapshot.activeSide;
   }
 
   private handleKey(label: string, kind: string): void {
@@ -85,8 +87,8 @@ export struct UnitPane {
       onCloseFromPicker: () => { this.showUnitFromPicker = false; },
       onCloseToPicker: () => { this.showUnitToPicker = false; },
       onToggleActiveSide: (side: string) => {
-        this.unitActiveSide = side;
         this.controller.setActiveSide(side);
+        this.syncFromController();
       }
     })
   }

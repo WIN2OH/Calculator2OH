@@ -196,6 +196,8 @@ export interface UnitSnapshot {
   toKey: string;
   input: string;
   output: string;
+  /** 当前正在编辑的一侧：'from'（上方）或 'to'（下方） */
+  activeSide: string;
   suggested: UnitSuggestion[];
 }
 
@@ -251,21 +253,25 @@ export class UnitConverterEngine implements NegateGate {
       toKey: this.toUnitValue.key,
       input: this.inputBuffer.value,
       output: this.outputValue,
+      activeSide: this.activeSideValue,
       suggested: this.buildSuggested()
     };
   }
 
   /**
    * 「约等于」补充结果（移植 UnitConverter::CalculateSuggested）：
-   * 除源/目标单位外逐个换算，按 |log10| 距离排序（贴近当前值数量级的在前），
+   * 以当前活跃输入侧的数值为源（活跃侧决定换算方向），除源/目标单位外逐个换算，
+   * 按 |log10| 距离排序（贴近当前值数量级的在前），
    * 数值按视口量级取 2/1/0 位小数并去尾零，四舍五入为 0 且类别不支持负数时跳过；
    * 趣味（whim）单位单独排序后取第一个追加在末尾。
    */
   private buildSuggested(): UnitSuggestion[] {
-    const value = Number(this.inputBuffer.value);
+    const activeIsTo: boolean = this.activeSideValue === 'to';
+    const sourceUnit: UnitDefinition = activeIsTo ? this.toUnitValue : this.fromUnitValue;
+    const value = Number(activeIsTo ? this.outputValue : this.inputBuffer.value);
     const result: UnitSuggestion[] = [];
     if (isNaN(value) || !isFinite(value)) return result;
-    const fromBase = value * this.fromUnitValue.factor + this.fromUnitValue.offset;
+    const fromBase = value * sourceUnit.factor + sourceUnit.offset;
     const normal: UnitSuggestion[] = [];
     const whimsical: UnitSuggestion[] = [];
     this.categoryValue.units.forEach((u: UnitDefinition) => {
@@ -317,14 +323,25 @@ export class UnitConverterEngine implements NegateGate {
     const found = this.categoryValue.units.find((u) => u.key === key);
     if (!found) return;
     this.fromUnitValue = found;
-    this.convert();
+    // 与 Windows 一致：换单位不改变当前活跃输入侧的数值，只重算另一侧。
+    // 底部激活时 from（上方）是结果侧，改它要反算回上方；否则保持上方、正算下方。
+    this.recalculateFromActiveSide();
   }
 
   selectToUnit(key: string): void {
     const found = this.categoryValue.units.find((u) => u.key === key);
     if (!found) return;
     this.toUnitValue = found;
-    this.convert();
+    this.recalculateFromActiveSide();
+  }
+
+  /** 按活跃输入侧重算：active='to' 时以底部值为源反算，否则以顶部值为源正算 */
+  private recalculateFromActiveSide(): void {
+    if (this.activeSideValue === 'to') {
+      this.convertBack();
+    } else {
+      this.convert();
+    }
   }
 
   pressDigit(digit: string): void {
