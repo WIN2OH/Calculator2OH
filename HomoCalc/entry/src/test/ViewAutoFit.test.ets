@@ -207,6 +207,27 @@ export default function viewAutoFitTest() {
       expect(vp.yMax).assertEqual(10);
     });
 
+    it('shrinks polynomial tail windows to the extrema core', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      // x⁴+x³−2x²−3x+2：默认 ±10 内尾部到 1e4，收缩后应框住内部极值附近
+      const quartic = ViewAutoFit.fit(engine,
+        [curveOf(engine, 'x^4+x^3-2*x^2-3*x+2')]);
+      expect(quartic.xMin >= -2.5 && quartic.xMin <= -1.5).assertTrue();
+      expect(quartic.xMax >= 1.5 && quartic.xMax <= 2.5).assertTrue();
+      expect(quartic.yMax < 20).assertTrue();
+      expect(quartic.yMin > -5).assertTrue();
+
+      // 三次式同样收缩到两个极值附近
+      const cubic = ViewAutoFit.fit(engine, [curveOf(engine, 'x^3-2*x^2-3*x+2')]);
+      expect(cubic.xMin > -3 && cubic.xMax < 4).assertTrue();
+      expect(cubic.yMax < 10).assertTrue();
+
+      // 单极值抛物线保持默认 x 窗口（原版重置视图行为不变）
+      const parabola = ViewAutoFit.fit(engine, [curveOf(engine, 'x^2')]);
+      expect(parabola.xMin).assertEqual(-10);
+      expect(parabola.xMax).assertEqual(10);
+    });
+
     it('unions multiple equations and extends for vertical lines', 0, () => {
       const engine = new FunctionPlotterEngine();
       const vp = ViewAutoFit.fit(engine, [curveOf(engine, 'x^2'), verticalLineOf(100)]);

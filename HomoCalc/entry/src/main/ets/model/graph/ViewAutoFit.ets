@@ -20,6 +20,110 @@ import { FunctionPlotterEngine, Token } from '../FunctionPlotterEngine';
 import { EquationKind, PlottableEquation } from './PlottableEquation';
 import { Viewport } from './Viewport';
 
+/**
+   * 极值核心窗口：当多项式尾部把 y 轴拉到离极值区很远时，
+   * 把 x 轴收缩到内部极值附近，让曲线形状可读。
+   */
+  class CoreFit {
+    xMin: number;
+    xMax: number;
+    ys: number[];
+
+    constructor(xMin: number, xMax: number, ys: number[]) {
+      this.xMin = xMin;
+      this.xMax = xMax;
+      this.ys = ys;
+    }
+  }
+
+  /**
+   * 从默认窗口采样中识别内部极值；若尾部把 y 跨度放大 ≥ CORE_Y_RATIO 倍，
+   * 返回收缩到 [minExtremumX − pad, maxExtremumX + pad] 的重新采样结果。
+   * 抛物线/单调函数只有 0–1 个极值时不收缩，保持原版默认窗口行为。
+   */
+  function extremaCore(engine: FunctionPlotterEngine, tokens: Token[],
+    xMin: number, xMax: number, ys: number[]): CoreFit | null {
+    if (ys.length < 16) {
+      return null;
+    }
+    let lo: number = ys[0];
+    let hi: number = ys[0];
+    for (let i = 1; i < ys.length; i++) {
+      if (ys[i] < lo) {
+        lo = ys[i];
+      }
+      if (ys[i] > hi) {
+        hi = ys[i];
+      }
+    }
+    const fullSpan: number = hi - lo;
+    if (fullSpan < 10) {
+      return null;
+    }
+    const eps: number = Math.max(1e-12, fullSpan * 1e-9);
+    const extremumIndices: number[] = [];
+    let previousDirection: number = 0;
+    for (let i = 1; i < ys.length; i++) {
+      const delta: number = ys[i] - ys[i - 1];
+      if (Math.abs(delta) <= eps) {
+        continue;
+      }
+      const direction: number = delta > 0 ? 1 : -1;
+      if (previousDirection !== 0 && direction !== previousDirection) {
+        extremumIndices.push(i - 1);
+      }
+      previousDirection = direction;
+    }
+    if (extremumIndices.length < ViewAutoFit.CORE_MIN_EXTREMA) {
+      return null;
+    }
+    const step: number = (xMax - xMin) / (ys.length - 1);
+    let coreMinX: number = xMin + extremumIndices[0] * step;
+    let coreMaxX: number = coreMinX;
+    let coreLo: number = ys[extremumIndices[0]];
+    let coreHi: number = coreLo;
+    for (let i = 0; i < extremumIndices.length; i++) {
+      const x: number = xMin + extremumIndices[i] * step;
+      const y: number = ys[extremumIndices[i]];
+      if (x < coreMinX) {
+        coreMinX = x;
+      }
+      if (x > coreMaxX) {
+        coreMaxX = x;
+      }
+      if (y < coreLo) {
+        coreLo = y;
+      }
+      if (y > coreHi) {
+        coreHi = y;
+      }
+    }
+    const coreXSpan: number = coreMaxX - coreMinX;
+    if (coreXSpan <= 0 || coreXSpan >= ViewAutoFit.CORE_MAX_X_RATIO * (xMax - xMin)) {
+      return null;
+    }
+    const coreYSpan: number = coreHi - coreLo;
+    if (fullSpan <= ViewAutoFit.CORE_Y_RATIO * Math.max(1, coreYSpan)) {
+      return null;
+    }
+    const pad: number = Math.max(ViewAutoFit.CORE_PAD_MIN, coreXSpan * ViewAutoFit.CORE_PAD_RATIO);
+    const windowMin: number = Math.max(xMin, coreMinX - pad);
+    const windowMax: number = Math.min(xMax, coreMaxX + pad);
+    if (!(windowMin < windowMax)) {
+      return null;
+    }
+    const resampled: number[] = [];
+    for (let i = 0; i <= ViewAutoFit.SAMPLE_COUNT; i++) {
+      const x: number = windowMin + (windowMax - windowMin) * i / ViewAutoFit.SAMPLE_COUNT;
+      const y: number = engine.evaluateTokensAt(tokens, x);
+      if (!ViewAutoFit.usable(y)) {
+        return null;
+      }
+      resampled.push(y);
+    }
+    return new CoreFit(windowMin, windowMax, resampled);
+  }
+
 /** 单条曲线的拟合结果；useDefaultY 表示 y 轴回退默认窗口 */
 class CurveFit {
   xMin: number;
@@ -61,6 +165,12 @@ export class ViewAutoFit {
   /** 采样得到的范围四周留白比例与下限 */
   static readonly PAD_RATIO: number = 0.1;
   static readonly PAD_MIN: number = 1;
+  /** 极值核心窗口：至少两个内部极值、x 跨度占比上限、y 跨度被尾部放大倍数 */
+  static readonly CORE_MIN_EXTREMA: number = 2;
+  static readonly CORE_MAX_X_RATIO: number = 0.8;
+  static readonly CORE_Y_RATIO: number = 20;
+  static readonly CORE_PAD_RATIO: number = 0.15;
+  static readonly CORE_PAD_MIN: number = 1;
 
   /**
    * 按当前可见且有效的方程自动适配视图。
@@ -253,7 +363,7 @@ export class ViewAutoFit {
     }
 
     // y 轴：在拟合窗口内采样
-    const ys: number[] = [];
+    let ys: number[] = [];
     const diffs: number[] = [];
     let maxJump: number = 0;
     let hasBreak: boolean = false;
@@ -288,6 +398,13 @@ export class ViewAutoFit {
       if (median > 0 && maxJump > ViewAutoFit.JUMP_RATIO * median) {
         return new CurveFit(xMin, xMax, NaN, NaN, true);
       }
+    }
+    // 多项式尾部把 y 轴拉得过大时，收缩到内部极值附近的可读窗口
+    const core: CoreFit | null = extremaCore(engine, tokens, xMin, xMax, ys);
+    if (core !== null) {
+      xMin = core.xMin;
+      xMax = core.xMax;
+      ys = core.ys;
     }
 
     let lo: number = ys[0];
@@ -336,8 +453,8 @@ export class ViewAutoFit {
     return [a, b];
   }
 
-  /** 采样值可用：有限且未爆炸 */
-  private static usable(y: number): boolean {
+  /** 采样值可用：有限且未爆炸（模块级 extremaCore 也会调用） */
+  static usable(y: number): boolean {
     return isFinite(y) && !isNaN(y) && Math.abs(y) <= ViewAutoFit.SAMPLE_Y_CAP;
   }
 
