@@ -13,6 +13,7 @@ import { SymbolicAnalysisProvider } from '../model/cas/SymbolicAnalysisProvider'
 import { presentAnalysis, presentAnalysisError, presentTooComplexNotice } from './AnalysisPresenter';
 import { initializeInputMode, markTouchInput, shouldPersistRowActions } from '../utils/InputMode';
 import { EQUATION_COLORS, EquationItem, MAX_EQUATIONS } from './graph/EquationModel';
+import { GraphSession } from './graph/GraphSession';
 import { EquationRow } from './graph/EquationRow';
 import { GraphSettingsPanel } from './graph/GraphSettingsPanel';
 import { AnalysisPanel } from './graph/AnalysisPanel';
@@ -79,6 +80,8 @@ export struct GraphingView {
   @State matchAppTheme: boolean = false;
   private nextId: number = 1;
   private engine: FunctionPlotterEngine = new FunctionPlotterEngine();
+  /** 会话状态由 Index 持有：切换模式后回来恢复方程与视口（仅内存，不落盘） */
+  session: GraphSession = new GraphSession();
   private graphRenderer: GraphRenderer = new GraphRenderer(this.engine);
   private canvasContext: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private canvasWidth: number = 0;
@@ -105,9 +108,11 @@ export struct GraphingView {
   private panLastOffsetY: number = 0;
 
   aboutToAppear(): void {
-    // 初始一行：供输入
-    this.addEquation('');
-    this.activeEquationId = this.equations[0].id;
+    if (!this.restoreSession()) {
+      // 初始一行：供输入
+      this.addEquation('');
+      this.activeEquationId = this.equations[0].id;
+    }
     // 先按安全策略常驻，查询到鼠标后（且未发生过触摸）再恢复 hover
     this.persistentRowActions = shouldPersistRowActions();
     initializeInputMode().then(() => {
@@ -116,11 +121,47 @@ export struct GraphingView {
   }
 
   aboutToDisappear(): void {
+    // 先把当前绘图会话写回 Index，切换模式再回来时恢复
+    this.syncSession();
     // 清理高精度重绘定时器，避免组件销毁后回调访问失效的画布
     if (this.idleRedrawTimer >= 0) {
       clearTimeout(this.idleRedrawTimer);
       this.idleRedrawTimer = -1;
     }
+  }
+
+  /** 从 Index 持有的会话恢复方程/视口/绘图选项；首次进入返回 false */
+  private restoreSession(): boolean {
+    if (!this.session.initialized || this.session.equations.length === 0) return false;
+    this.equations = this.session.equations;
+    let maxId: number = 0;
+    for (const item of this.equations) {
+      if (item.id > maxId) maxId = item.id;
+      this.reparseEquation(item);
+    }
+    this.nextId = Math.max(this.session.nextId, maxId + 1);
+    const savedActive: EquationItem | undefined =
+      this.equations.find((item: EquationItem) => item.id === this.session.activeEquationId);
+    this.activeEquationId = savedActive !== undefined ? savedActive.id : this.equations[0].id;
+    this.viewport = this.session.viewport;
+    this.trigUnit = this.session.trigUnit;
+    this.lineWidth = this.session.lineWidth;
+    this.matchAppTheme = this.session.matchAppTheme;
+    this.autoFitView = this.session.autoFitView;
+    return true;
+  }
+
+  /** 把当前的绘图会话写回 Index（只存内存，不做 Preferences 持久化） */
+  private syncSession(): void {
+    this.session.equations = this.equations;
+    this.session.nextId = this.nextId;
+    this.session.activeEquationId = this.activeEquationId;
+    this.session.viewport = this.viewport;
+    this.session.trigUnit = this.trigUnit;
+    this.session.lineWidth = this.lineWidth;
+    this.session.matchAppTheme = this.matchAppTheme;
+    this.session.autoFitView = this.autoFitView;
+    this.session.initialized = true;
   }
 
   // ============ 方程列表管理 ============

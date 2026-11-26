@@ -42,6 +42,7 @@ import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { AppSettingsData, SavedPage } from './AppPreferences';
 import { UiStateStore } from './shell/UiStateStore';
 import { WindowTopMostController } from './WindowTopMostController';
+import { GraphSession } from './graph/GraphSession';
 
 @Entry
 @Component
@@ -79,6 +80,8 @@ struct Index {
   private unitController: UnitModeController = new UnitModeController();
   private dateController: DateModeController = new DateModeController();
   private currencyController: CurrencyModeController = new CurrencyModeController();
+  /** 绘图会话（仅内存）：切换模式后保留已输入的方程与视口 */
+  private graphSession: GraphSession = new GraphSession();
   private uiStateStore: UiStateStore = new UiStateStore();
   /** 快捷键落点表：路由（model/modes/ShortcutRouter）只调用这些闭包 */
   private shortcutTargets: ShortcutTargets = new ShortcutTargets();
@@ -306,7 +309,7 @@ struct Index {
           })
           .layoutWeight(1)
         } else if (this.currentMode === MODE_GRAPHING) {
-        GraphingView({ isDocked: this.isDocked, viewMode: this.graphViewMode, appTheme: this.appTheme, onToggleViewMode: (mode: string) => { this.graphViewMode = mode; }, zoomRequest: this.graphZoomRequest })
+        GraphingView({ isDocked: this.isDocked, viewMode: this.graphViewMode, appTheme: this.appTheme, session: this.graphSession, onToggleViewMode: (mode: string) => { this.graphViewMode = mode; }, zoomRequest: this.graphZoomRequest })
           .layoutWeight(1)
       } else if (this.currentMode === MODE_CURRENCY) {
         CurrencyPane({

@@ -93,6 +93,10 @@ Two-layer architecture:
   interface. Equation kinds are explicit constants (`EquationKind.Curve/VerticalLine/…`) — never
   infer curve type from NaN sentinels. They are class static members rather than a TS `enum`
   because the Node test harness runs in strip-only mode, which cannot compile enums.
+  The graphing session (equations, active row, viewport, angle unit, line width, auto-fit)
+  lives in `pages/graph/GraphSession.ets`, owned by `Index`; `GraphingView` writes it back in
+  `aboutToDisappear` and restores it in `aboutToAppear`, so leaving the mode and coming back keeps
+  the entered functions. It is memory-only — do not persist it to Preferences.
   The analysis panel, the trig/inequality/function flyouts and the drawing-options panel live in
   `pages/graph/` (`AnalysisPanel.ets`, `GraphCategoryMenu.ets`, `GraphSettingsPanel.ets`). The
   settings panel owns its four range inputs (they need `$$` two-way bindings in the same component),
@@ -517,7 +521,9 @@ The original Windows Calculator directory previously contained its own nested `.
    restores the converter category and the currency pair; calculator/graphing history and memory are
    intentionally reset after a restart. Page restore is already done in
    `Index.ets` restoreLastPage/persistUiState — do **not** persist calculator or graphing session
-   state without an explicit product decision.
+   state without an explicit product decision. Mode switching is different from restart: the
+   calculator controllers and `GraphSession` are owned by `Index` for the lifetime of the page, so
+   switching modes keeps inputs; they are never written to Preferences.
 6. CI: lint + build + hypium test job; validation is currently manual per agent session.
 7. Graphing parity extras: point tracing, inequality shading polish, shared line styles.
 
