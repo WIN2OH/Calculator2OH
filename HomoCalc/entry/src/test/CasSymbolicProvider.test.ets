@@ -120,5 +120,17 @@ export default function casSymbolicProviderTest() {
       const quotient = provider.analyze('cos(x) / x', new AnalysisOptions());
       expect(quotient.parity).assertEqual(PARITY_ODD);
     });
+    it('writes exact radical endpoints for rational-function ranges', 0, () => {
+      // (x²+1)/(x−1) 的临界点为 1±√2，极值 2±2√2 —— 值域端点应用根式排版
+      const data = provider.analyze('(x^2+1)/(x-1)', new AnalysisOptions());
+      expect(data.overrides === null ? '' : data.overrides.range)
+        .assertEqual('y ∈ (−∞, 2 - 2√2] ∪ [2 + 2√2, ∞)');
+      expect(data.range === null ? false : data.range.contains(5)).assertTrue();
+      expect(data.range === null ? true : data.range.contains(0)).assertFalse();
+
+      // 临界值为有理数（判别式为完全平方）时不强行加根式文本
+      const rational = provider.analyze('x/(x^2+1)', new AnalysisOptions());
+      expect(rational.overrides === null ? '' : rational.overrides.range).assertEqual('');
+    });
   });
 }

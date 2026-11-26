@@ -313,8 +313,7 @@ function absRangeOf(set: IntervalSet): IntervalSet {
 }
 
 /** exp 在区间集合上的值域 */
-function expRangeOf(set: IntervalSet): IntervalSet {
-  const intervals: Interval[] = set.getIntervals();
+function expRangeOf(set: IntervalSet): IntervalSet {  const intervals: Interval[] = set.getIntervals();
   let result: IntervalSet = IntervalSet.empty();
   for (let i = 0; i < intervals.length; i++) {
     const iv: Interval = intervals[i];
@@ -343,6 +342,142 @@ function expRangeOf(set: IntervalSet): IntervalSet {
     ]));
   }
   return result;
+}
+
+/** 反三角外层的值域结果：set 供数值排版，text 为可精确写出的 π 文本（否则空串） */
+export class InverseTrigRange {
+  readonly set: IntervalSet;
+  readonly text: string;
+
+  constructor(set: IntervalSet, text: string) {
+    this.set = set;
+    this.text = text;
+  }
+}
+
+/** π 倍数文本：±π、±π/2、±3π/4 …（区间文本用 ASCII 负号） */
+function piFractionText(value: number): string | null {
+  if (!isFinite(value)) {
+    return null;
+  }
+  if (Math.abs(value) <= 1e-12) {
+    return '0';
+  }
+  const ratio: number = value / Math.PI;
+  for (let denominator = 1; denominator <= 12; denominator++) {
+    const numerator: number = Math.round(ratio * denominator);
+    if (Math.abs(ratio - numerator / denominator) <= 1e-9) {
+      if (numerator === 0) {
+        return '0';
+      }
+      const sign: string = numerator < 0 ? '-' : '';
+      const magnitude: number = Math.abs(numerator);
+      const head: string = magnitude === 1 ? 'π' : magnitude.toString() + 'π';
+      return sign + (denominator === 1 ? head : head + '/' + denominator.toString());
+    }
+  }
+  return null;
+}
+
+/** 区间集合 → 精确 π 文本；任一端点不是 π 分数时返回空串 */
+function piRangeText(set: IntervalSet): string {
+  const intervals: Interval[] = set.getIntervals();
+  if (intervals.length === 0) {
+    return 'y ∈ ∅';
+  }
+  const parts: string[] = [];
+  for (let i = 0; i < intervals.length; i++) {
+    const iv: Interval = intervals[i];
+    if (!isFinite(iv.low) || !isFinite(iv.high)) {
+      return '';
+    }
+    const lowText: string | null = piFractionText(iv.low);
+    const highText: string | null = piFractionText(iv.high);
+    if (lowText === null || highText === null) {
+      return '';
+    }
+    if (iv.isPoint()) {
+      parts.push('{' + lowText + '}');
+      continue;
+    }
+    parts.push((iv.lowClosed ? '[' : '(') + lowText + ', ' + highText
+      + (iv.highClosed ? ']' : ')'));
+  }
+  return 'y ∈ ' + parts.join(' ∪ ');
+}
+
+/** atan 在区间集合上的值域：单调递增，±∞ 映射到 ∓π/2（开） */
+function atanRangeOf(set: IntervalSet): IntervalSet {
+  const intervals: Interval[] = set.getIntervals();
+  let result: IntervalSet = IntervalSet.empty();
+  for (let i = 0; i < intervals.length; i++) {
+    const iv: Interval = intervals[i];
+    const low: number = iv.low === Number.NEGATIVE_INFINITY ? -HALF_PI : Math.atan(iv.low);
+    const high: number = iv.high === Number.POSITIVE_INFINITY ? HALF_PI : Math.atan(iv.high);
+    const lowClosed: boolean = iv.low !== Number.NEGATIVE_INFINITY && iv.lowClosed;
+    const highClosed: boolean = iv.high !== Number.POSITIVE_INFINITY && iv.highClosed;
+    result = result.union(new IntervalSet([new Interval(low, high, lowClosed, highClosed)]));
+  }
+  return result;
+}
+
+/** asin 在区间集合上的值域：先与 [-1, 1] 求交，再单调递增映射 */
+function asinRangeOf(set: IntervalSet): IntervalSet {
+  const restricted: IntervalSet = set.intersect(IntervalSet.closed(-1, 1));
+  const intervals: Interval[] = restricted.getIntervals();
+  let result: IntervalSet = IntervalSet.empty();
+  for (let i = 0; i < intervals.length; i++) {
+    const current: Interval = intervals[i];
+    result = result.union(new IntervalSet([new Interval(Math.asin(current.low),
+      Math.asin(current.high), current.lowClosed, current.highClosed)]));
+  }
+  return result;
+}
+
+/** acos 在区间集合上的值域：先与 [-1, 1] 求交，再单调递减映射（端点互换） */
+function acosRangeOf(set: IntervalSet): IntervalSet {
+  const restricted: IntervalSet = set.intersect(IntervalSet.closed(-1, 1));
+  const intervals: Interval[] = restricted.getIntervals();
+  let result: IntervalSet = IntervalSet.empty();
+  for (let i = 0; i < intervals.length; i++) {
+    const current: Interval = intervals[i];
+    result = result.union(new IntervalSet([new Interval(Math.acos(current.high),
+      Math.acos(current.low), current.highClosed, current.lowClosed)]));
+  }
+  return result;
+}
+
+/**
+ * 反三角外层 atan/asin/acos 的精确值域（含 π 文本）。
+ * 内层值域不可证明时返回 null。
+ */
+export function composeInverseTrigRange(node: ExprNode): InverseTrigRange | null {
+  if (!(node instanceof FunctionNode)) {
+    return null;
+  }
+  const name: string = node.name;
+  if (name !== 'atan' && name !== 'asin' && name !== 'acos') {
+    return null;
+  }
+  const inner: IntervalSet | null = innerRangeOf(node.argument);
+  if (inner === null || inner.isEmpty()) {
+    return null;
+  }
+  let set: IntervalSet;
+  if (name === 'atan') {
+    set = atanRangeOf(inner);
+  } else if (name === 'asin') {
+    set = asinRangeOf(inner);
+    if (set.isEmpty()) {
+      return null;
+    }
+  } else {
+    set = acosRangeOf(inner);
+    if (set.isEmpty()) {
+      return null;
+    }
+  }
+  return new InverseTrigRange(set, piRangeText(set));
 }
 
 /**

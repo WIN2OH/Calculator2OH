@@ -19,7 +19,7 @@ import { Polynomial } from './Polynomial';
 import { RationalFunction } from './RationalFunction';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { analyzeDomainDetailed, DomainAnalysisResult } from './DomainAnalysis';
-import { composeCompositeRange, composeExponentialRange, innerRangeOf } from './CompositeRangeAnalysis';
+import { composeCompositeRange, composeExponentialRange, composeInverseTrigRange, innerRangeOf, InverseTrigRange } from './CompositeRangeAnalysis';
 import { analyzeCompositeTrigFamilies, CompositeTrigFamiliesResult } from './CompositeTrigFamilies';
 import { analyzeScaledTrig } from './TrigTransformAnalysis';
 import { analyzeAbsTrig } from './AbsTrigAnalysis';
@@ -60,13 +60,16 @@ function applyLimitHorizontalAsymptotes(node: ExprNode, data: GraphAnalysisData)
   data.horizontalAsymptotes = horizontal;
 }
 
-/** ln/log 的定义域 (0, ∞)、sqrt 的 [0, ∞)；其它外层返回 null */
+/** ln/log 的定义域 (0, ∞)、sqrt 的 [0, ∞)、asin/acos 的 [-1, 1]；其它外层返回 null */
 function outerDomainOf(name: string): IntervalSet | null {
   if (name === 'ln' || name === 'log') {
     return new IntervalSet([new Interval(0, Number.POSITIVE_INFINITY, false, false)]);
   }
   if (name === 'sqrt') {
     return new IntervalSet([new Interval(0, Number.POSITIVE_INFINITY, true, false)]);
+  }
+  if (name === 'asin' || name === 'acos') {
+    return IntervalSet.closed(-1, 1);
   }
   return null;
 }
@@ -180,6 +183,10 @@ export function enrichFallbackAnalysis(node: ExprNode | null, data: GraphAnalysi
       // （sin(x)·cos(x) → sin(2x)/2）：合振幅与合相位都是闭式，直接给出周期族
       const combined: GraphAnalysisData | null = analyzeTrigCombination(node);
       if (combined !== null) {
+        // |常数项| < 振幅时零点不再落在 π 的分数上：保留数值采样结果
+        if (combined.overrides !== null && combined.overrides.xIntercepts === null) {
+          combined.xIntercepts = data.xIntercepts;
+        }
         return combined;
       }
     }
@@ -202,6 +209,18 @@ export function enrichFallbackAnalysis(node: ExprNode | null, data: GraphAnalysi
     const composedRange: IntervalSet | null = composeCompositeRange(node);
     if (composedRange !== null) {
       data.range = composedRange;
+    }
+    // 反三角外层（atan/asin/acos）：按单调映射合成值域，π 分数端点给出精确文本
+    // （atan(x^2) → [0, π/2)，asin(x^2) → [0, π/2]）
+    const inverseRange: InverseTrigRange | null = composeInverseTrigRange(node);
+    if (inverseRange !== null) {
+      data.range = inverseRange.set;
+      if (inverseRange.text.length > 0) {
+        if (data.overrides === null) {
+          data.overrides = new AnalysisTextOverrides();
+        }
+        data.overrides.range = inverseRange.text;
+      }
     }
     // 指数形态（exp(u)、b^u 的非仿射指数如 e^(x^2)、e^(−x^2)）：定义域恒为 ℝ，
     // 值域由内层精确值域映射；零点不存在。单调/极值仍保留采样结果。
@@ -256,6 +275,13 @@ export function enrichFallbackAnalysis(node: ExprNode | null, data: GraphAnalysi
         data.maxima = composite.maxima;
         data.monotone = composite.monotone;
         data.monotoneStatus = composite.monotoneStatus;
+        // 复合函数拐点：二阶导变号点（比数值 provider 的二阶差分更准）
+        if (composite.inflectionsComputed) {
+          data.inflections = composite.inflections;
+          if (data.overrides !== null) {
+            data.overrides.inflections = null;
+          }
+        }
       }
     } else {
       data.tooComplex |= FEATURE_MINIMA | FEATURE_MAXIMA | FEATURE_MONOTONE;

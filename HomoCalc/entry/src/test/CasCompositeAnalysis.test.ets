@@ -56,6 +56,32 @@ export default function casCompositeAnalysisTest() {
       }
     });
 
+    it('locates composite inflections from the second derivative', 0, () => {
+      // sin(sin(x)) 的拐点满足 f''=0，可证明只有 x = kπ：二阶导二分应给出这些根，
+      // 而不是数值采样在窗口里的任意代表点
+      const result: CompositeAnalysisResult | null = analyzeComposite(parse('sin(sin(x))'),
+        new AnalysisOptions());
+      expect(result === null).assertFalse();
+      if (result === null) {
+        return;
+      }
+      expect(result.inflectionsComputed).assertTrue();
+      expect(result.inflections.length > 0).assertTrue();
+      for (let i = 0; i < result.inflections.length; i++) {
+        expect(closeTo(Math.sin(result.inflections[i].x), 0, 1e-5)).assertTrue();
+        expect(closeTo(result.inflections[i].y, 0, 1e-5)).assertTrue();
+      }
+
+      // sin(tan(x)) 的拐点不是 π 分数（tan(u)=2u 型），但二阶导仍能给出精确数值根
+      const nested: CompositeAnalysisResult | null = analyzeComposite(parse('sin(tan(x))'),
+        new AnalysisOptions());
+      expect(nested === null).assertFalse();
+      if (nested !== null) {
+        expect(nested.inflectionsComputed).assertTrue();
+        expect(nested.inflections.length > 0).assertTrue();
+      }
+    });
+
     it('returns null when no uniform derivative exists', 0, () => {
       expect(analyzeComposite(parse('floor(x)'), new AnalysisOptions()) === null).assertTrue();
     });

@@ -16,6 +16,7 @@ import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { RationalFunction } from './RationalFunction';
 import { Interval, IntervalSet } from './IntervalSet';
 import { limitOfRationalAtInfinity, LimitValue, LIMIT_FINITE, LIMIT_POSITIVE_INFINITY, LIMIT_NEGATIVE_INFINITY } from './Limit';
+import { formatApproximate } from './Format';
 import {
   AnalysisPoint,
   MonotoneIntervalData,
@@ -63,7 +64,314 @@ export class DerivativeAnalysisResult {
   monotone: MonotoneIntervalData[] = [];
   /** 值域：由各单调支的端点极限取并 */
   range: IntervalSet | null = null;
+  /** 值域的精确文本（端点含二次根式时非空；否则空串，由页面按数值排版） */
+  rangeText: string = '';
   monotoneStatus: string = MONOTONE_STATUS_OK;
+}
+
+/** 临界点处值域的精确表达：数值 + 排版文本 */
+class ExactEndpoint {
+  readonly value: number;
+  readonly text: string;
+
+  constructor(value: number, text: string) {
+    this.value = value;
+    this.text = text;
+  }
+}
+
+/** α + β√D 形式的代数数（有理函数在二次临界点处的取值） */
+class QuadraticValue {
+  readonly rational: Rational;
+  readonly radical: Rational;
+
+  constructor(rational: Rational, radical: Rational) {
+    this.rational = rational;
+    this.radical = radical;
+  }
+}
+
+/** (α + β√D)·(u + w√D)，其中 D 为判别式 */
+function quadraticMultiply(value: QuadraticValue, u: Rational, w: Rational,
+  discriminant: Rational): QuadraticValue {
+  return new QuadraticValue(
+    value.rational.multiply(u).add(value.radical.multiply(w).multiply(discriminant)),
+    value.rational.multiply(w).add(value.radical.multiply(u)));
+}
+
+/** 多项式在 u + w√D 处的值（Horner） */
+function polynomialAtQuadratic(polynomial: Polynomial, u: Rational, w: Rational,
+  discriminant: Rational): QuadraticValue {
+  let value: QuadraticValue = new QuadraticValue(Rational.zero(), Rational.zero());
+  for (let index = polynomial.degree(); index >= 0; index--) {
+    value = quadraticMultiply(value, u, w, discriminant);
+    value = new QuadraticValue(value.rational.add(polynomial.coefficient(index)),
+      value.radical);
+  }
+  return value;
+}
+
+/** (α₁ + β₁√D)/(α₂ + β₂√D)：分母有理化 */
+function divideQuadratic(numerator: QuadraticValue, denominator: QuadraticValue,
+  discriminant: Rational): QuadraticValue | null {
+  const norm: Rational = denominator.rational.multiply(denominator.rational)
+    .subtract(denominator.radical.multiply(denominator.radical).multiply(discriminant));
+  if (norm.isZero()) {
+    return null;
+  }
+  const rational: Rational = numerator.rational.multiply(denominator.rational)
+    .subtract(numerator.radical.multiply(denominator.radical).multiply(discriminant))
+    .divide(norm);
+  const radical: Rational = numerator.radical.multiply(denominator.rational)
+    .subtract(numerator.rational.multiply(denominator.radical)).divide(norm);
+  return new QuadraticValue(rational, radical);
+}
+
+function gcdNumber(left: number, right: number): number {
+  let a: number = Math.abs(left);
+  let b: number = Math.abs(right);
+  while (b !== 0) {
+    const remainder: number = a % b;
+    a = b;
+    b = remainder;
+  }
+  return a === 0 ? 1 : a;
+}
+
+/** 平方因子分解：value = square² · residual（value ≤ 1e9） */
+function squareSplitNumber(value: number): SquareSplitNumber {
+  let square: number = 1;
+  let residual: number = value;
+  for (let factor = 2; factor * factor <= residual; factor++) {
+    while (residual % (factor * factor) === 0) {
+      residual /= factor * factor;
+      square *= factor;
+    }
+  }
+  return new SquareSplitNumber(square, residual);
+}
+
+class SquareSplitNumber {
+  readonly square: number;
+  readonly residual: number;
+
+  constructor(square: number, residual: number) {
+    this.square = square;
+    this.residual = residual;
+  }
+}
+
+/** 两个无平方因子数的乘积再做平方因子分解（试除各自到 √value） */
+function mergeSquareSplit(left: number, right: number): SquareSplitNumber {
+  const primes: number[] = [];
+  const exponents: number[] = [];
+  appendPrimeExponents(left, primes, exponents);
+  appendPrimeExponents(right, primes, exponents);
+  let square: number = 1;
+  let residual: number = 1;
+  for (let i = 0; i < primes.length; i++) {
+    const half: number = Math.floor(exponents[i] / 2);
+    for (let j = 0; j < half; j++) {
+      square *= primes[i];
+    }
+    if (exponents[i] % 2 === 1) {
+      residual *= primes[i];
+    }
+  }
+  return new SquareSplitNumber(square, residual);
+}
+
+function appendPrimeExponents(value: number, primes: number[], exponents: number[]): void {
+  let remaining: number = value;
+  for (let factor = 2; factor * factor <= remaining; factor++) {
+    if (remaining % factor !== 0) {
+      continue;
+    }
+    let count: number = 0;
+    while (remaining % factor === 0) {
+      remaining /= factor;
+      count++;
+    }
+    const index: number = primes.indexOf(factor);
+    if (index < 0) {
+      primes.push(factor);
+      exponents.push(count);
+    } else {
+      exponents[index] += count;
+    }
+  }
+  if (remaining > 1) {
+    const index: number = primes.indexOf(remaining);
+    if (index < 0) {
+      primes.push(remaining);
+      exponents.push(1);
+    } else {
+      exponents[index] += 1;
+    }
+  }
+}
+
+/** 系数·√r 的文本（系数为正）；r = 1 时退化为有理数文本 */
+function radicalTermText(coefficient: Rational, radicand: number): string {
+  const numerator: number = Number(coefficient.numerator);
+  const denominator: number = Number(coefficient.denominator);
+  if (!isFinite(numerator) || !isFinite(denominator)
+    || numerator > 1e12 || denominator > 1e12) {
+    return '';
+  }
+  if (radicand === 1) {
+    return formatApproximate(numerator / denominator);
+  }
+  const head: string = (numerator === 1 ? '' : numerator.toString())
+    + '√' + radicand.toString();
+  return denominator === 1 ? head : head + '/' + denominator.toString();
+}
+
+/** α + β√D 的精确文本；无法化简时返回 null（调用方使用数值排版） */
+function formatQuadraticValue(value: QuadraticValue,
+  discriminant: Rational): string | null {
+  if (discriminant.isNegative() || discriminant.isZero()) {
+    return null;
+  }
+  const numerator: number = Number(discriminant.numerator);
+  const denominator: number = Number(discriminant.denominator);
+  if (!isFinite(numerator) || !isFinite(denominator)
+    || numerator <= 0 || denominator <= 0
+    || numerator > 1e9 || denominator > 1e9) {
+    return null;
+  }
+  const numeratorSplit: SquareSplitNumber = squareSplitNumber(numerator);
+  const denominatorSplit: SquareSplitNumber = squareSplitNumber(denominator);
+  // √(p/q) = (sp·√rp)/(sq·√rq) = sp/(sq·rq) · √(rp·rq) = sp·st/(sq·rq) · √rt
+  const residualSplit: SquareSplitNumber =
+    mergeSquareSplit(numeratorSplit.residual, denominatorSplit.residual);
+  const coefficient: Rational = value.radical
+    .multiply(new Rational(BigInt(numeratorSplit.square * residualSplit.square)))
+    .divide(new Rational(BigInt(denominatorSplit.square * denominatorSplit.residual)));
+  const radicand: number = residualSplit.residual;
+  if (coefficient.isZero()) {
+    return formatApproximate(value.rational.toNumber());
+  }
+  const radicalText: string = radicalTermText(coefficient.abs(), radicand);
+  if (radicalText.length === 0) {
+    return null;
+  }
+  if (value.rational.isZero()) {
+    return (coefficient.isNegative() ? '-' : '') + radicalText;
+  }
+  const rationalText: string = formatApproximate(value.rational.toNumber());
+  return rationalText + (coefficient.isNegative() ? ' - ' : ' + ') + radicalText;
+}
+
+/**
+ * 一阶导数分子为二次多项式时，临界点 x = u ± v√D 处的精确值。
+ * 只有含根式的端点会被 buildExactRangeText 使用。
+ */
+function quadraticExactEndpoints(fn: RationalFunction, firstNumerator: Polynomial,
+  criticalPoints: number[]): ExactEndpoint[] {
+  if (firstNumerator.degree() !== 2) {
+    return [];
+  }
+  const quadratic: Rational = firstNumerator.coefficient(2);
+  if (quadratic.isZero()) {
+    return [];
+  }
+  const linear: Rational = firstNumerator.coefficient(1);
+  const constant: Rational = firstNumerator.coefficient(0);
+  const discriminant: Rational = linear.multiply(linear)
+    .subtract(new Rational(4n).multiply(quadratic).multiply(constant));
+  if (discriminant.isNegative() || discriminant.isZero()) {
+    return [];
+  }
+  const twoA: Rational = new Rational(2n).multiply(quadratic);
+  const u: Rational = linear.negate().divide(twoA);
+  const v: Rational = Rational.one().divide(twoA);
+  const uValue: number = u.toNumber();
+  const vValue: number = v.toNumber();
+  const rootValue: number = Math.sqrt(discriminant.toNumber());
+  const plusRoot: number = uValue + vValue * rootValue;
+  const minusRoot: number = uValue - vValue * rootValue;
+
+  const endpoints: ExactEndpoint[] = [];
+  for (let i = 0; i < criticalPoints.length; i++) {
+    const x: number = criticalPoints[i];
+    const w: Rational = Math.abs(x - plusRoot) <= Math.abs(x - minusRoot) ? v : v.negate();
+    const numeratorValue: QuadraticValue = polynomialAtQuadratic(fn.numerator,
+      u, w, discriminant);
+    const denominatorValue: QuadraticValue = polynomialAtQuadratic(fn.denominator,
+      u, w, discriminant);
+    const result: QuadraticValue | null = divideQuadratic(numeratorValue, denominatorValue,
+      discriminant);
+    if (result === null) {
+      continue;
+    }
+    const text: string | null = formatQuadraticValue(result, discriminant);
+    if (text === null) {
+      continue;
+    }
+    const numeric: number | null = evaluateFunction(fn, x);
+    if (numeric === null) {
+      continue;
+    }
+    endpoints.push(new ExactEndpoint(numeric, text));
+  }
+  return endpoints;
+}
+
+/** 区间端点 → 精确文本（匹配不到时用 6 位有效数字） */
+function endpointTextOf(value: number, endpoints: ExactEndpoint[]): string {
+  const scale: number = Math.max(1, Math.abs(value));
+  for (let i = 0; i < endpoints.length; i++) {
+    if (Math.abs(endpoints[i].value - value) <= 1e-6 * scale) {
+      return endpoints[i].text;
+    }
+  }
+  return formatApproximate(value);
+}
+
+/**
+ * 值域的精确文本：端点含根式时按页面版式拼出（半直线用不等式）；
+ * 没有任何根式端点时返回空串，让页面继续使用数值排版。
+ */
+function buildExactRangeText(range: IntervalSet | null,
+  endpoints: ExactEndpoint[]): string {
+  if (range === null || endpoints.length === 0) {
+    return '';
+  }
+  const intervals: Interval[] = range.getIntervals();
+  const parts: string[] = [];
+  let usedRadical: boolean = false;
+  for (let i = 0; i < intervals.length; i++) {
+    const iv: Interval = intervals[i];
+    const lowText: string = iv.low === Number.NEGATIVE_INFINITY ? '−∞'
+      : endpointTextOf(iv.low, endpoints);
+    const highText: string = iv.high === Number.POSITIVE_INFINITY ? '∞'
+      : endpointTextOf(iv.high, endpoints);
+    if (lowText.indexOf('√') >= 0 || highText.indexOf('√') >= 0) {
+      usedRadical = true;
+    }
+    if (iv.isPoint()) {
+      parts.push('{' + lowText + '}');
+      continue;
+    }
+    parts.push((iv.lowClosed ? '[' : '(') + lowText + ', ' + highText
+      + (iv.highClosed ? ']' : ')'));
+  }
+  if (!usedRadical) {
+    return '';
+  }
+  if (intervals.length === 1 && !intervals[0].isPoint()) {
+    const single: Interval = intervals[0];
+    if (single.low === Number.NEGATIVE_INFINITY) {
+      const highText: string = endpointTextOf(single.high, endpoints);
+      return 'y ' + (single.highClosed ? '≤' : '<') + ' ' + highText;
+    }
+    if (single.high === Number.POSITIVE_INFINITY) {
+      const lowText: string = endpointTextOf(single.low, endpoints);
+      return 'y ' + (single.lowClosed ? '≥' : '>') + ' ' + lowText;
+    }
+  }
+  return 'y ∈ ' + parts.join(' ∪ ');
 }
 
 function uniqueSorted(values: number[]): number[] {
@@ -317,6 +625,9 @@ export function analyzeDerivative(fn: RationalFunction): DerivativeAnalysisResul
     }
   }
   const boundaries: number[] = uniqueSorted(domainPoints.concat(criticalPoints));
+  // 二次临界点处的精确值（端点含根式时用于值域文本）
+  const exactEndpoints: ExactEndpoint[] = quadraticExactEndpoints(fn, firstNumerator,
+    criticalPoints);
 
   const result: DerivativeAnalysisResult = new DerivativeAnalysisResult();
   const derivativeIsZero: boolean = firstNumerator.isZero();
@@ -406,6 +717,7 @@ export function analyzeDerivative(fn: RationalFunction): DerivativeAnalysisResul
     segments.push(new MonotoneSegment(low, high, direction, sample));
   }
   result.range = buildRange(fn, segments, criticalPoints, domainPoints);
+  result.rangeText = buildExactRangeText(result.range, exactEndpoints);
   const merged: MonotoneSegment[] = mergeMonotone(segments, domainPoints);
   for (let i = 0; i < merged.length && i < MAX_MONOTONE_INTERVALS; i++) {
     result.monotone.push(new MonotoneIntervalData(merged[i].low, merged[i].high, merged[i].direction));

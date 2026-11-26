@@ -148,7 +148,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 48 suites, 504 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 48 suites, 508 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic
@@ -186,7 +186,13 @@ outer sin/cos/tan/cot/abs/exp range over the inner exact range (`sin(tan(x))` �
 and `CompositeTrigFamilies` gives arctan-family monotone/zero/extremum rows for `sin/cos/tan/cot`
 over `tan(x)` (e.g. monotone `(arctan(π(4m₁ − 1)/2) + πn₁, arctan(π(4m₁ + 1)/2) + πn₁), m₁, n₁ ∈ ℤ`,
 zeros `x = arctan(πm₁) + πn₁, m₁, n₁ ∈ ℤ`, extrema with y = ±1) and inherits the monotone rows for
-bounded inners (`sin(sin(x))`); inflections of such composites are still sampled. In radians
+bounded inners (`sin(sin(x))`); inflections of such composites have no closed form (e.g. `sin(tan(x))`
+solves `tan u = 2u`), so `CompositeAnalysis` recomputes them from the symbolic second derivative with
+grid sign-change isolation and bisection — `sin(sin(x))` now lists the exact lattice `x = kπ` (y = 0)
+instead of `±100`-window difference noise. `CompositeRangeAnalysis` also composes the inverse-trig
+outers (`atan(x²)` → `y ∈ [0, π/2)`, `atan(x²+1)` → `y ∈ [π/4, π/2)`, `asin(x²)`/`acos(x²)` →
+`[0, π/2]`), restricting the inner range to `[-1, 1]` for `asin/acos` so `asin(x²+2)` reports the
+empty domain/range. In radians
 `FallbackEnrichment` also covers outer linear transforms of an analyzable trig node
 (`2·sin(x)`, `−sin(x)`, `sin(x)/2`, `sin(x) + 1`, `2·sin(x) + 3`): period/zero families are
 inherited, y values are mapped by `sign·|A|·y + c`, and a tangent zero (`|c| = |A|`) becomes a
@@ -201,14 +207,24 @@ an exact rational square root (`3sin(x)+4cos(x)` → 5, `sin(x)+cos(x)` → √2
 `(π(4n₁ + 1)/2 − arctan(3/2), √13)`); frequency scaling (`sin(2x)+cos(2x)` → period π, zeros
 `π(4n₁ − 1)/8`, `sin(2x)+2cos(2x)` → `πn₁/2 − arctan(2)/2`) and the product identity
 `sin(kx)·cos(kx) = sin(2kx)/2` (`sin(x)·cos(x)` → `y ∈ [-0.5, 0.5]`, period π, including radical
-coefficients such as `√2·sin(x)·cos(x)` → `y ∈ [-√2/2, √2/2]`) are exact too. Phased sums
-(`sin(x+π/4)+cos(x+π/4)`), sums with an added constant, non-integer slopes (`sin(x/2)+cos(x/2)`),
-irrational ratios (`2/√3·sin(x)+cos(x)`) and same-name products (`sin(x)·sin(x)`) still fall back
-to sampling. The shared
+coefficients such as `√2·sin(x)·cos(x)` → `y ∈ [-√2/2, √2/2]`) are exact too. Equal-phase sums carry
+the phase through (`sin(x+π/4)+cos(x+π/4)` → √2·cos x with zeros `π(2n₁ − 1)/2` and even parity;
+`sin(x+1)+cos(x+1)` keeps the radian phase as `… − 1`), a vertical constant is read as exact
+`c ± R` (`sin(x)+cos(x)+1` → `y ∈ [1 - √2, 1 + √2]`, `sin(x)+cos(x)+2` → no zeros; zeros stay
+sampled when `|c| < R`, coincide with extrema when `|c| = R`; `sin(x)·cos(x)+1` → `[0.5, 1.5]`),
+rational slopes scale exactly (`sin(x/2)+cos(x/2)` → period 4π, zeros `π(4n₁ − 1)/2`;
+`sin(x/2)+2cos(x/2)` → `2πn₁ − 2arctan(2)`), and a differing-phase pair is accepted when the combined
+vector `P·sin(kx)+Q·cos(kx)` has P/Q recognizable as a rational or single radical
+(`sin(x+π/2)+cos(x)` → 2·cos x); nested radicals such as `sin(x+π/4)+cos(x)`, π-absorbed slopes with
+phases and same-name products (`sin(x)·sin(x)`) still fall back to sampling. The shared
 `model/cas/Limit.ets` engine proves limits for rational functions, elementary functions and common
 composites (exp/ln/sqrt, exponential decay × polynomial, log/polynomial, exp/polynomial), returns
 `unknown` for uncovered forms instead of sampling, and backs horizontal asymptotes plus the rational
-range endpoints. Remaining composite limits/ranges still fall back to sampling.
+range endpoints; for a degree-2 numerator over a linear denominator `DerivativeAnalysis.ets` keeps
+the critical values as closed-form radicals (`QuadraticValue` = α + β√D, `buildExactRangeText`), so
+`(x²+1)/(x−1)` reports `y ∈ (−∞, 2 - 2√2] ∪ [2 + 2√2, ∞)` instead of decimals (`(x²−1)/(x−2)` →
+`(−∞, 4 - 2√3] ∪ [4 + 2√3, ∞)`), and `RationalAnalysis` only keeps the text when the derivative
+analysis produced one. Remaining composite limits/ranges still fall back to sampling.
 `NumericAnalysisProvider` samples the main ±100 window (2000 points) for features and then probes the
 outer segments `[−10000,−100]` / `[100,10000]` (200 points each) purely to extend the range
 endpoints — the zero/extremum/monotone thresholds stay on the main window. `CasCoverageGolden.test.ets`

@@ -5,6 +5,7 @@ import {
   GraphAnalysisData,
   MONOTONE_INCREASING,
   MONOTONE_DECREASING,
+  PARITY_EVEN,
   PARITY_NEITHER,
   PARITY_ODD,
 } from '../main/ets/model/cas/Types';
@@ -181,20 +182,58 @@ export default function casTrigCombinationTest() {
       expect(extremeText(radical, 'max', 0)).assertEqual('(π(4n₁ + 1)/4, √2/2), n₁ ∈ ℤ');
     });
 
-    it('leaves uncovered variants on the sampled path', 0, () => {
-      // 叠加后加常数、带内层相位、非整数斜率：都不在闭式范围内
-      const shifted = provider.analyze('sin(x)+cos(x)+1', options);
-      expect(rangeText(shifted)).assertEqual('');
-      expect(shifted.overrides === null ? true : shifted.overrides.monotoneRows).assertEqual(null);
-
+    it('supports phased sums, vertical shifts and rational slopes', 0, () => {
       const phased = provider.analyze('sin(x+pi/4)+cos(x+pi/4)', options);
-      expect(rangeText(phased)).assertEqual('');
+      expect(rangeText(phased)).assertEqual('y ∈ [-√2, √2]');
+      expect(zeroText(phased, 0)).assertEqual('x = π(2n₁ − 1)/2, n₁ ∈ ℤ');
+      expect(extremeText(phased, 'max', 0)).assertEqual('(2πn₁, √2), n₁ ∈ ℤ');
+      expect(phased.parity).assertEqual(PARITY_EVEN);
+      expect(yInterceptText(phased)).assertEqual('y = √2');
 
-      const halfSlope = provider.analyze('sin(x/2)+cos(x/2)', options);
-      expect(rangeText(halfSlope)).assertEqual('');
+      const shifted = provider.analyze('sin(x)+cos(x)+1', options);
+      expect(rangeText(shifted)).assertEqual('y ∈ [1 - √2, 1 + √2]');
+      expect(extremeText(shifted, 'max', 0)).assertEqual('(π(8n₁ + 1)/4, 1 + √2), n₁ ∈ ℤ');
+      expect(extremeText(shifted, 'min', 0)).assertEqual('(π(8n₁ + 5)/4, 1 − √2), n₁ ∈ ℤ');
+      // |c| < A：零点不再是 π 分数，保留采样列表
+      expect(shifted.overrides === null ? true : shifted.overrides.xIntercepts).assertEqual(null);
+      expect(shifted.xIntercepts.length > 0).assertTrue();
+      expect(shifted.yIntercept).assertEqual(2);
+      expect(shifted.parity).assertEqual(PARITY_NEITHER);
+
+      const above = provider.analyze('sin(x)+cos(x)+2', options);
+      expect(rangeText(above)).assertEqual('y ∈ [2 - √2, 2 + √2]');
+      expect(above.overrides === null || above.overrides.xIntercepts === null
+        ? -1 : above.overrides.xIntercepts.length).assertEqual(0);
+
+      const rationalSlope = provider.analyze('sin(x/2)+cos(x/2)', options);
+      expect(rangeText(rationalSlope)).assertEqual('y ∈ [-√2, √2]');
+      expect(zeroText(rationalSlope, 0)).assertEqual('x = π(4n₁ − 1)/2, n₁ ∈ ℤ');
+      expect(periodTextOf(rationalSlope)).assertEqual('4π');
+
+      const scaledArctan = provider.analyze('sin(x/2)+2*cos(x/2)', options);
+      expect(zeroText(scaledArctan, 0)).assertEqual('x = 2πn₁ − 2arctan(2), n₁ ∈ ℤ');
+      expect(extremeText(scaledArctan, 'max', 0))
+        .assertEqual('(π(4n₁ + 1) − 2arctan(2), √5), n₁ ∈ ℤ');
+
+      const productShift = provider.analyze('sin(x)*cos(x)+1', options);
+      expect(rangeText(productShift)).assertEqual('y ∈ [0.5, 1.5]');
+      expect(extremeText(productShift, 'max', 0)).assertEqual('(π(4n₁ + 1)/4, 1.5), n₁ ∈ ℤ');
+      expect(productShift.overrides === null ? -1 : productShift.overrides.xIntercepts.length)
+        .assertEqual(0);
+      expect(yInterceptText(productShift)).assertEqual('y = 1');
+    });
+
+    it('leaves remaining variants on the sampled path', 0, () => {
+      // 合矢量 P/Q 不是单一根式：sin(x+π/4)+cos(x) 的合振幅含嵌套根式
+      const nested = provider.analyze('sin(x+pi/4)+cos(x)', options);
+      expect(rangeText(nested)).assertEqual('');
 
       const irrationalRatio = provider.analyze('2/sqrt(3)*sin(x)+cos(x)', options);
       expect(rangeText(irrationalRatio)).assertEqual('');
+
+      // π 吸收斜率 + 相位：族文本会落到带 1/π 的空间，仍走采样
+      const piAbsorbed = provider.analyze('sin(pi*x+pi/6)+cos(pi*x+pi/6)', options);
+      expect(rangeText(piAbsorbed)).assertEqual('');
 
       // 同频同名的乘积（sin²）由 TrigPower 负责，乘积恒等式不接管
       const squareProduct = provider.analyze('sin(x)*sin(x)', options);

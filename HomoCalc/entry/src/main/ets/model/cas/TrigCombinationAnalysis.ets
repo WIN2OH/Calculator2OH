@@ -1,20 +1,23 @@
 /**
- * 同频正余弦叠加与乘积恒等式的精确分析。
+ * 同频正余弦叠加、乘积恒等式与三角函数线性组合的精确分析。
  *
  * 数值兜底对 `sin(x) + cos(x)` 只能给出 8 个采样零点/极值与带误差的值域，
- * 而这两个形态都有闭式族表达：
+ * 这些形态都有闭式族表达：
  *
- *   - 叠加：A·sin(kx) + B·cos(kx) = R·sin(kx + δ)，
- *     R = √(A² + B²)，δ = atan2(B, A)。
- *     δ 是 π 的有理分数时（|B/A| = 1，如 sin(x) + cos(x) → π/4）沿用
- *     三角族既有的 π 分数写法；否则写成 arctan 型相位（如 2sin(x) + 3cos(x)
- *     → x = πn₁ − arctan(3/2)）。
- *   - 乘积：sin(kx)·cos(kx) = sin(2kx)/2（同参数），化为斜率 2k 的正弦族。
+ *   - 叠加：A·sin(kx+φ) + B·cos(kx+ψ) = R·sin(kx + δ)，
+ *     R = √(A² + B²)（同相位时）或由合矢量 P·sin(kx) + Q·cos(kx) 得到，
+ *     δ = atan2(B, A)（同相位）或 atan2(Q, P)。
+ *     δ 是 π 的有理分数时沿用三角族写法；否则写成 arctan 型相位
+ *     （如 2sin(x) + 3cos(x) → x = πn₁ − arctan(3/2)）。
+ *   - 垂直平移：A·sin(kx+φ) + B·cos(kx+ψ) + c：x 方向族不变，极值/值域
+ *     按 c ± R 精确排版（如 sin(x)+cos(x)+1 → y ∈ [1 − √2, 1 + √2]）。
+ *   - 乘积：sin(kx+φ)·cos(kx+φ) = sin(2kx+2φ)/2（同参数），化为倍角正弦族。
+ *   - 有理斜率：k = p/q（如 sin(x/2)+cos(x/2) → 周期 4π），族文本按 p/q 缩放。
  *
  * 振幅文本补上了有理数开方：3sin(x) + 4cos(x) → 5，sin(x) + cos(x) → √2，
  * sin(x) + 2cos(x) → √5，√3·sin(x) + cos(x) → 2。
- * 只接管裸参数（无相位）与可精确表示的系数；带相位的叠加、乘积加常数等
- * 仍走数值兜底。由 FallbackEnrichment 在弧度制下调用。
+ * 不同相位且合矢量不是有理数/单一根式的组合（如 sin(x+π/4)+cos(x)）仍走
+ * 数值兜底。由 FallbackEnrichment 在弧度制下调用。
  */
 
 import { ExprNode, BinaryNode, UnaryNode, FunctionNode, NumberNode } from './Ast';
@@ -32,20 +35,28 @@ import {
   MONOTONE_STATUS_OK,
 } from './Types';
 import {
-  GeneralLinear,
   familyText,
   formatTrigValue,
   parseGeneralLinear,
-  periodText,
   plainRationalText,
 } from './TrigAnalysis';
 
 const MAX_TRIG_SLOPE: number = 12;
+const MAX_SLOPE_NUMERATOR: number = 144;
+const MAX_SLOPE_DENOMINATOR: number = 12;
 const MAX_DEPTH: number = 10;
 /** 系数绝对值上限：超过后不再做符号推演（与三角外层变换一致） */
 const MAX_COEF_VALUE: number = 1e4;
+/** 常数项绝对值上限 */
+const MAX_OFFSET: number = 1e6;
 /** R² 的分子/分母上限：保证开方的平方因子分解在 Number 精度内 */
 const MAX_RADICAND: number = 1e9;
+/** 数值识别（合矢量 → 有理数 / 单一根式）的容差 */
+const RECOGNIZE_TOLERANCE: number = 1e-9;
+/** 点文本里的负号（与三角族既有写法一致） */
+const MINUS_SIGN: string = '−';
+/** 区间文本里的负号（与 formatRange 一致） */
+const ASCII_MINUS: string = '-';
 
 /** 系数 q·√r：r 为无平方因子整数（r = 1 表示有理数） */
 class RadicalCoefficient {
@@ -85,14 +96,16 @@ class SquareSplit {
   }
 }
 
-/** 振幅文本与数值：text 为精确排版（√13、5、0.5），value 供数值字段使用 */
+/** 振幅：text 为精确排版（√13、5、0.5），rational 非空表示振幅本身是有理数 */
 class Amplitude {
   readonly text: string;
   readonly value: number;
+  readonly rational: Rational | null;
 
-  constructor(text: string, value: number) {
+  constructor(text: string, value: number, rational: Rational | null) {
     this.text = text;
     this.value = value;
+    this.rational = rational;
   }
 }
 
@@ -109,46 +122,110 @@ class PhaseSplit {
   }
 }
 
-/** 正弦族描述：A·sin(kx + δ)，δ = phasePi·π + arctanSign·arctan(arctanValue) */
-class SineFamilySpec {
-  readonly slope: number;
-  readonly amplitude: Amplitude;
-  readonly phasePi: Rational;
-  readonly arctanSign: number;
-  readonly arctanValue: Rational;
+/** 三角参数：kx + pi·π + rad（rad 为弧度常数） */
+class TermArgument {
+  readonly slope: Rational;
+  readonly pi: Rational;
+  readonly rad: Rational;
 
-  constructor(slope: number, amplitude: Amplitude, phasePi: Rational,
-    arctanSign: number, arctanValue: Rational) {
+  constructor(slope: Rational, pi: Rational, rad: Rational) {
     this.slope = slope;
-    this.amplitude = amplitude;
-    this.phasePi = phasePi;
-    this.arctanSign = arctanSign;
-    this.arctanValue = arctanValue;
+    this.pi = pi;
+    this.rad = rad;
+  }
+
+  equals(other: TermArgument): boolean {
+    return this.slope.equals(other.slope) && this.pi.equals(other.pi)
+      && this.rad.equals(other.rad);
   }
 }
 
-/** 单个三角项：coeff·sin(kx)（或 cos），k 为正整数、无相位 */
+/** 单个三角项：coeff·sin(kx+φ)（或 cos） */
 class TrigTerm {
   readonly name: string;
-  readonly slope: number;
+  readonly argument: TermArgument;
   readonly coefficient: RadicalCoefficient;
 
-  constructor(name: string, slope: number, coefficient: RadicalCoefficient) {
+  constructor(name: string, argument: TermArgument, coefficient: RadicalCoefficient) {
     this.name = name;
-    this.slope = slope;
+    this.argument = argument;
     this.coefficient = coefficient;
   }
 
   negate(): TrigTerm {
-    return new TrigTerm(this.name, this.slope, this.coefficient.negate());
+    return new TrigTerm(this.name, this.argument, this.coefficient.negate());
   }
 }
 
-/** 乘积扫描：A·sin(kx)·cos(kx) 的系数与两个三角因子 */
+/** 正弦族描述：offset + A·sin(kx + δ)，δ = phasePi·π + phaseRad + sign·arctan */
+class SineFamilySpec {
+  readonly slope: Rational;
+  readonly amplitude: Amplitude;
+  readonly phasePi: Rational;
+  readonly phaseRad: Rational;
+  readonly arctanSign: number;
+  readonly arctanValue: Rational;
+  readonly offset: Rational;
+  /** R²（有理数），用于精确比较零点/相切情形 */
+  readonly amplitudeSquare: Rational;
+  readonly yInterceptValue: number;
+  readonly yInterceptText: string;
+
+  constructor(slope: Rational, amplitude: Amplitude, phasePi: Rational, phaseRad: Rational,
+    arctanSign: number, arctanValue: Rational, offset: Rational, amplitudeSquare: Rational,
+    yInterceptValue: number, yInterceptText: string) {
+    this.slope = slope;
+    this.amplitude = amplitude;
+    this.phasePi = phasePi;
+    this.phaseRad = phaseRad;
+    this.arctanSign = arctanSign;
+    this.arctanValue = arctanValue;
+    this.offset = offset;
+    this.amplitudeSquare = amplitudeSquare;
+    this.yInterceptValue = yInterceptValue;
+    this.yInterceptText = yInterceptText;
+  }
+}
+
+/** 和式扫描：三角项 + 一个有理常数项 */
+class SumScan {
+  terms: TrigTerm[] = [];
+  offset: Rational = Rational.zero();
+}
+
+/** 乘积扫描：整体系数 + 两个三角因子 */
 class ProductScan {
   coefficient: RadicalCoefficient = new RadicalCoefficient(Rational.one(), 1);
   names: string[] = [];
-  slopes: number[] = [];
+  arguments: TermArgument[] = [];
+}
+
+/** 加法拆分中的带符号部分（用于“乘积 + 常数”） */
+class SignedPart {
+  readonly node: ExprNode;
+  readonly sign: number;
+
+  constructor(node: ExprNode, sign: number) {
+    this.node = node;
+    this.sign = sign;
+  }
+}
+
+/** 加法拆分结果：非常数部分 + 常数 */
+class AdditiveScan {
+  parts: SignedPart[] = [];
+  offset: Rational = Rational.zero();
+}
+
+function gcdOf(left: number, right: number): number {
+  let a: number = Math.abs(left);
+  let b: number = Math.abs(right);
+  while (b !== 0) {
+    const remainder: number = a % b;
+    a = b;
+    b = remainder;
+  }
+  return a === 0 ? 1 : a;
 }
 
 function squareSplitOf(value: number): SquareSplit {
@@ -184,7 +261,7 @@ function appendPrimeExponents(value: number, primes: number[], exponents: number
     }
   }
   if (remaining > 1) {
-    let index: number = primes.indexOf(remaining);
+    const index: number = primes.indexOf(remaining);
     if (index < 0) {
       primes.push(remaining);
       exponents.push(1);
@@ -319,29 +396,37 @@ function parseCoefficient(node: ExprNode, depth: number): RadicalCoefficient | n
   return null;
 }
 
-/** 裸参数 kx 的斜率 k（正整数）；含相位、π 吸收或非整数斜率时返回 null */
-function bareSlope(argument: ExprNode): number | null {
-  const linear: GeneralLinear | null = parseGeneralLinear(argument);
+/** 三角参数 kx + φ：斜率可为正有理数（p/q），相位为 π 分数 + 弧度常数 */
+function parseTermArgument(node: ExprNode): TermArgument | null {
+  const linear = parseGeneralLinear(node);
   if (linear === null) {
     return null;
   }
   if (linear.lambdaIsPi || linear.unitKind !== 'none' || linear.phaseUnitKind !== 'none') {
     return null;
   }
-  if (!linear.pi.isZero() || !linear.rad.isZero()) {
+  const slope: Rational = linear.k;
+  if (slope.isNegative() || slope.isZero()) {
     return null;
   }
-  if (!linear.k.isInteger() || linear.k.isNegative() || linear.k.isZero()) {
+  const slopeValue: number = slope.toNumber();
+  if (!isFinite(slopeValue) || slopeValue > MAX_TRIG_SLOPE
+    || slope.numerator > BigInt(MAX_SLOPE_NUMERATOR)
+    || slope.denominator > BigInt(MAX_SLOPE_DENOMINATOR)) {
     return null;
   }
-  const slope: number = Number(linear.k.numerator);
-  if (!isFinite(slope) || slope < 1 || slope > MAX_TRIG_SLOPE) {
+  if (!isFinite(linear.pi.toNumber()) || Math.abs(linear.pi.toNumber()) > MAX_OFFSET
+    || linear.pi.denominator > 1000n) {
     return null;
   }
-  return slope;
+  if (!isFinite(linear.rad.toNumber()) || Math.abs(linear.rad.toNumber()) > MAX_OFFSET
+    || linear.rad.denominator > 1000n) {
+    return null;
+  }
+  return new TermArgument(slope, linear.pi, linear.rad);
 }
 
-/** 单项 A·sin(kx) / A·cos(kx)；其它形态返回 null */
+/** 单项 A·sin(kx+φ) / A·cos(kx+φ)；其它形态返回 null */
 function parseScaledTrigTerm(node: ExprNode, depth: number): TrigTerm | null {
   if (depth > MAX_DEPTH) {
     return null;
@@ -350,11 +435,11 @@ function parseScaledTrigTerm(node: ExprNode, depth: number): TrigTerm | null {
     if (node.name !== 'sin' && node.name !== 'cos') {
       return null;
     }
-    const slope: number | null = bareSlope(node.argument);
-    if (slope === null) {
+    const argument: TermArgument | null = parseTermArgument(node.argument);
+    if (argument === null) {
       return null;
     }
-    return new TrigTerm(node.name, slope, new RadicalCoefficient(Rational.one(), 1));
+    return new TrigTerm(node.name, argument, new RadicalCoefficient(Rational.one(), 1));
   }
   if (node instanceof UnaryNode) {
     const inner: TrigTerm | null = parseScaledTrigTerm(node.operand, depth + 1);
@@ -375,7 +460,7 @@ function parseScaledTrigTerm(node: ExprNode, depth: number): TrigTerm | null {
           return null;
         }
         const product: RadicalCoefficient | null = multiplyCoefficient(inner.coefficient, leftCoef);
-        return product !== null ? new TrigTerm(inner.name, inner.slope, product) : null;
+        return product !== null ? new TrigTerm(inner.name, inner.argument, product) : null;
       }
       const rightCoef: RadicalCoefficient | null = parseCoefficient(node.right, depth + 1);
       if (rightCoef !== null) {
@@ -384,7 +469,7 @@ function parseScaledTrigTerm(node: ExprNode, depth: number): TrigTerm | null {
           return null;
         }
         const product: RadicalCoefficient | null = multiplyCoefficient(inner.coefficient, rightCoef);
-        return product !== null ? new TrigTerm(inner.name, inner.slope, product) : null;
+        return product !== null ? new TrigTerm(inner.name, inner.argument, product) : null;
       }
       return null;
     }
@@ -398,37 +483,75 @@ function parseScaledTrigTerm(node: ExprNode, depth: number): TrigTerm | null {
         return null;
       }
       const quotient: RadicalCoefficient | null = divideCoefficient(inner.coefficient, divisor);
-      return quotient !== null ? new TrigTerm(inner.name, inner.slope, quotient) : null;
+      return quotient !== null ? new TrigTerm(inner.name, inner.argument, quotient) : null;
     }
   }
   return null;
 }
 
-/** 把 A·sin + B·cos 形式的和式拆成带符号三角项；出现常数/其它函数时失败 */
-function collectSumTerms(node: ExprNode, sign: number, terms: TrigTerm[], depth: number): boolean {
+/** 和式拆成三角项与一个有理常数项；出现非三角项（除常数）时失败 */
+function collectSumTerms(node: ExprNode, sign: number, scan: SumScan, depth: number): boolean {
   if (depth > MAX_DEPTH) {
     return false;
   }
   if (node instanceof UnaryNode) {
     if (node.operator === '+') {
-      return collectSumTerms(node.operand, sign, terms, depth + 1);
+      return collectSumTerms(node.operand, sign, scan, depth + 1);
     }
     if (node.operator === '-') {
-      return collectSumTerms(node.operand, -sign, terms, depth + 1);
+      return collectSumTerms(node.operand, -sign, scan, depth + 1);
     }
     return false;
   }
   if (node instanceof BinaryNode && (node.operator === '+' || node.operator === '-')) {
     const rightSign: number = node.operator === '+' ? sign : -sign;
-    return collectSumTerms(node.left, sign, terms, depth + 1)
-      && collectSumTerms(node.right, rightSign, terms, depth + 1);
+    return collectSumTerms(node.left, sign, scan, depth + 1)
+      && collectSumTerms(node.right, rightSign, scan, depth + 1);
   }
   const term: TrigTerm | null = parseScaledTrigTerm(node, depth + 1);
-  if (term === null) {
+  if (term !== null) {
+    scan.terms.push(sign > 0 ? term : term.negate());
+    return true;
+  }
+  const constant: RadicalCoefficient | null = parseCoefficient(node, depth + 1);
+  if (constant === null || !constant.isRational()) {
     return false;
   }
-  terms.push(new TrigTerm(term.name, term.slope, sign > 0 ? term.coefficient
-    : term.coefficient.negate()));
+  const value: Rational = sign > 0 ? constant.rational : constant.rational.negate();
+  scan.offset = scan.offset.add(value);
+  return Math.abs(scan.offset.toNumber()) <= MAX_OFFSET;
+}
+
+/** 加法拆分成「非常数部分 + 有理常数」，供“乘积 + 常数”使用 */
+function collectAdditiveParts(node: ExprNode, sign: number, scan: AdditiveScan,
+  depth: number): boolean {
+  if (depth > MAX_DEPTH) {
+    return false;
+  }
+  if (node instanceof UnaryNode) {
+    if (node.operator === '+') {
+      return collectAdditiveParts(node.operand, sign, scan, depth + 1);
+    }
+    if (node.operator === '-') {
+      return collectAdditiveParts(node.operand, -sign, scan, depth + 1);
+    }
+    return false;
+  }
+  if (node instanceof BinaryNode && (node.operator === '+' || node.operator === '-')) {
+    const rightSign: number = node.operator === '+' ? sign : -sign;
+    return collectAdditiveParts(node.left, sign, scan, depth + 1)
+      && collectAdditiveParts(node.right, rightSign, scan, depth + 1);
+  }
+  const constant: RadicalCoefficient | null = parseCoefficient(node, depth + 1);
+  if (constant !== null) {
+    if (!constant.isRational()) {
+      return false;
+    }
+    const value: Rational = sign > 0 ? constant.rational : constant.rational.negate();
+    scan.offset = scan.offset.add(value);
+    return Math.abs(scan.offset.toNumber()) <= MAX_OFFSET;
+  }
+  scan.parts.push(new SignedPart(node, sign));
   return true;
 }
 
@@ -476,7 +599,7 @@ function collectProductFactors(node: ExprNode, scan: ProductScan, depth: number)
       return false;
     }
     scan.names.push(term.name);
-    scan.slopes.push(term.slope);
+    scan.arguments.push(term.argument);
     return true;
   }
   const coefficient: RadicalCoefficient | null = parseCoefficient(node, depth + 1);
@@ -519,8 +642,43 @@ function piFractionOfAngle(angle: number): Rational | null {
   for (let denominator = 1; denominator <= 24; denominator++) {
     const scaled: number = ratio * denominator;
     const numerator: number = Math.round(scaled);
-    if (Math.abs(scaled - numerator) <= 1e-9) {
+    if (Math.abs(scaled - numerator) <= RECOGNIZE_TOLERANCE) {
       return new Rational(BigInt(numerator), BigInt(denominator));
+    }
+  }
+  return null;
+}
+
+/** 数值 → 有理数（分母不超过 maxDenominator）；无法识别返回 null */
+function recognizeRational(value: number, maxDenominator: number): Rational | null {
+  const scale: number = Math.max(1, Math.abs(value));
+  for (let denominator = 1; denominator <= maxDenominator; denominator++) {
+    const numerator: number = Math.round(value * denominator);
+    if (Math.abs(value - numerator / denominator) <= RECOGNIZE_TOLERANCE * scale) {
+      return new Rational(BigInt(numerator), BigInt(denominator));
+    }
+  }
+  return null;
+}
+
+/** 数值 → q·√r（r 为无平方因子小整数）；无法识别返回 null */
+function recognizeRadical(value: number): RadicalCoefficient | null {
+  const scale: number = Math.max(1, Math.abs(value));
+  if (Math.abs(value) <= RECOGNIZE_TOLERANCE * scale) {
+    return new RadicalCoefficient(Rational.zero(), 1);
+  }
+  const rational: Rational | null = recognizeRational(value, 1000);
+  if (rational !== null) {
+    return new RadicalCoefficient(rational, 1);
+  }
+  for (let radicand = 2; radicand <= 99; radicand++) {
+    const root: number = Math.sqrt(radicand);
+    if (Math.abs(root - Math.round(root)) < 1e-12) {
+      continue;
+    }
+    const ratio: Rational | null = recognizeRational(value / root, 1000);
+    if (ratio !== null) {
+      return normalizeCoefficient(ratio, radicand);
     }
   }
   return null;
@@ -560,7 +718,8 @@ function amplitudeFromSquare(square: Rational): Amplitude | null {
   const numeratorRoot: number | null = integerSquareRoot(numerator);
   const denominatorRoot: number | null = integerSquareRoot(denominator);
   if (numeratorRoot !== null && denominatorRoot !== null) {
-    return new Amplitude(formatTrigValue(numeratorRoot / denominatorRoot), value);
+    const rational: Rational = new Rational(BigInt(numeratorRoot), BigInt(denominatorRoot));
+    return new Amplitude(formatTrigValue(rational.toNumber()), value, rational);
   }
   const numeratorSplit: SquareSplit = squareSplitOf(numerator);
   const denominatorSplit: SquareSplit = squareSplitOf(denominator);
@@ -573,33 +732,23 @@ function amplitudeFromSquare(square: Rational): Amplitude | null {
     || rationalNumerator > 1e12 || rationalDenominator > 1e12) {
     return null;
   }
-  const divisor: number = greatestCommonDivisor(rationalNumerator, rationalDenominator);
+  const divisor: number = gcdOf(rationalNumerator, rationalDenominator);
   rationalNumerator /= divisor;
   rationalDenominator /= divisor;
   const radical: number = residualSplit.residual;
   if (radical === 1) {
-    return new Amplitude(formatTrigValue(rationalNumerator / rationalDenominator), value);
+    const rational: Rational = new Rational(BigInt(rationalNumerator), BigInt(rationalDenominator));
+    return new Amplitude(formatTrigValue(rational.toNumber()), value, rational);
   }
   const head: string = (rationalNumerator === 1 ? '' : rationalNumerator.toString())
     + '√' + radical.toString();
   const text: string = rationalDenominator === 1 ? head : head + '/' + rationalDenominator.toString();
-  return new Amplitude(text, value);
+  return new Amplitude(text, value, null);
 }
 
-function greatestCommonDivisor(left: number, right: number): number {
-  let a: number = Math.abs(left);
-  let b: number = Math.abs(right);
-  while (b !== 0) {
-    const remainder: number = a % b;
-    a = b;
-    b = remainder;
-  }
-  return a === 0 ? 1 : a;
-}
-
-/** 有理振幅（乘积恒等式）：A 为正、文本用 6 位有效数字 */
+/** 有理振幅（乘积恒等式）：文本用 6 位有效数字 */
 function amplitudeFromRational(value: Rational): Amplitude {
-  return new Amplitude(formatTrigValue(value.toNumber()), value.toNumber());
+  return new Amplitude(formatTrigValue(value.toNumber()), value.toNumber(), value);
 }
 
 /** 正系数 q·√r → 振幅文本（r = 1 走有理数排版） */
@@ -614,7 +763,7 @@ function amplitudeFromRadicalCoefficient(coefficient: RadicalCoefficient): Ampli
   if (denominator !== 1) {
     text += '/' + denominator.toString();
   }
-  return new Amplitude(text, coefficient.value());
+  return new Amplitude(text, coefficient.value(), null);
 }
 
 /**
@@ -641,72 +790,162 @@ function splitCombinedPhase(a: RadicalCoefficient, b: RadicalCoefficient): Phase
   return new PhaseSplit(new Rational(-1n), 1, ratio);
 }
 
-/** π(A·n₁ + offset)/slope 的族文本（A 为 1 或 2） */
-function piFamilyText(coeffN: number, offset: Rational, slope: number): string {
+/** π(A·n₁ + offset)/slope 的族文本（A 为 1 或 2，slope 为有理数 p/q） */
+function piFamilyText(coeffN: number, offset: Rational, slope: Rational): string {
   const denominator: number = Number(offset.denominator);
   const numerator: number = Number(offset.numerator);
-  if (!isFinite(denominator) || !isFinite(numerator) || denominator === 0) {
+  const slopeNumerator: number = Number(slope.numerator);
+  const slopeDenominator: number = Number(slope.denominator);
+  if (!isFinite(denominator) || !isFinite(numerator)
+    || denominator === 0 || slopeNumerator === 0) {
     return '';
   }
-  return familyText(coeffN * denominator, numerator, denominator * slope);
+  // x = π(A·n + offset)/slope = π(q·A·den·n + q·num)/(p·den)，slope = p/q
+  return familyText(coeffN * denominator * slopeDenominator,
+    numerator * slopeDenominator, denominator * slopeNumerator);
+}
+
+/** 追加弧度相位项：−phaseRad/slope（文本用精确有理数） */
+function appendRadPhase(base: string, phaseRad: Rational, slope: Rational): string {
+  if (phaseRad.isZero()) {
+    return base;
+  }
+  const term: Rational = phaseRad.divide(slope);
+  if (term.isZero()) {
+    return base;
+  }
+  const sign: string = term.isNegative() ? ' + ' : ' − ';
+  return base + sign + plainRationalText(term.abs());
 }
 
 /** 追加 arctan 型相位项：−sign·arctan(t)/slope */
-function appendArctanPhase(base: string, sign: number, value: Rational, slope: number): string {
+function appendArctanPhase(base: string, sign: number, value: Rational,
+  slope: Rational): string {
   if (sign === 0) {
     return base;
   }
-  const body: string = 'arctan(' + plainRationalText(value) + ')';
-  const term: string = slope === 1 ? body : body + '/' + slope.toString();
-  return base + (sign > 0 ? ' − ' : ' + ') + term;
+  const slopeNumerator: number = Number(slope.numerator);
+  const slopeDenominator: number = Number(slope.denominator);
+  let body: string = 'arctan(' + plainRationalText(value) + ')';
+  if (slopeNumerator !== 1) {
+    body += '/' + slopeNumerator.toString();
+  }
+  if (slopeDenominator !== 1) {
+    body = slopeDenominator.toString() + body;
+  }
+  return base + (sign > 0 ? ' − ' : ' + ') + body;
 }
 
-/** 正弦族 A·sin(kx + δ) 的完整面板数据 */
+/** 带符号有理数文本（固定小数位排版，负号用指定字符） */
+function rationalValueText(value: Rational, minusSign: string): string {
+  if (value.isZero()) {
+    return '0';
+  }
+  const magnitude: string = formatTrigValue(Math.abs(value.toNumber()));
+  return value.isNegative() ? minusSign + magnitude : magnitude;
+}
+
+/**
+ * c ± A 的文本：振幅有理时按精确有理数排版；否则拼成 `c ± √r`。
+ * minusSign 用于点文本（−）或区间文本（-）。
+ */
+function composeValueText(offset: Rational, amplitude: Amplitude, sign: number,
+  minusSign: string): string {
+  if (amplitude.rational !== null) {
+    const value: Rational = sign > 0 ? offset.add(amplitude.rational)
+      : offset.add(amplitude.rational.negate());
+    return rationalValueText(value, minusSign);
+  }
+  if (offset.isZero()) {
+    return (sign < 0 ? minusSign : '') + amplitude.text;
+  }
+  const offsetText: string = rationalValueText(offset, minusSign);
+  return offsetText + (sign < 0 ? ' ' + minusSign + ' ' : ' + ') + amplitude.text;
+}
+
+/** 周期文本：2π/slope，slope = p/q → 2q·π/p */
+function periodTextForSlope(slope: Rational): string {
+  let numerator: number = Number(slope.denominator) * 2;
+  let denominator: number = Number(slope.numerator);
+  const divisor: number = gcdOf(numerator, denominator);
+  numerator /= divisor;
+  denominator /= divisor;
+  if (denominator === 1) {
+    return numerator === 1 ? 'π' : numerator.toString() + 'π';
+  }
+  return (numerator === 1 ? '' : numerator.toString()) + 'π/' + denominator.toString();
+}
+
+/** 正弦族 offset + A·sin(kx + δ) 的完整面板数据 */
 function buildSineFamilyData(spec: SineFamilySpec): GraphAnalysisData {
   const half: Rational = new Rational(1n, 2n);
   const threeHalf: Rational = new Rational(3n, 2n);
   const fiveHalf: Rational = new Rational(5n, 2n);
-  const amplitudeText: string = spec.amplitude.text;
-  // 零点/拐点只依赖相位模 π；极值/单调族依赖相位模 2π
   const zeroPhase: Rational = phaseModuloOne(spec.phasePi);
   const extremumPhase: Rational = phaseModuloTwo(spec.phasePi);
   const zeroX: string = appendArctanPhase(
-    piFamilyText(1, zeroPhase.negate(), spec.slope), spec.arctanSign,
-    spec.arctanValue, spec.slope);
+    appendRadPhase(piFamilyText(1, zeroPhase.negate(), spec.slope), spec.phaseRad, spec.slope),
+    spec.arctanSign, spec.arctanValue, spec.slope);
   const maximumX: string = appendArctanPhase(
-    piFamilyText(2, half.subtract(extremumPhase), spec.slope), spec.arctanSign,
-    spec.arctanValue, spec.slope);
+    appendRadPhase(piFamilyText(2, half.subtract(extremumPhase), spec.slope),
+      spec.phaseRad, spec.slope),
+    spec.arctanSign, spec.arctanValue, spec.slope);
   const minimumX: string = appendArctanPhase(
-    piFamilyText(2, threeHalf.subtract(extremumPhase), spec.slope), spec.arctanSign,
-    spec.arctanValue, spec.slope);
+    appendRadPhase(piFamilyText(2, threeHalf.subtract(extremumPhase), spec.slope),
+      spec.phaseRad, spec.slope),
+    spec.arctanSign, spec.arctanValue, spec.slope);
   const nextMaximumX: string = appendArctanPhase(
-    piFamilyText(2, fiveHalf.subtract(extremumPhase), spec.slope), spec.arctanSign,
-    spec.arctanValue, spec.slope);
+    appendRadPhase(piFamilyText(2, fiveHalf.subtract(extremumPhase), spec.slope),
+      spec.phaseRad, spec.slope),
+    spec.arctanSign, spec.arctanValue, spec.slope);
+
+  const maximumValue: string = composeValueText(spec.offset, spec.amplitude, 1, MINUS_SIGN);
+  const minimumValue: string = composeValueText(spec.offset, spec.amplitude, -1, MINUS_SIGN);
+  const lowValue: number = spec.offset.toNumber() - spec.amplitude.value;
+  const highValue: number = spec.offset.toNumber() + spec.amplitude.value;
 
   const data: GraphAnalysisData = new GraphAnalysisData();
   const overrides: AnalysisTextOverrides = new AnalysisTextOverrides();
   data.overrides = overrides;
   data.domain = IntervalSet.all();
-  data.range = IntervalSet.closed(-spec.amplitude.value, spec.amplitude.value);
+  data.range = IntervalSet.closed(lowValue, highValue);
+  data.yIntercept = spec.yInterceptValue;
   data.monotoneStatus = MONOTONE_STATUS_OK;
 
   overrides.domain = 'x ∈ ℝ';
-  overrides.range = 'y ∈ [-' + amplitudeText + ', ' + amplitudeText + ']';
-  overrides.xIntercepts = ['x = ' + zeroX + ', n₁ ∈ ℤ'];
-  overrides.inflections = ['(' + zeroX + ', 0), n₁ ∈ ℤ'];
-  overrides.maxima = ['(' + maximumX + ', ' + amplitudeText + '), n₁ ∈ ℤ'];
-  overrides.minima = ['(' + minimumX + ', −' + amplitudeText + '), n₁ ∈ ℤ'];
+  overrides.range = 'y ∈ [' + composeValueText(spec.offset, spec.amplitude, -1, ASCII_MINUS)
+    + ', ' + composeValueText(spec.offset, spec.amplitude, 1, ASCII_MINUS) + ']';
+  overrides.inflections = ['(' + zeroX + ', ' + rationalValueText(spec.offset, MINUS_SIGN)
+    + '), n₁ ∈ ℤ'];
+  overrides.maxima = ['(' + maximumX + ', ' + maximumValue + '), n₁ ∈ ℤ'];
+  overrides.minima = ['(' + minimumX + ', ' + minimumValue + '), n₁ ∈ ℤ'];
   overrides.verticalAsymptotes = [];
   overrides.horizontalAsymptotes = [];
   overrides.obliqueAsymptotes = [];
-  overrides.periodicity = periodText(spec.slope, false);
+  overrides.periodicity = periodTextForSlope(spec.slope);
   overrides.monotoneRows = [
     new AnalysisGridRow('(' + maximumX + ', ' + minimumX + '), n₁ ∈ ℤ', MONOTONE_DECREASING),
     new AnalysisGridRow('(' + minimumX + ', ' + nextMaximumX + '), n₁ ∈ ℤ', MONOTONE_INCREASING),
   ];
+  overrides.yIntercepts = ['y = ' + spec.yInterceptText];
 
-  // 奇偶性由合相位决定：δ ≡ 0 (mod π) 为奇函数，δ ≡ π/2 (mod π) 为偶函数
-  if (spec.arctanSign !== 0) {
+  // 零点：常数项与振幅的精确比较（R² 为有理数）
+  const offsetSquare: Rational = spec.offset.multiply(spec.offset);
+  if (spec.offset.isZero()) {
+    overrides.xIntercepts = ['x = ' + zeroX + ', n₁ ∈ ℤ'];
+  } else if (offsetSquare.equals(spec.amplitudeSquare)) {
+    // 相切零点：c = +A 在极小值处，c = −A 在极大值处
+    const source: string = spec.offset.isNegative() ? maximumX : minimumX;
+    overrides.xIntercepts = ['(' + source + ', 0), n₁ ∈ ℤ'];
+  } else if (offsetSquare.compare(spec.amplitudeSquare) > 0) {
+    overrides.xIntercepts = [];
+  } else {
+    // |c| < A：零点不再是 π 的分数，保留数值采样
+    overrides.xIntercepts = null;
+  }
+
+  // 奇偶性：有垂直平移或弧度/arctan 相位时为非奇非偶
+  if (!spec.offset.isZero() || !spec.phaseRad.isZero() || spec.arctanSign !== 0) {
     data.parity = PARITY_NEITHER;
   } else {
     const modulo: Rational = phaseModuloOne(spec.phasePi);
@@ -721,76 +960,148 @@ function buildSineFamilyData(spec: SineFamilySpec): GraphAnalysisData {
   return data;
 }
 
-/** 叠加形态的 y 截距（相量为零时恰为 cos 项系数） */
-function applyYIntercept(data: GraphAnalysisData, coefficient: RadicalCoefficient): void {
-  const value: number = coefficient.value();
-  data.yIntercept = Math.abs(value) < 1e-12 ? 0 : value;
-  if (data.overrides === null) {
-    return;
+/** y 截距文本：参数相位为零时按 cos 项系数精确排版，否则优先识别 ±A 与 0 */
+function yInterceptText(offset: Rational, amplitude: Amplitude, value: number,
+  baseFree: boolean, cosCoefficient: RadicalCoefficient): string {
+  if (baseFree) {
+    if (cosCoefficient.isRational()) {
+      return rationalValueText(offset.add(cosCoefficient.rational), MINUS_SIGN);
+    }
+    const magnitude: Amplitude = amplitudeFromRadicalCoefficient(
+      new RadicalCoefficient(cosCoefficient.rational.abs(), cosCoefficient.radical));
+    return composeValueText(offset, magnitude, cosCoefficient.rational.isNegative() ? -1 : 1,
+      MINUS_SIGN);
   }
-  if (coefficient.isRational()) {
-    data.overrides.yIntercepts = ['y = ' + formatTrigValue(data.yIntercept)];
-    return;
+  if (Math.abs(value - amplitude.value) <= 1e-12 * Math.max(1, amplitude.value)) {
+    return amplitude.text;
   }
-  const magnitude: RadicalCoefficient = coefficient.rational.isNegative()
-    ? coefficient.negate() : coefficient;
-  const numerator: number = Number(magnitude.rational.numerator);
-  const denominator: number = Number(magnitude.rational.denominator);
-  let body: string = (numerator === 1 ? '' : numerator.toString()) + '√' + coefficient.radical.toString();
-  if (denominator !== 1) {
-    body += '/' + denominator.toString();
+  if (Math.abs(value + amplitude.value) <= 1e-12 * Math.max(1, amplitude.value)) {
+    return MINUS_SIGN + amplitude.text;
   }
-  data.overrides.yIntercepts = ['y = ' + (coefficient.rational.isNegative() ? '−' : '') + body];
+  if (Math.abs(value) <= 1e-12) {
+    return '0';
+  }
+  return formatTrigValue(value);
 }
 
-/** A·sin(kx) + B·cos(kx) 的精确分析；不匹配返回 null */
+/** A·sin(kx+φ) + B·cos(kx+ψ)（可带常数 c）的精确分析；不匹配返回 null */
 function analyzeSum(node: ExprNode): GraphAnalysisData | null {
-  const terms: TrigTerm[] = [];
-  if (!collectSumTerms(node, 1, terms, 0) || terms.length !== 2) {
+  const scan: SumScan = new SumScan();
+  if (!collectSumTerms(node, 1, scan, 0) || scan.terms.length !== 2) {
     return null;
   }
-  const first: TrigTerm = terms[0];
-  const second: TrigTerm = terms[1];
-  if (first.name === second.name || first.slope !== second.slope) {
+  const first: TrigTerm = scan.terms[0];
+  const second: TrigTerm = scan.terms[1];
+  if (first.name === second.name || !first.argument.slope.equals(second.argument.slope)) {
     return null;
   }
   const sinTerm: TrigTerm = first.name === 'sin' ? first : second;
   const cosTerm: TrigTerm = first.name === 'cos' ? first : second;
   const a: RadicalCoefficient = sinTerm.coefficient;
   const b: RadicalCoefficient = cosTerm.coefficient;
-
-  // R² = A² + B²（根式平方后为有理数）
-  const square: Rational = a.rational.multiply(a.rational)
-    .multiply(new Rational(BigInt(a.radical)))
-    .add(b.rational.multiply(b.rational).multiply(new Rational(BigInt(b.radical))));
-  if (square.isZero()) {
+  if (a.isZero() || b.isZero()) {
     return null;
   }
+
+  let square: Rational;
+  let phasePi: Rational;
+  let phaseRad: Rational;
+  let arctanSign: number;
+  let arctanValue: Rational;
+  let yValue: number;
+  let yText: string;
+  if (sinTerm.argument.equals(cosTerm.argument)) {
+    // 同相位：R = √(A²+B²)（A/B 可为根式系数），相位 = 参数相位 + atan2(B, A)
+    square = a.rational.multiply(a.rational).multiply(new Rational(BigInt(a.radical)))
+      .add(b.rational.multiply(b.rational).multiply(new Rational(BigInt(b.radical))));
+    const split: PhaseSplit | null = splitCombinedPhase(a, b);
+    if (split === null) {
+      return null;
+    }
+    phasePi = sinTerm.argument.pi.add(split.pi);
+    phaseRad = sinTerm.argument.rad;
+    arctanSign = split.arctanSign;
+    arctanValue = split.arctanValue;
+    // y 截距取参数相位处的值：f(0) = c + A·sin(φ) + B·cos(φ)
+    const baseAngle: number = Math.PI * sinTerm.argument.pi.toNumber()
+      + sinTerm.argument.rad.toNumber();
+    yValue = scan.offset.toNumber()
+      + a.value() * Math.sin(baseAngle) + b.value() * Math.cos(baseAngle);
+    const amplitudeForText: Amplitude | null = amplitudeFromSquare(square);
+    if (amplitudeForText === null) {
+      return null;
+    }
+    yText = yInterceptText(scan.offset, amplitudeForText, yValue,
+      sinTerm.argument.pi.isZero() && sinTerm.argument.rad.isZero(), b);
+    return finishSineFamily(sinTerm, amplitudeForText, phasePi, phaseRad, arctanSign,
+      arctanValue, scan.offset, square, yValue, yText);
+  }
+
+  // 不同相位：合矢量 P·sin(kx)+Q·cos(kx)；仅当 P、Q 可精确识别为单一根式时接管
+  if (!a.isRational() || !b.isRational()) {
+    return null;
+  }
+  const sinPhase: number = Math.PI * sinTerm.argument.pi.toNumber()
+    + sinTerm.argument.rad.toNumber();
+  const cosPhase: number = Math.PI * cosTerm.argument.pi.toNumber()
+    + cosTerm.argument.rad.toNumber();
+  const pValue: number = a.value() * Math.cos(sinPhase) - b.value() * Math.sin(cosPhase);
+  const qValue: number = a.value() * Math.sin(sinPhase) + b.value() * Math.cos(cosPhase);
+  const pCoefficient: RadicalCoefficient | null = recognizeRadical(pValue);
+  const qCoefficient: RadicalCoefficient | null = recognizeRadical(qValue);
+  if (pCoefficient === null || qCoefficient === null
+    || (pCoefficient.isZero() && qCoefficient.isZero())) {
+    return null;
+  }
+  square = pCoefficient.rational.multiply(pCoefficient.rational)
+    .multiply(new Rational(BigInt(pCoefficient.radical)))
+    .add(qCoefficient.rational.multiply(qCoefficient.rational)
+      .multiply(new Rational(BigInt(qCoefficient.radical))));
+  const split: PhaseSplit | null = splitCombinedPhase(pCoefficient, qCoefficient);
+  if (split === null) {
+    return null;
+  }
+  phasePi = split.pi;
+  phaseRad = Rational.zero();
+  arctanSign = split.arctanSign;
+  arctanValue = split.arctanValue;
   const amplitude: Amplitude | null = amplitudeFromSquare(square);
   if (amplitude === null) {
     return null;
   }
-  const phase: PhaseSplit | null = splitCombinedPhase(a, b);
-  if (phase === null) {
-    return null;
-  }
-  const data: GraphAnalysisData = buildSineFamilyData(
-    new SineFamilySpec(sinTerm.slope, amplitude, phase.pi, phase.arctanSign,
-      phase.arctanValue));
-  applyYIntercept(data, b);
-  return data;
+  // 合矢量形式下 f(0) = c + Q
+  yValue = scan.offset.toNumber() + qCoefficient.value();
+  yText = yInterceptText(scan.offset, amplitude, yValue, true, qCoefficient);
+  return finishSineFamily(sinTerm, amplitude, phasePi, phaseRad, arctanSign,
+    arctanValue, scan.offset, square, yValue, yText);
 }
 
-/** sin(kx)·cos(kx) = sin(2kx)/2 的精确分析；不匹配返回 null */
+/** 组装正弦族数据 */
+function finishSineFamily(term: TrigTerm, amplitude: Amplitude, phasePi: Rational,
+  phaseRad: Rational, arctanSign: number, arctanValue: Rational, offset: Rational,
+  square: Rational, yValue: number, yText: string): GraphAnalysisData {
+  return buildSineFamilyData(new SineFamilySpec(term.argument.slope, amplitude,
+    phasePi, phaseRad, arctanSign, arctanValue, offset, square, yValue, yText));
+}
+
+/** sin(kx+φ)·cos(kx+φ) = sin(2kx+2φ)/2（可带常数 c）的精确分析；不匹配返回 null */
 function analyzeProduct(node: ExprNode): GraphAnalysisData | null {
+  const additive: AdditiveScan = new AdditiveScan();
+  if (!collectAdditiveParts(node, 1, additive, 0) || additive.parts.length !== 1) {
+    return null;
+  }
+  const part: SignedPart = additive.parts[0];
   const scan: ProductScan = new ProductScan();
-  if (!collectProductFactors(node, scan, 0)) {
+  if (!collectProductFactors(part.node, scan, 0)) {
     return null;
   }
-  if (scan.names.length !== 2 || scan.slopes.length !== 2) {
+  if (part.sign < 0) {
+    scan.coefficient = scan.coefficient.negate();
+  }
+  if (scan.names.length !== 2 || scan.arguments.length !== 2) {
     return null;
   }
-  if (scan.names[0] === scan.names[1] || scan.slopes[0] !== scan.slopes[1]) {
+  if (scan.names[0] === scan.names[1] || !scan.arguments[0].equals(scan.arguments[1])) {
     return null;
   }
   if (scan.coefficient.isZero()) {
@@ -805,20 +1116,35 @@ function analyzeProduct(node: ExprNode): GraphAnalysisData | null {
     phasePi = Rational.one();
   }
   const amplitude: Amplitude = amplitudeFromRadicalCoefficient(halfCoefficient);
-  const slope: number = scan.slopes[0] * 2;
-  const data: GraphAnalysisData = buildSineFamilyData(
-    new SineFamilySpec(slope, amplitude, phasePi, 0, Rational.zero()));
-  // sin(kx)·cos(kx) 在 x = 0 处为 0
-  data.yIntercept = 0;
-  if (data.overrides !== null) {
-    data.overrides.yIntercepts = ['y = 0'];
+  const argument: TermArgument = scan.arguments[0];
+  const slope: Rational = argument.slope.multiply(new Rational(2n));
+  const totalPi: Rational = argument.pi.multiply(new Rational(2n)).add(phasePi);
+  const totalRad: Rational = argument.rad.multiply(new Rational(2n));
+  const square: Rational = halfCoefficient.rational.multiply(halfCoefficient.rational)
+    .multiply(new Rational(BigInt(halfCoefficient.radical)));
+  const phaseAngle: number = Math.PI * totalPi.toNumber() + totalRad.toNumber();
+  const yValue: number = additive.offset.toNumber()
+    + amplitude.value * Math.sin(phaseAngle);
+  const phaseFree: boolean = totalPi.isZero() && totalRad.isZero();
+  let yText: string;
+  if (phaseFree) {
+    yText = rationalValueText(additive.offset, MINUS_SIGN);
+  } else if (Math.abs(yValue - amplitude.value) <= 1e-12 * Math.max(1, amplitude.value)) {
+    yText = amplitude.text;
+  } else if (Math.abs(yValue + amplitude.value) <= 1e-12 * Math.max(1, amplitude.value)) {
+    yText = MINUS_SIGN + amplitude.text;
+  } else if (Math.abs(yValue) <= 1e-12) {
+    yText = '0';
+  } else {
+    yText = formatTrigValue(yValue);
   }
-  return data;
+  return buildSineFamilyData(new SineFamilySpec(slope, amplitude, totalPi, totalRad,
+    0, Rational.zero(), additive.offset, square, yValue, yText));
 }
 
 /**
- * 同频正余弦叠加/乘积的精确分析；不匹配返回 null（调用方保留数值结果）。
- * 只处理弧度制下的裸参数 kx。
+ * 同频正余弦叠加（含相位/常数/有理斜率）与乘积恒等式的精确分析；
+ * 不匹配返回 null（调用方保留数值结果）。只处理弧度制。
  */
 export function analyzeTrigCombination(node: ExprNode): GraphAnalysisData | null {
   const sum: GraphAnalysisData | null = analyzeSum(node);

@@ -170,6 +170,10 @@ function applySymbolic(fn: RationalFunction, node: ExprNode, data: GraphAnalysis
     if (derivative.range !== null) {
       data.range = derivative.range;
     }
+    // 值域端点含二次根式（如 (x²+1)/(x−1) → [2+2√2, ∞)）时用精确文本覆盖
+    if (derivative.rangeText.length > 0) {
+      overrides.range = derivative.rangeText;
+    }
   }
 }
 

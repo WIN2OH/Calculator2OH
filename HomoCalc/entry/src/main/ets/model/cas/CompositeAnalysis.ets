@@ -36,6 +36,10 @@ export class CompositeAnalysisResult {
   maxima: AnalysisPoint[] = [];
   monotone: MonotoneIntervalData[] = [];
   monotoneStatus: string = MONOTONE_STATUS_UNKNOWN;
+  /** 拐点：二阶导数变号点（符号求导 + 二分定位） */
+  inflections: AnalysisPoint[] = [];
+  /** 二阶导数可用、拐点已重新计算（即使为空也代表采样列表应被替换） */
+  inflectionsComputed: boolean = false;
 }
 
 function signOf(value: number): number {
@@ -135,6 +139,65 @@ export function analyzeComposite(node: ExprNode, options: AnalysisOptions): Comp
     slopes.push(isFinite(slope) ? slope : NaN);
   }
 
+  // 拐点：二阶导数变号（采样网格隔离 + 二分），替代数值 provider 的差分噪声
+  let secondDerivative: ExprNode | null = null;
+  try {
+    secondDerivative = differentiate(derivative);
+  } catch (error) {
+    secondDerivative = null;
+  }
+  const inflectionValues: number[] = [];
+  const inflections: AnalysisPoint[] = [];
+  let inflectionsComputed: boolean = false;
+  if (secondDerivative !== null) {
+    inflectionsComputed = true;
+    for (let i = 0; i <= count; i++) {
+      const second: number = evaluator.evaluateAt(secondDerivative,
+        SAMPLE_MIN_X + i * step);
+      inflectionValues.push(isFinite(second) ? second : NaN);
+    }
+    const candidates: number[] = [];
+    for (let i = 1; i <= count; i++) {
+      const x0: number = SAMPLE_MIN_X + (i - 1) * step;
+      const x1: number = SAMPLE_MIN_X + i * step;
+      if (!isFinite(values[i - 1]) || !isFinite(values[i])) {
+        continue;
+      }
+      const s0: number = signOf(inflectionValues[i - 1]);
+      const s1: number = signOf(inflectionValues[i]);
+      if (s0 !== 0 && s1 !== 0 && s0 !== s1) {
+        pushUnique(candidates, bisectDerivative(evaluator, secondDerivative, x0, x1, s0));
+        continue;
+      }
+      if (!isFinite(inflectionValues[i - 1]) || !isFinite(inflectionValues[i])) {
+        const left: number = derivativeNear(evaluator, secondDerivative, x0, step * 0.25);
+        const right: number = derivativeNear(evaluator, secondDerivative, x1, -step * 0.25);
+        if (left !== 0 && right !== 0 && left !== right) {
+          pushUnique(candidates, (x0 + x1) / 2);
+        }
+        continue;
+      }
+      if (s0 === 0 && s1 !== 0) {
+        pushUnique(candidates, x0);
+      } else if (s1 === 0 && s0 !== 0) {
+        pushUnique(candidates, x1);
+      }
+    }
+    candidates.sort((left: number, right: number) => left - right);
+    for (let i = 0; i < candidates.length && inflections.length < MAX_ITEMS; i++) {
+      const x: number = candidates[i];
+      if (!isFinite(functionValue(evaluator, node, x))) {
+        continue;
+      }
+      const leftSign: number = derivativeNear(evaluator, secondDerivative, x, -step * 0.01);
+      const rightSign: number = derivativeNear(evaluator, secondDerivative, x, step * 0.01);
+      if (leftSign !== 0 && rightSign !== 0 && leftSign !== rightSign) {
+        const value: number = functionValue(evaluator, node, x);
+        inflections.push(new AnalysisPoint(x, value));
+      }
+    }
+  }
+
   const critical: number[] = [];
   for (let i = 1; i <= count; i++) {
     const x0: number = SAMPLE_MIN_X + (i - 1) * step;
@@ -165,6 +228,8 @@ export function analyzeComposite(node: ExprNode, options: AnalysisOptions): Comp
   critical.sort((left: number, right: number) => left - right);
 
   const result: CompositeAnalysisResult = new CompositeAnalysisResult();
+  result.inflections = inflections;
+  result.inflectionsComputed = inflectionsComputed;
   for (let i = 0; i < critical.length; i++) {
     const x: number = critical[i];
     const value: number = functionValue(evaluator, node, x);

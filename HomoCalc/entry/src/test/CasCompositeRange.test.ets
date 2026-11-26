@@ -1,7 +1,7 @@
 import { describe, it, expect } from '@ohos/hypium';
 import { CasParser } from '../main/ets/model/cas/Parser';
 import { ExprNode } from '../main/ets/model/cas/Ast';
-import { composeCompositeRange, innerRangeOf } from '../main/ets/model/cas/CompositeRangeAnalysis';
+import { composeCompositeRange, composeInverseTrigRange, innerRangeOf, InverseTrigRange } from '../main/ets/model/cas/CompositeRangeAnalysis';
 import { SymbolicAnalysisProvider } from '../main/ets/model/cas/SymbolicAnalysisProvider';
 import { AnalysisOptions } from '../main/ets/model/cas/Types';
 import { IntervalSet } from '../main/ets/model/cas/IntervalSet';
@@ -115,6 +115,31 @@ export default function casCompositeRangeTest() {
       // 周期与奇偶性同样由符号路径给出
       expect(data.overrides === null ? '' : data.overrides.periodicity).assertEqual('π');
       expect(data.parity).assertEqual('odd');
+    });
+    it('composes inverse-trig outer ranges with exact π text', 0, () => {
+      const atan = composeInverseTrigRange(parse('atan(x^2)'));
+      expect(atan === null ? '' : atan.text).assertEqual('y ∈ [0, π/2)');
+      const shifted = composeInverseTrigRange(parse('atan(x^2+1)'));
+      expect(shifted === null ? '' : shifted.text).assertEqual('y ∈ [π/4, π/2)');
+      const bounded = composeInverseTrigRange(parse('atan(sin(x))'));
+      expect(bounded === null ? '' : bounded.text).assertEqual('y ∈ [-π/4, π/4]');
+      const arcsine = composeInverseTrigRange(parse('asin(x^2)'));
+      expect(arcsine === null ? '' : arcsine.text).assertEqual('y ∈ [0, π/2]');
+      const arccosine = composeInverseTrigRange(parse('acos(x^2)'));
+      expect(arccosine === null ? '' : arccosine.text).assertEqual('y ∈ [0, π/2]');
+      // 值域端点不是 π 分数时只给数值区间，不强行排版
+      const nonSpecial = composeInverseTrigRange(parse('atan(x^2+2)'));
+      expect(nonSpecial === null ? 'null' : nonSpecial.text).assertEqual('');
+
+      // provider 层：atan(x^2) 的面板文本与 asin(x^2+2) 的空定义域
+      const provider = new SymbolicAnalysisProvider();
+      const composite = provider.analyze('atan(x^2)', new AnalysisOptions());
+      expect(composite.overrides === null ? '' : composite.overrides.range).assertEqual('y ∈ [0, π/2)');
+      expect(composite.range === null ? false : composite.range.contains(1.5)).assertTrue();
+      expect(composite.range === null ? true : composite.range.contains(Math.PI / 2)).assertFalse();
+      const empty = provider.analyze('asin(x^2+2)', new AnalysisOptions());
+      expect(empty.domain === null ? true : empty.domain.isEmpty()).assertTrue();
+      expect(empty.range === null ? true : empty.range.isEmpty()).assertTrue();
     });
   });
 }
