@@ -10,7 +10,13 @@ import { EquationKind, PlottableEquation } from './PlottableEquation';
 import { Viewport } from './Viewport';
 import { calculateStep, formatTick, worldToScreenX, worldToScreenY } from './ViewportTransform';
 import { CURVE_STEP_MIN_JUMP_PX, isStepJumpCandidate, shouldBreakCurveSegment } from './CurveContinuity';
-import { inequalityBoundaryTokens, inequalityVerticalBoundaryTokens } from './InequalityBoundary';
+import {
+  BOUNDARY_FUNCTION,
+  BOUNDARY_IMPLICIT,
+  BOUNDARY_VERTICAL,
+  InequalityBoundaryPlan,
+  planInequalityBoundary
+} from './InequalityBoundary';
 
 /** 线型 → Canvas 虚线数组 */
 export function equationLineDash(style: string, width: number): number[] {
@@ -131,8 +137,19 @@ export class GraphRenderer {
    */
   private drawEqualityCurve(ctx: CanvasRenderingContext2D, w: number, h: number,
     item: PlottableEquation, input: GraphRenderInput, output: GraphRenderOutput): void {
+    ctx.strokeStyle = item.color();
+    ctx.lineWidth = input.lineWidth;
+    this.strokeImplicitCurve(ctx, w, h, input, item.eqLeftTokens, item.eqRightTokens, output);
+  }
+
+  /**
+   * 绘制 f(x,y)=0 的零等值线（f = left - right），供隐式等式与隐式不等式边界共用。
+   * 调用方负责 strokeStyle/lineWidth/虚线样式。
+   */
+  private strokeImplicitCurve(ctx: CanvasRenderingContext2D, w: number, h: number,
+    input: GraphRenderInput, leftTokens: Token[], rightTokens: Token[],
+    output: GraphRenderOutput): void {
     const vp: Viewport = input.viewport;
-    const color: string = item.color();
     // 高精度模式下网格单元减半，捕捉更窄的曲线特征
     const cellPx: number = input.fineSampling ? 3 : 6;
     const cols: number = Math.ceil(w / cellPx);
@@ -147,21 +164,17 @@ export class GraphRenderer {
       for (let c = 0; c <= cols; c++) {
         const wx: number = vp.xMin + c * dx;
         const wy: number = vp.yMax - r * dy;
-        const f: number = this.engine.evaluateEqualityAt(item.eqLeftTokens, item.eqRightTokens, wx, wy);
+        const f: number = this.engine.evaluateEqualityAt(leftTokens, rightTokens, wx, wy);
         grid[r][c] = (isFinite(f) && !isNaN(f)) ? f : NaN;
       }
     }
 
-    ctx.strokeStyle = color;
-    ctx.lineWidth = input.lineWidth;
-    ctx.beginPath();
-
-    // 对每个单元的四条边检查符号变化并插值
+    // 对每个单元的四条边检查符号变化并插值，先收集线段
     const lerp = (a: number, b: number, fa: number, fb: number): number => {
       const t = fa / (fa - fb);
       return a + t * (b - a);
     };
-
+    const segments: number[][] = [];
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const f00 = grid[r][c];         // 左上
@@ -195,12 +208,102 @@ export class GraphRenderer {
           points.push([px0, lerp(py0, py1, f00, f01)]);
         }
 
-        // 通常 2 个交点，画线段；退化情况（4 个点）跳过
+        // 通常 2 个交点；退化情况（4 个点）取前两个
         if (points.length >= 2) {
-          ctx.moveTo(points[0][0], points[0][1]);
-          ctx.lineTo(points[1][0], points[1][1]);
+          segments.push([points[0][0], points[0][1], points[1][0], points[1][1]]);
           output.traceSegments.push([points[0][0], points[0][1], points[1][0], points[1][1]]);
         }
+      }
+    }
+
+    // 把相邻单元共享端点的线段串成折线再描边：虚线样式不会在每个 6px 小段上重新起笔，
+    // 隐式不等式边界因此能呈现正确的实线/虚线节奏。
+    const pointKey = (x: number, y: number): string => `${Math.round(x * 100)},${Math.round(y * 100)}`;
+    const adjacency: Map<string, number[]> = new Map<string, number[]>();
+    const addIndex = (key: string, index: number): void => {
+      const list: number[] | undefined = adjacency.get(key);
+      if (list === undefined) {
+        adjacency.set(key, [index]);
+      } else {
+        list.push(index);
+      }
+    };
+    for (let i = 0; i < segments.length; i++) {
+      addIndex(pointKey(segments[i][0], segments[i][1]), i);
+      addIndex(pointKey(segments[i][2], segments[i][3]), i);
+    }
+    const visited: boolean[] = [];
+    for (let i = 0; i < segments.length; i++) {
+      visited.push(false);
+    }
+    const samePoint = (x1: number, y1: number, x2: number, y2: number): boolean => {
+      return pointKey(x1, y1) === pointKey(x2, y2);
+    };
+    ctx.beginPath();
+    for (let i = 0; i < segments.length; i++) {
+      if (visited[i]) {
+        continue;
+      }
+      visited[i] = true;
+      const polyline: number[][] = [
+        [segments[i][0], segments[i][1]],
+        [segments[i][2], segments[i][3]]
+      ];
+      // 从末端向前接上共享端点的线段
+      let extended: boolean = true;
+      while (extended) {
+        extended = false;
+        const last: number[] = polyline[polyline.length - 1];
+        const candidates: number[] | undefined = adjacency.get(pointKey(last[0], last[1]));
+        if (candidates !== undefined) {
+          for (let j = 0; j < candidates.length; j++) {
+            const index: number = candidates[j];
+            if (visited[index]) {
+              continue;
+            }
+            const seg: number[] = segments[index];
+            let nextX: number = seg[0];
+            let nextY: number = seg[1];
+            if (samePoint(seg[0], seg[1], last[0], last[1])) {
+              nextX = seg[2];
+              nextY = seg[3];
+            }
+            visited[index] = true;
+            polyline.push([nextX, nextY]);
+            extended = true;
+            break;
+          }
+        }
+      }
+      // 从起点向后接上共享端点的线段
+      extended = true;
+      while (extended) {
+        extended = false;
+        const first: number[] = polyline[0];
+        const candidates: number[] | undefined = adjacency.get(pointKey(first[0], first[1]));
+        if (candidates !== undefined) {
+          for (let j = 0; j < candidates.length; j++) {
+            const index: number = candidates[j];
+            if (visited[index]) {
+              continue;
+            }
+            const seg: number[] = segments[index];
+            let prevX: number = seg[2];
+            let prevY: number = seg[3];
+            if (samePoint(seg[2], seg[3], first[0], first[1])) {
+              prevX = seg[0];
+              prevY = seg[1];
+            }
+            visited[index] = true;
+            polyline.unshift([prevX, prevY]);
+            extended = true;
+            break;
+          }
+        }
+      }
+      ctx.moveTo(polyline[0][0], polyline[0][1]);
+      for (let k = 1; k < polyline.length; k++) {
+        ctx.lineTo(polyline[k][0], polyline[k][1]);
       }
     }
 
@@ -230,27 +333,25 @@ export class GraphRenderer {
     }
 
     // 边界线：含等号（≤/≥）实线，严格不等号（</>）虚线，对齐 Windows 原版。
-    // 边界表达式取不等式另一侧：y > f(x) 用右端，f(x) < y 用左端；
-    // 只含 x 的不等式（x < c）画竖直边界；两侧都含 y 的隐式不等式不画。
+    // 能写成 y=f(x) 的按函数曲线；x=c 按竖线；其余（x²+y²≤1 等）按隐式零等值线。
     ctx.strokeStyle = color;
     ctx.lineWidth = input.lineWidth;
     const inclusive: boolean = item.inequalityOp === '<=' || item.inequalityOp === '>=';
     ctx.setLineDash(inclusive ? [] : equationLineDash('dash', input.lineWidth));
-    const boundaryTokens: Token[] = inequalityBoundaryTokens(item.leftTokens, item.rightTokens);
-    if (boundaryTokens.length > 0) {
-      this.strokeFunctionCurve(ctx, w, h, boundaryTokens, input.fineSampling ? 0.5 : 2, input, output);
-    } else {
-      const verticalTokens: Token[] = inequalityVerticalBoundaryTokens(item.leftTokens, item.rightTokens);
-      if (verticalTokens.length > 0) {
-        const constantX: number = this.engine.evaluateTokensAt(verticalTokens, 0);
-        if (isFinite(constantX) && !isNaN(constantX) && constantX >= vp.xMin && constantX <= vp.xMax) {
-          const sx: number = worldToScreenX(vp, constantX, w);
-          ctx.beginPath();
-          ctx.moveTo(sx, 0);
-          ctx.lineTo(sx, h);
-          ctx.stroke();
-        }
+    const plan: InequalityBoundaryPlan = planInequalityBoundary(item.leftTokens, item.rightTokens);
+    if (plan.mode === BOUNDARY_FUNCTION) {
+      this.strokeFunctionCurve(ctx, w, h, plan.tokens, input.fineSampling ? 0.5 : 2, input, output);
+    } else if (plan.mode === BOUNDARY_VERTICAL) {
+      const constantX: number = this.engine.evaluateTokensAt(plan.tokens, 0);
+      if (isFinite(constantX) && !isNaN(constantX) && constantX >= vp.xMin && constantX <= vp.xMax) {
+        const sx: number = worldToScreenX(vp, constantX, w);
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, h);
+        ctx.stroke();
       }
+    } else if (plan.mode === BOUNDARY_IMPLICIT) {
+      this.strokeImplicitCurve(ctx, w, h, input, item.leftTokens, item.rightTokens, output);
     }
     ctx.setLineDash([]);
   }

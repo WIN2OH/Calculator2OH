@@ -60,3 +60,41 @@ export function inequalityVerticalBoundaryTokens(leftTokens: Token[], rightToken
   }
   return [];
 }
+
+/** 边界类型：y=f(x) 曲线、x=常数 竖线、f(x,y)=0 隐式曲线（marching squares）、不绘制 */
+export const BOUNDARY_FUNCTION: string = 'function';
+export const BOUNDARY_VERTICAL: string = 'vertical';
+export const BOUNDARY_IMPLICIT: string = 'implicit';
+export const BOUNDARY_NONE: string = 'none';
+
+/** 不等式边界绘制方案（mode 决定用哪种画法，tokens 仅 function/vertical 使用） */
+export class InequalityBoundaryPlan {
+  mode: string;
+  tokens: Token[];
+
+  constructor(mode: string, tokens: Token[]) {
+    this.mode = mode;
+    this.tokens = tokens;
+  }
+}
+
+/**
+ * 选择不等式边界的绘制方式：
+ * - 能写成 y=f(x)（含常数边界）时优先按函数曲线绘制，采样更平滑；
+ * - 只含 x（如 x < c）时按竖直边界绘制；
+ * - 其余两侧都含 y 的隐式不等式（如 x² + y² ≤ 1）按 f(x,y)=left-right 的零等值线绘制。
+ */
+export function planInequalityBoundary(leftTokens: Token[], rightTokens: Token[]): InequalityBoundaryPlan {
+  const functionTokens: Token[] = inequalityBoundaryTokens(leftTokens, rightTokens);
+  if (functionTokens.length > 0) {
+    return new InequalityBoundaryPlan(BOUNDARY_FUNCTION, functionTokens);
+  }
+  const verticalTokens: Token[] = inequalityVerticalBoundaryTokens(leftTokens, rightTokens);
+  if (verticalTokens.length > 0) {
+    return new InequalityBoundaryPlan(BOUNDARY_VERTICAL, verticalTokens);
+  }
+  if (leftTokens.length > 0 && rightTokens.length > 0) {
+    return new InequalityBoundaryPlan(BOUNDARY_IMPLICIT, []);
+  }
+  return new InequalityBoundaryPlan(BOUNDARY_NONE, []);
+}
