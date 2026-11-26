@@ -9,6 +9,7 @@ import { ExprNode, FunctionNode } from './Ast';
 import { Rational } from './Rational';
 import { Polynomial } from './Polynomial';
 import { RationalFunction } from './RationalFunction';
+import { exactZeroTextsFor } from './QuadraticRoots';
 import { Interval, IntervalSet } from './IntervalSet';
 import {
   AnalysisPoint,
@@ -45,6 +46,15 @@ function buildResult(): GraphAnalysisData {
 /** 归一化 -0，避免面板/测试出现 -0 */
 function normalizeZero(value: number): number {
   return value === 0 ? 0 : value;
+}
+
+/** sqrt(ax²+bx+c) 的零点同样用求根公式精确排版（x = −√2、±1 …） */
+function applyExactZeros(polynomial: Polynomial, zeros: number[],
+  overrides: AnalysisTextOverrides): void {
+  const texts: string[] | null = exactZeroTextsFor(polynomial, zeros);
+  if (texts !== null) {
+    overrides.xIntercepts = texts;
+  }
 }
 
 /** sqrt(二次多项式) 的符号分析；不匹配返回 null */
@@ -119,6 +129,7 @@ export function analyzeQuadraticRadical(node: ExprNode): GraphAnalysisData | nul
       data.domain = IntervalSet.point(root);
       data.range = IntervalSet.point(0);
       data.xIntercepts = [root];
+      applyExactZeros(polynomial, data.xIntercepts, overrides);
       if (root === 0) {
         data.yIntercept = 0;
       } else {
@@ -131,6 +142,7 @@ export function analyzeQuadraticRadical(node: ExprNode): GraphAnalysisData | nul
     data.domain = IntervalSet.all();
     data.range = new IntervalSet([new Interval(0, Number.POSITIVE_INFINITY, true, false)]);
     data.xIntercepts = [root];
+      applyExactZeros(polynomial, data.xIntercepts, overrides);
     data.yIntercept = C >= 0 ? Math.sqrt(C) : null;
     if (data.yIntercept === null) {
       overrides.yIntercepts = [];
@@ -178,6 +190,7 @@ export function analyzeQuadraticRadical(node: ExprNode): GraphAnalysisData | nul
     rows.push(new MonotoneIntervalData(vertexX, upper, MONOTONE_DECREASING));
     data.monotone = rows;
   }
+  applyExactZeros(polynomial, data.xIntercepts, overrides);
   if (data.domain.contains(0) && C >= 0) {
     data.yIntercept = Math.sqrt(C);
   } else {

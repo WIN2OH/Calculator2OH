@@ -17,9 +17,45 @@ export default function casSymbolicProviderTest() {
       expect(data.xIntercepts.length).assertEqual(2);
       expect(closeTo(data.xIntercepts[0], -Math.sqrt(2), 1e-9)).assertTrue();
       expect(closeTo(data.xIntercepts[1], Math.sqrt(2), 1e-9)).assertTrue();
+      expect(data.overrides === null ? null : data.overrides.xIntercepts)
+        .assertEqual(['x = −√2', 'x = √2']);
       expect(closeTo(data.yIntercept === null ? 0 : data.yIntercept, -2, 1e-12)).assertTrue();
       expect(data.parity).assertEqual(PARITY_EVEN);
       expect(data.verticalAsymptotes.length).assertEqual(0);
+    });
+
+    it('writes quadratic-formula zero texts in simplified radical form', 0, () => {
+      // 判别式非完全平方：p ± q√r，按 x 升序
+      const phi = provider.analyze('x^2 + x - 1', new AnalysisOptions());
+      expect(phi.overrides === null ? null : phi.overrides.xIntercepts)
+        .assertEqual(['x = (−1 − √5)/2', 'x = (−1 + √5)/2']);
+
+      const scaled = provider.analyze('2*x^2 - 2*x - 1', new AnalysisOptions());
+      expect(scaled.overrides === null ? null : scaled.overrides.xIntercepts)
+        .assertEqual(['x = (1 − √3)/2', 'x = (1 + √3)/2']);
+
+      // 判别式为完全平方：根为有理数，写最简分数/整数
+      const rationalRoots = provider.analyze('x^2 - 4', new AnalysisOptions());
+      expect(rationalRoots.overrides === null ? null : rationalRoots.overrides.xIntercepts)
+        .assertEqual(['x = −2', 'x = 2']);
+
+      // 重根只写一次
+      const repeated = provider.analyze('x^2 + 2*x + 1', new AnalysisOptions());
+      expect(repeated.overrides === null ? null : repeated.overrides.xIntercepts)
+        .assertEqual(['x = −1']);
+
+      // 分式函数、根式与对数内部的二次零点同样精确
+      const quotient = provider.analyze('(x^2 - 2)/(x - 3)', new AnalysisOptions());
+      expect(quotient.overrides === null ? null : quotient.overrides.xIntercepts)
+        .assertEqual(['x = −√2', 'x = √2']);
+
+      const radical = provider.analyze('sqrt(x^2 - 2)', new AnalysisOptions());
+      expect(radical.overrides === null ? null : radical.overrides.xIntercepts)
+        .assertEqual(['x = −√2', 'x = √2']);
+
+      const logarithm = provider.analyze('ln(x^2 - 2)', new AnalysisOptions());
+      expect(logarithm.overrides === null ? null : logarithm.overrides.xIntercepts)
+        .assertEqual(['x = −√3', 'x = √3']);
     });
 
     it('analyzes 1/x with an exact domain and asymptote', 0, () => {

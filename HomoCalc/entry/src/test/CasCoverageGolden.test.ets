@@ -200,8 +200,16 @@ const GOLDEN_CASES: CoverageGolden[] = [
         FieldGolden.absent(), FieldGolden.absent(), 'error'),
       new CoverageGolden('x^2',
         FieldGolden.numeric(), FieldGolden.numeric(),
-        FieldGolden.numeric(), FieldGolden.absent(), FieldGolden.numeric(),
+        FieldGolden.exact('x = 0'), FieldGolden.absent(), FieldGolden.numeric(),
         FieldGolden.numeric(), FieldGolden.absent(), 'even'),
+      new CoverageGolden('x^2-2',
+        FieldGolden.numeric(), FieldGolden.numeric(),
+        FieldGolden.exact('x = −√2'), FieldGolden.absent(), FieldGolden.numeric(),
+        FieldGolden.numeric(), FieldGolden.absent(), 'even'),
+      new CoverageGolden('2*x^2-2*x-1',
+        FieldGolden.numeric(), FieldGolden.numeric(),
+        FieldGolden.exact('x = (1 − √3)/2'), FieldGolden.absent(), FieldGolden.numeric(),
+        FieldGolden.numeric(), FieldGolden.absent(), 'neither'),
       new CoverageGolden('1/x',
         FieldGolden.numeric(), FieldGolden.numeric(),
         FieldGolden.exact('∅'), FieldGolden.absent(), FieldGolden.absent(),
@@ -269,7 +277,7 @@ const GOLDEN_CASES: CoverageGolden[] = [
         FieldGolden.numeric(), FieldGolden.absent(), 'even'),
       new CoverageGolden('(x^2-1)/(x-2)',
         FieldGolden.numeric(), FieldGolden.exact('y ∈ (−∞, 4 - 2√3] ∪ [4 + 2√3, ∞)'),
-        FieldGolden.numeric(), FieldGolden.numeric(), FieldGolden.numeric(),
+        FieldGolden.exact('x = −1'), FieldGolden.numeric(), FieldGolden.numeric(),
         FieldGolden.numeric(), FieldGolden.absent(), 'neither'),];
 
 function arrayGolden(texts: string[] | null, numericLength: number): FieldGolden {

@@ -28,6 +28,7 @@ import { Interval, IntervalSet } from './IntervalSet';
 import { analyzeParity } from './ParityAnalysis';
 import { detectTrigPeriodicity } from './PeriodicityAnalysis';
 import { analyzeComposite, CompositeAnalysisResult } from './CompositeAnalysis';
+import { exactZeroTextsFor } from './QuadraticRoots';
 import { limitAtInfinity, LimitValue, LIMIT_FINITE, LIMIT_UNKNOWN } from './Limit';
 import { pushUniqueValue, sortRoots } from './AnalysisMath';
 import {
@@ -148,6 +149,14 @@ function applySimpleZeros(node: ExprNode, data: GraphAnalysisData): void {
     }
   }
   data.xIntercepts = sortRoots(zeros);
+  // 二次内层的零点用求根公式精确排版（sqrt(x²−2) → x = −√2、√2）
+  const exactTexts: string[] | null = exactZeroTextsFor(target, data.xIntercepts);
+  if (exactTexts !== null) {
+    if (data.overrides === null) {
+      data.overrides = new AnalysisTextOverrides();
+    }
+    data.overrides.xIntercepts = exactTexts;
+  }
 }
 
 /**

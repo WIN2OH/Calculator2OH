@@ -30,6 +30,8 @@ export default function casRadicalAnalysisTest() {
       expect(data.domain === null ? false : data.domain.contains(2)).assertTrue();
       expect(data.range === null ? false : data.range.contains(0)).assertTrue();
       expect(data.xIntercepts.length).assertEqual(2);
+      expect(data.overrides === null ? null : data.overrides.xIntercepts)
+        .assertEqual(['x = −1', 'x = 1']);
       expect(data.yIntercept === null).assertTrue();
       expect(data.parity).assertEqual('even');
       expect(data.minima.length).assertEqual(2);

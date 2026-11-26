@@ -20,6 +20,7 @@ import { RationalFunction } from './RationalFunction';
 import { limitAtInfinity, LimitValue, LIMIT_FINITE } from './Limit';
 import { RealRootResult, findRealRoots } from './PolynomialRoots';
 import { DerivativeAnalysisResult, analyzeDerivative } from './DerivativeAnalysis';
+import { exactZeroTextsFor } from './QuadraticRoots';
 import { IntervalSet } from './IntervalSet';
 import { containsRoot, pushUniqueValue, sortRoots } from './AnalysisMath';
 import { NumericAnalysisProvider } from './NumericAnalysisProvider';
@@ -119,6 +120,21 @@ function applyAsymptotes(node: ExprNode, fn: RationalFunction, data: GraphAnalys
   data.obliqueAsymptotes = [];
 }
 
+/**
+ * 二次分子的零点用求根公式的精确形式排版（x = −√2、(1 ± √3)/2 …）；
+ * 数值零点与公式根不能一一对应（如数值求根遗漏）时保留数值排版。
+ */
+function applyExactQuadraticZeros(numerator: Polynomial, zeros: number[],
+  overrides: AnalysisTextOverrides): void {
+  if (zeros.length === 0) {
+    return;
+  }
+  const texts: string[] | null = exactZeroTextsFor(numerator, zeros);
+  if (texts !== null) {
+    overrides.xIntercepts = texts;
+  }
+}
+
 function applySymbolic(fn: RationalFunction, node: ExprNode, data: GraphAnalysisData): void {
   const overrides: AnalysisTextOverrides = new AnalysisTextOverrides();
   data.overrides = overrides;
@@ -137,6 +153,8 @@ function applySymbolic(fn: RationalFunction, node: ExprNode, data: GraphAnalysis
       }
     }
     data.xIntercepts = sortRoots(zeros);
+    // 二次分子：零点用求根公式的精确形式（x = −√2、(1 ± √3)/2 …）
+    applyExactQuadraticZeros(fn.numerator, data.xIntercepts, overrides);
   }
   if (denominatorRoots.complete) {
     data.verticalAsymptotes = sortRoots(denominatorRoots.roots);

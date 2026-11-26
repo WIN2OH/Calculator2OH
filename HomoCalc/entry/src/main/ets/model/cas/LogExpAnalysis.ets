@@ -10,6 +10,7 @@ import { ExprNode, FunctionNode } from './Ast';
 import { Rational } from './Rational';
 import { Polynomial } from './Polynomial';
 import { RationalFunction } from './RationalFunction';
+import { exactZeroTextsFor } from './QuadraticRoots';
 import { Interval, IntervalSet } from './IntervalSet';
 import {
   AnalysisPoint,
@@ -190,6 +191,15 @@ export function analyzeQuadraticLogExp(node: ExprNode): GraphAnalysisData | null
   data.xIntercepts = zeros;
   if (zeros.length === 0) {
     overrides.xIntercepts = [];
+  } else {
+    // ln(g)=0 的零点解 g=1（二次）：用求根公式精确排版（ln(x²−2) → x = ±√3）
+    const zeroPolynomial: Polynomial = new Polynomial([
+      cRational.subtract(Rational.one()), bRational, aRational,
+    ]);
+    const exactTexts: string[] | null = exactZeroTextsFor(zeroPolynomial, zeros);
+    if (exactTexts !== null) {
+      overrides.xIntercepts = exactTexts;
+    }
   }
 
   // 垂直渐近线：g = 0

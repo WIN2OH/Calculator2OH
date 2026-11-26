@@ -130,7 +130,13 @@ Implemented:
   `HigherRadicalAnalysis` covers sqrt of degree 3–40 polynomials, and `ParityAnalysis` derives
   structural parity for general composite expressions, with
   `NumericAnalysisProvider` as fallback for parameterized/remaining expressions. Panel text follows the original formatting (`x ≠ 0`,
-  `y ∈ {1}`, `∅` intercepts, horizontal/oblique asymptotes).
+  `y ∈ {1}`, `∅` intercepts, horizontal/oblique asymptotes). Quadratic zeros are printed in
+  simplified quadratic-formula form by `model/cas/QuadraticRoots.ets` — `x²−2` → `x = −√2`,
+  `x = √2`; `x²+x−1` → `x = (−1 − √5)/2`, `x = (−1 + √5)/2`; `2x²−2x−1` → `x = (1 − √3)/2`,
+  `x = (1 + √3)/2`; a perfect-square discriminant gives reduced fractions (`x = 1/2`) and a repeated
+  root is listed once. It is wired into the rational numerator, `sqrt(ax²+bx+c)` zeros,
+  `ln/log(g)` zeros (`g = 1`) and the fallback `sqrt/abs/ln/log` paths whose inner polynomial is
+  quadratic; `exactZeroTextsFor` skips exact text when a numeric root has no closed-form match.
 - Unit converter: 12 categories (volume, length, weight, temperature, energy, area, speed,
   time, power, data, pressure, angle) with bidirectional pickers and supplementary results.
 - Date calculator (difference and add/subtract) and currency converter (bundled rate snapshot
@@ -148,7 +154,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 48 suites, 510 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 48 suites, 511 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic

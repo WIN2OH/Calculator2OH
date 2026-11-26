@@ -364,7 +364,7 @@ export class GraphAnalysisResult {
 | M0-6 Provider 适配 | 完成 | `AnalysisProvider.ets` + `NumericAnalysisProvider.ets` + `pages/AnalysisPresenter.ets`；面板行为不变 |
 | M0-7 格式化复用 | 完成 | `model/cas/Format.ets`：精确值 15 位、采样近似 6 位、抹零与科学计数阈值；`CalculatorEngine` 与 `AnalysisPresenter` 已复用 |
 | M1-3 定义域（首条切片） | 完成（有理函数） | `SymbolicAnalysisProvider` 取原表达式分母因子的实零点补集；`1/x` 面板显示 `x ∈ (−∞, 0) ∪ (0, ∞)` |
-| M1-4 零点/截距（首条切片） | 完成（多项式/有理函数） | `Polynomial.ets` + `PolynomialRoots.ets`：求导递归隔离实根（含重根与无临界点情形），`x^2-2` 零点精确到 `±1.41421` |
+| M1-4 零点/截距（首条切片） | 完成（多项式/有理函数） | `Polynomial.ets` + `PolynomialRoots.ets`：求导递归隔离实根（含重根与无临界点情形）；二次零点另由 `QuadraticRoots.ets` 按求根公式精确排版，`x^2-2` → `x = −√2`、`x = √2` |
 | M1-5 奇偶性（首条切片） | 完成（有理函数） | 约分后分子/分母同奇偶 → 偶、异奇偶 → 奇；定义域不对称（含可去间断）→ 非奇非偶 |
 | M1-2 求导/极值/值域（首条切片） | 完成（有理函数） | `DerivativeAnalysis.ets`：f′ 分子实根 → 极值/单调区间，f″ 分子变号 → 拐点；值域由各单调支端点极限取并（含极点侧 ±∞、无穷远水平极限与开闭端），`x^3` 单调区间合并为 `(−∞, ∞) 上升`，`1/x` 值域为 `(−∞, 0) ∪ (0, ∞)` |
 | M1-1 化简（首条切片） | 完成 | `Simplifier.ets`：精确常量折叠、中性元素、多项式同类项合并、sin²+cos²=1、ln(exp(g))=g、sqrt(g²)=\|g\|；只做保定义域改写，`x/x`、`(x²-1)/(x-1)` 仍保留孔洞 |
@@ -383,6 +383,7 @@ export class GraphAnalysisResult {
 | P1 参数扩展 `k·x+c` | 完成（初等/反函数） | `AffineParameter.ets` 统一识别 x、kx、x+c、kx+c、常数倍/除法；`ElementaryAnalysis` 支持 sqrt/ln/log/exp/abs 的斜率与反射（定义域、零点、截距、极值、单调方向）；`InverseAnalysis` 对 18 个反三角/双曲/反双曲函数做定义域/零点/极值/渐近线/单调区间的仿射变换 |
 | P1 高次 ln/log/exp | 完成（3–40 次多项式） | `HighDegreeLogExpAnalysis.ets`：实根隔离给出 ln/log 定义域、零点、垂直渐近线；g′ 实根给出极值与单调区间；exp 按首项符号/奇偶次数给出值域与水平渐近线；`ln(x^3+1)`、`ln(1-x^4)`、`exp(x^3-3x)`、`exp(±x^4+1)` 已覆盖；根隔离不完整时回退数值 |
 | P1 复合 ln/log/exp | 完成（abs(kx+c) / sin/cos 广义斜率 / ±c 平移） | `CompositeLogExpAnalysis.ets`：`ln/log/exp(abs(kx+c))` 精确仿射变换（拐点 x₀=−c/k、零点 (±1−c)/k、单调方向随 k 翻转）；`ln/log(sin(kx))`、`ln/log(cos(kx))` 按有理内层斜率缩放周期族定义域、(-∞,0] 值域、零点、极大值、垂直渐近线与单调区间（如 `ln(sin(2x))` → 零点 `π(4n₁+1)/4`、垂直渐近线 `πn₁/2`、周期 π）；`exp(sin(kx))`、`exp(cos(kx))` 值域 [1/e, e]、极值族与单调区间；内层相位平移（`ln(sin(2x+1))`、`exp(sin(2x+1))`）；一般嵌套 `ln/log(sin/cos(kx+φ) ± c)`：c ∈ {−1/2, 1/2, 1, 2} 精确族（`ln(sin(x)+1)` → 定义域 `x ≠ π(4n₁−1)/2`、值域 `(-∞, ln 2]`、零点 `πn₁`；c=2 有精确拐点 fn(θ)=−1/2），exp 接受任意有理 c（值域 `[e^(c−1), e^(c+1)]`）；内层斜率复用广义线性解析：有理斜率、π 吸收斜率（`log(cos(πx) + 1)` → 定义域 `x ≠ 2n₁ + 1`、值域 `(-∞, log 2]`、Y 截距 `y = log 2`、极大 `(2n₁, log 2)`，与原版一致）与 e/√n 斜率均可用，分配律写法 `cos(π(x+1))` 直接生效；x = 0 处 sin/cos 为 0/±1 时 Y 截距给出精确文本（`y = log 2`、`y = e^2`）；其余嵌套（如 `ln(sin(2x) + √2)` 的极值/单调/零点）仍回退数值，但值域由 `CompositeRangeAnalysis` 精确合成 |
+| 二次零点精确排版 | 完成 | `QuadraticRoots.ets`：判别式平方因子提出后写成 `p ± q√r` 或 `(P ± Q√r)/D`；`x²−2` → `x = −√2`、`x = √2`，`x²+x−1` → `x = (−1 − √5)/2`、`x = (−1 + √5)/2`，`2x²−2x−1` → `x = (1 − √3)/2`、`x = (1 + √3)/2`，完全平方判别式写最简分数（`x²−1.5x+0.5` → `x = 1/2`、`x = 1`），重根只写一次；已接入有理函数分子、`sqrt(ax²+bx+c)` 零点、`ln/log` 的 `g=1` 零点与兜底的 `sqrt/abs/ln/log` 二次内层 |
 | 三角乘积归一化（同斜率） | 完成 | `TrigCombinationAnalysis.ets` 的积化和差：`sin(x)·sin(x)` → 值域 `[0, 1]`、周期 `π`、零点/极小 `πn₁`（相切）、极大 `(π(2n₁−1)/2, 1)`、偶函数；`cos(x)·cos(x)` 同理；`2sin²(x)+1` → `[1, 3]`、`−sin²(x)` → `[−1, 0]`；相位差为特殊角的组合（`sin(x)·sin(x+π/3)` → `[−0.25, 0.75]`、`sin(x)·cos(x+π/2)` → `[−1, 0]`）同样精确；常数项无理（`sin(x)·sin(x+1)`）与异频乘积仍回退 |
 | 复合 ln/log 值域合成 | 完成（任意可证明内层值域） | `CompositeRangeAnalysis.ets`：`logRangeOf` 把内层精确值域映射到 `ln`/`log`（跨 0 区间→`(−∞, ln high]`，整段 ≤0 不贡献）；`√2` 等根式常数先做常数折叠；外层仿射包装 `−f`、`c·f`、`f+c` 逐层映射；`ln(sin(2x)+√2)` → 端点 `ln(√2∓1)`、`ln(x²+1)` → `[0, ∞)`、`ln(cos(x)+0.5)` → `(-∞, ln(3/2)]`、`2·ln(sin(x)+√2)+1` 均已覆盖 |
 | 二次根式分析 `sqrt(ax²+bx+c)` | 完成 | `RadicalAnalysis.ets` + `CasRadicalAnalysis.test.ets`：按判别式与顶点给出定义域、值域、零点、极小/极大、单调区间与奇偶性；`sqrt(x²+1)` → 定义域 ℝ、值域 `y ≥ 1`、极小 `(0,1)`；`sqrt(1-x²)` → 定义域 `[-1,1]`、值域 `[0,1]`、极大 `(0,1)` |
@@ -452,7 +453,7 @@ export class GraphAnalysisResult {
 3. ✅ 已完成 provider 抽象：`AnalysisProvider.ets` + `NumericAnalysisProvider.ets` + `pages/AnalysisPresenter.ets`，`GraphingView` 已切换到统一接口且面板输出不变（M0-6）。
 4. ✅ 已完成格式化复用（M0-7）：`model/cas/Format.ets` 统一数值文本规则，`CalculatorEngine` 与 `AnalysisPresenter` 复用 `Decimal` 的 15 位显示策略；面板采样值用 6 位有效数字并保留近零吸附。
 5. ✅ 已完成 M1 第一条符号切片：`Polynomial.ets`、`PolynomialRoots.ets`、`RationalFunction.ets`、`SymbolicAnalysisProvider.ets`；有理函数的定义域、零点/截距、垂直渐近线与奇偶性走精确路径，其余表达式回退数值 provider。
-6. 下一步：带相位/平移/分数斜率的同频正余弦叠加、三角乘积归一化、复合 ln/log 值域合成均已完成；剩余回退为嵌套根式相位（`sin(x+π/4)+cos(x)`）、π 吸收斜率+弧度相位（`sin(πx+1)`）、异频乘积求和的极值族，以及复合函数的零点/极值/单调精确族。每完成一个里程碑，更新 README「已知差异」与本文档状态列，保持文档与实现同步。
+6. 下一步：带相位/平移/分数斜率的同频正余弦叠加、三角乘积归一化、复合 ln/log 值域合成、二次零点求根公式精确排版均已完成；剩余回退为嵌套根式相位（`sin(x+π/4)+cos(x)`）、π 吸收斜率+弧度相位（`sin(πx+1)`）、异频乘积求和的极值族，以及复合函数的零点/极值/单调精确族。每完成一个里程碑，更新 README「已知差异」与本文档状态列，保持文档与实现同步。
 
 ---
 
