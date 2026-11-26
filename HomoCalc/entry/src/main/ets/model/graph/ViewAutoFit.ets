@@ -18,6 +18,7 @@
 
 import { FunctionPlotterEngine, Token } from '../FunctionPlotterEngine';
 import { EquationKind, PlottableEquation } from './PlottableEquation';
+import { inequalityBoundaryTokens } from './InequalityBoundary';
 import { Viewport } from './Viewport';
 
 /**
@@ -193,9 +194,9 @@ export class ViewAutoFit {
           curves.push(eq.tokens);
         }
       } else if (eq.kind === EquationKind.Inequality) {
-        // y > f(x) 形式：左端恰为单个 y 变量时用右侧表达式作边界曲线；
+        // y > f(x) / f(x) < y：用可写成 y=f(x) 的一侧作边界曲线参与拟合；
         // 其余隐式不等式无法线性拟合，保持默认窗口
-        const boundary: Token[] = ViewAutoFit.inequalityBoundaryTokens(eq);
+        const boundary: Token[] = inequalityBoundaryTokens(eq.leftTokens, eq.rightTokens);
         if (boundary.length > 0) {
           curves.push(boundary);
         }
@@ -285,27 +286,6 @@ export class ViewAutoFit {
         -ViewAutoFit.DEFAULT_HALF_SPAN, ViewAutoFit.DEFAULT_HALF_SPAN);
     }
     return new Viewport(xMin, xMax, yMin, yMax);
-  }
-
-  /**
-   * 不等式边界曲线：`y > f(x)`（左端恰为单个 y 变量且右端不含 y）返回右端 Token，
-   * 其余形式返回空数组（不参与拟合）。
-   */
-  private static inequalityBoundaryTokens(eq: PlottableEquation): Token[] {
-    if (eq.leftTokens.length !== 1) {
-      return [];
-    }
-    const only: Token = eq.leftTokens[0];
-    if (only.type !== 'variable' || only.value !== 'y') {
-      return [];
-    }
-    for (let i = 0; i < eq.rightTokens.length; i++) {
-      const t: Token = eq.rightTokens[i];
-      if (t.type === 'variable' && t.value === 'y') {
-        return [];
-      }
-    }
-    return eq.rightTokens;
   }
 
   /** 拟合单条曲线；返回 null 表示整条曲线在探测窗口内无有效采样 */

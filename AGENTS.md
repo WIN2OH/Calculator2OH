@@ -83,7 +83,10 @@ Two-layer architecture:
   `CompositeTrigFamilies`) are hooked from `FallbackEnrichment.ets` instead.
   Graphing rendering is side-effect free in `model/graph/`: `GraphRenderer.ets` draws from a
   `GraphRenderInput` (equations/`Viewport`/line width/fine-sampling/dark) and returns the trace
-  caches; `ViewportTransform.ets` owns world↔screen math and grid steps; `ViewAutoFit.ets` picks the
+  caches; curve breaks (step jumps such as floor/ceil and asymptotes) come from
+  `model/graph/CurveContinuity.ets`, inequality boundary selection (including the x-only vertical
+  boundary) from `model/graph/InequalityBoundary.ets` (shared with `ViewAutoFit.ets`);
+  `ViewportTransform.ets` owns world↔screen math and grid steps; `ViewAutoFit.ets` picks the
   reset/auto-fit window (default ±10, wide-domain framing, and an extrema-core shrink when polynomial
   tails inflate the y span, e.g. `x⁴+x³−2x²−3x+2` → x ∈ [−2, 2] instead of ±10 with y up to 1e4);
   `TraceLocator.ets` finds
@@ -172,7 +175,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 48 suites, 537 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 50 suites, 558 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic

@@ -9,6 +9,8 @@ import { FunctionPlotterEngine, Token } from '../FunctionPlotterEngine';
 import { EquationKind, PlottableEquation } from './PlottableEquation';
 import { Viewport } from './Viewport';
 import { calculateStep, formatTick, worldToScreenX, worldToScreenY } from './ViewportTransform';
+import { CURVE_STEP_MIN_JUMP_PX, isStepJumpCandidate, shouldBreakCurveSegment } from './CurveContinuity';
+import { inequalityBoundaryTokens, inequalityVerticalBoundaryTokens } from './InequalityBoundary';
 
 /** 线型 → Canvas 虚线数组 */
 export function equationLineDash(style: string, width: number): number[] {
@@ -227,15 +229,29 @@ export class GraphRenderer {
       }
     }
 
-    // 绘制边界线（将不等式左侧当作 y=f(x) 绘制；含间断断笔处理）
-    if (item.inequalityOp === '<=' || item.inequalityOp === '>=') {
-      ctx.setLineDash([]);
-    } else {
-      ctx.setLineDash([5, 5]);
-    }
+    // 边界线：含等号（≤/≥）实线，严格不等号（</>）虚线，对齐 Windows 原版。
+    // 边界表达式取不等式另一侧：y > f(x) 用右端，f(x) < y 用左端；
+    // 只含 x 的不等式（x < c）画竖直边界；两侧都含 y 的隐式不等式不画。
     ctx.strokeStyle = color;
     ctx.lineWidth = input.lineWidth;
-    this.strokeFunctionCurve(ctx, w, h, item.leftTokens, input.fineSampling ? 0.5 : 2, input, output);
+    const inclusive: boolean = item.inequalityOp === '<=' || item.inequalityOp === '>=';
+    ctx.setLineDash(inclusive ? [] : equationLineDash('dash', input.lineWidth));
+    const boundaryTokens: Token[] = inequalityBoundaryTokens(item.leftTokens, item.rightTokens);
+    if (boundaryTokens.length > 0) {
+      this.strokeFunctionCurve(ctx, w, h, boundaryTokens, input.fineSampling ? 0.5 : 2, input, output);
+    } else {
+      const verticalTokens: Token[] = inequalityVerticalBoundaryTokens(item.leftTokens, item.rightTokens);
+      if (verticalTokens.length > 0) {
+        const constantX: number = this.engine.evaluateTokensAt(verticalTokens, 0);
+        if (isFinite(constantX) && !isNaN(constantX) && constantX >= vp.xMin && constantX <= vp.xMax) {
+          const sx: number = worldToScreenX(vp, constantX, w);
+          ctx.beginPath();
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx, h);
+          ctx.stroke();
+        }
+      }
+    }
     ctx.setLineDash([]);
   }
 
@@ -340,8 +356,9 @@ export class GraphRenderer {
 
   /**
    * 逐采样绘制 y=f(x) 曲线（供普通曲线与不等式边界共用）。
-   * 断笔条件：采样未定义（NaN/∞）、超出视口 100 倍高度、或相邻采样跳变过大
-   * 且中点采样偏离线性插值（渐近线/间断点，如 tan(x)、1/(x-3)，避免错误插值连线）。
+   * 断笔条件：采样未定义（NaN/∞）、超出视口 100 倍高度、渐近线大跳变，
+   * 或阶跃函数（floor/ceil 等）的竖直跳变——判据见 CurveContinuity.shouldBreakCurveSegment。
+   * 需要相邻采样与线段中点，因此先整段采样、给每段分类，再连线。
    * 同时将有效采样写入 output.curveSamples 供最近点追踪使用。
    */
   private strokeFunctionCurve(ctx: CanvasRenderingContext2D, w: number, h: number, tokens: Token[],
@@ -351,45 +368,90 @@ export class GraphRenderer {
     const samples: number = Math.max(1, Math.floor(w / sampleStepPx));
     const xStep: number = (vp.xMax - vp.xMin) / samples;
 
-    ctx.beginPath();
-
-    let penDown: boolean = false;
-    let prevX: number = NaN;
-    let prevY: number = NaN;
-
+    const xs: number[] = [];
+    const ys: number[] = [];
+    const screenXs: number[] = [];
+    const screenYs: number[] = [];
+    const valid: boolean[] = [];
     for (let i = 0; i <= samples; i++) {
       const x: number = vp.xMin + i * xStep;
       const y: number = this.engine.evaluateTokensAt(tokens, x);
+      const ok: boolean = !isNaN(y) && isFinite(y) && y >= vp.yMin - 100 && y <= vp.yMax + 100;
+      xs.push(x);
+      ys.push(y);
+      valid.push(ok);
+      screenXs.push(worldToScreenX(vp, x, w));
+      screenYs.push(ok ? worldToScreenY(vp, y, h) : NaN);
+    }
 
-      if (isNaN(y) || !isFinite(y) || y < vp.yMin - 100 || y > vp.yMax + 100) {
+    // 第一遍：逐段分类（渐近线断笔、阶跃候选），供第二遍画线时回看/前瞻
+    const segmentBreak: boolean[] = [];
+    const segmentCandidate: boolean[] = [];
+    const jumpWorlds: number[] = [];
+    const jumpScreens: number[] = [];
+    const midValids: boolean[] = [];
+    const deviations: number[] = [];
+    for (let i = 0; i <= samples; i++) {
+      segmentBreak.push(false);
+      segmentCandidate.push(false);
+      jumpWorlds.push(NaN);
+      jumpScreens.push(NaN);
+      midValids.push(true);
+      deviations.push(0);
+    }
+    for (let i = 1; i <= samples; i++) {
+      if (!valid[i - 1] || !valid[i]) {
+        continue;
+      }
+      const jumpWorld: number = Math.abs(ys[i] - ys[i - 1]);
+      const jumpScreen: number = Math.abs(screenYs[i] - screenYs[i - 1]);
+      jumpWorlds[i] = jumpWorld;
+      jumpScreens[i] = jumpScreen;
+      if (jumpWorld > yRange * 0.5 || jumpScreen > CURVE_STEP_MIN_JUMP_PX) {
+        const midY: number = this.engine.evaluateTokensAt(tokens, (xs[i - 1] + xs[i]) / 2);
+        midValids[i] = !isNaN(midY) && isFinite(midY);
+        if (midValids[i]) {
+          const midScreen: number = worldToScreenY(vp, midY, h);
+          deviations[i] = Math.abs(midScreen - (screenYs[i - 1] + screenYs[i]) / 2);
+        }
+        segmentCandidate[i] = isStepJumpCandidate(jumpScreen, midValids[i], deviations[i]);
+      }
+    }
+    for (let i = 1; i <= samples; i++) {
+      if (!valid[i - 1] || !valid[i]) {
+        continue;
+      }
+      const leftDelta: number = i >= 2 && valid[i - 2] ? Math.abs(ys[i - 1] - ys[i - 2]) : NaN;
+      const rightDelta: number = i + 1 <= samples && valid[i + 1] ? Math.abs(ys[i + 1] - ys[i]) : NaN;
+      const leftCandidate: boolean = i >= 2 ? segmentCandidate[i - 1] : false;
+      const rightCandidate: boolean = i + 1 <= samples ? segmentCandidate[i + 1] : false;
+      segmentBreak[i] = shouldBreakCurveSegment(jumpWorlds[i], jumpScreens[i], yRange,
+        midValids[i], deviations[i], leftDelta, rightDelta, leftCandidate, rightCandidate);
+    }
+
+    // 第二遍：按断笔标记连线
+    ctx.beginPath();
+    let penDown: boolean = false;
+    for (let i = 0; i <= samples; i++) {
+      if (!valid[i]) {
         penDown = false;
         continue;
       }
-
-      const sx: number = worldToScreenX(vp, x, w);
-      const sy: number = worldToScreenY(vp, y, h);
+      const x: number = xs[i];
+      const y: number = ys[i];
+      const sx: number = screenXs[i];
+      const sy: number = screenYs[i];
       output.curveSamples.push([x, y]);
 
-      if (penDown) {
-        // 渐近线/间断检测：段内 y 跳变远超视口高度比例时，用中点采样验证连续性
-        const jump: number = Math.abs(y - prevY);
-        if (jump > yRange * 0.5) {
-          const midY: number = this.engine.evaluateTokensAt(tokens, (prevX + x) / 2);
-          const interp: number = (prevY + y) / 2;
-          if (isNaN(midY) || !isFinite(midY) || Math.abs(midY - interp) > jump) {
-            penDown = false;
-          }
-        }
+      if (penDown && segmentBreak[i]) {
+        penDown = false;
       }
-
       if (!penDown) {
         ctx.moveTo(sx, sy);
         penDown = true;
       } else {
         ctx.lineTo(sx, sy);
       }
-      prevX = x;
-      prevY = y;
     }
 
     ctx.stroke();
