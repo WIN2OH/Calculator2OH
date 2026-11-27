@@ -305,7 +305,8 @@ struct Index {
             },
             onLanguageChange: (language: LanguageSetting) => {
               this.handleLanguageChange(language);
-            }
+            },
+            isDocked: this.isDocked
           })
           .layoutWeight(1)
         } else if (this.currentMode === MODE_GRAPHING) {

@@ -75,6 +75,7 @@ export struct SettingsView {
   @State themeExpanded: boolean = false;
   @State languageExpanded: boolean = false;
   @State aboutExpanded: boolean = false;
+  @Prop isDocked: boolean = false;
   @Prop primaryText: string = '#1A1A1A';
   @Prop mutedText: string = '#999999';
   @Prop cardBackground: string = '#FFFFFF';
@@ -145,7 +146,7 @@ export struct SettingsView {
       Blank();
     }
     .width('100%')
-    .padding({ top: 8, bottom: 8 ,left:50 });
+    .padding({ top: 8, bottom: 8 ,left:40 });
   }
 
   @Builder
@@ -168,7 +169,7 @@ export struct SettingsView {
       Blank();
     }
     .width('100%')
-    .padding({ top: 8, bottom: 8 ,left:50 });
+    .padding({ top: 8, bottom: 8 ,left:40 });
   }
 
   /**
@@ -182,7 +183,7 @@ export struct SettingsView {
       .fontColor(this.accentColor)
       .textAlign(TextAlign.Start)
       .width('100%')
-      .padding({left:80})
+      .padding({left:60})
       // 对齐原版：许可条款链接悬浮显示目标地址（ms-settings 页显示协议路径）
       .bindTips(url === '' ? 'ms-settings:about' : url, TIPS_NO_ARROW)
       .onClick(() => {
@@ -215,12 +216,22 @@ export struct SettingsView {
 
           // App theme expander — collapsed shows header only, expanded shows radios.
           Column() {
-            ExpanderHeader({
-              title: $r('app.string.settings_app_theme'),
-              subtitle: $r('app.string.settings_app_theme_desc'),
-              expanded: this.themeExpanded,
-              onToggle: () => { this.toggleTheme(); }
-            })
+            Row(){
+              Text('󰄥')
+                .minFontSize(12)
+                .maxFontSize(80)
+                .width(24)
+                .height(24)
+                .renderFit(RenderFit.CENTER)
+                .margin({left:20})
+                .visibility(this.isDocked ? Visibility.Visible : Visibility.None)
+              ExpanderHeader({
+                title: $r('app.string.settings_app_theme'),
+                subtitle: $r('app.string.settings_app_theme_desc'),
+                expanded: this.themeExpanded,
+                onToggle: () => { this.toggleTheme(); }
+              })
+            }
             if (this.themeExpanded) {
               Divider();
               Column() {
@@ -248,12 +259,22 @@ export struct SettingsView {
 
           // Language expander — collapsed shows header + current language, expanded shows radios.
           Column() {
-            ExpanderHeader({
-              title: $r('app.string.settings_language'),
-              subtitle: LanguageManager.getInstance().getLanguageDisplayName(this.appLanguage) as ResourceStr,
-              expanded: this.languageExpanded,
-              onToggle: () => { this.toggleLanguage(); }
-            })
+            Row(){
+              Text('󰰢')
+                .minFontSize(12)
+                .maxFontSize(80)
+                .width(24)
+                .height(24)
+                .renderFit(RenderFit.CENTER)
+                .margin({left:20})
+                .visibility(this.isDocked ? Visibility.Visible : Visibility.None)
+              ExpanderHeader({
+                title: $r('app.string.settings_language'),
+                subtitle: LanguageManager.getInstance().getLanguageDisplayName(this.appLanguage) as ResourceStr,
+                expanded: this.languageExpanded,
+                onToggle: () => { this.toggleLanguage(); }
+              })
+            }
             if (this.languageExpanded) {
               Divider();
               Column() {
@@ -293,12 +314,19 @@ export struct SettingsView {
 
           // About expander — always shows copyright + version, expands to centered license links.
           Column() {
-            ExpanderHeader({
-              title: $r('app.string.settings_app_name'),
-              subtitle: $r('app.string.settings_app_copyright'),
-              expanded: this.aboutExpanded,
-              onToggle: () => { this.toggleAbout(); }
-            })
+            Row(){
+              Image($r('app.media.startIcon'))
+                .width(24)
+                .height(24)
+                .margin({left:20})
+                .visibility(this.isDocked ? Visibility.Visible : Visibility.None)
+              ExpanderHeader({
+                title: $r('app.string.settings_app_name'),
+                subtitle: $r('app.string.settings_app_copyright'),
+                expanded: this.aboutExpanded,
+                onToggle: () => { this.toggleAbout(); }
+              })
+            }
             Text($r('app.string.settings_version'))
               .fontSize(13)
               .fontColor($r('app.color.muted_text'))
