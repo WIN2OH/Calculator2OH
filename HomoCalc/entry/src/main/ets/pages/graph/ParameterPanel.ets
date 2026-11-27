@@ -299,11 +299,12 @@ export struct ParameterRow {
           .fontSize(16)
           .fontColor($r('app.color.secondary_text'));
         TextInput({ text: $$this.valueText })
+          .textAlign(TextAlign.Center)
           .fontStyle(FontStyle.Italic)
           .fontSize(15)
           .fontColor($r('app.color.primary_text'))
           .height(32)
-          .width(96)
+          .width('auto')
           .padding({ left: 8, right: 8 })
           .backgroundColor(Color.Transparent)
           .borderRadius(0)
@@ -363,12 +364,17 @@ export struct ParameterRow {
             .fontSize(13)
             .fontColor($r('app.color.primary_text'))
             .backgroundColor($r('app.color.card_background'))
+            .backdropBlur(100)
             .borderRadius(6)
             .borderWidth(1)
             .borderColor($r('app.color.button_outline'))
             .shadow({ radius: 6, color: 'rgba(0, 0, 0, 0.18)', offsetY: 2 })
             .padding({ left: 10, right: 10, top: 4, bottom: 4 })
             .position({ x: this.sliderTipLeft(), y: -30 })
+            .animation({
+              duration: 200,
+              curve: Curve.Smooth
+            })
             .hitTestBehavior(HitTestMode.None);
         }
       }
@@ -381,13 +387,19 @@ export struct ParameterRow {
 
       // 折叠/展开范围：chevron 居中放在滑块下方（对齐原版）
       Row() {
-        SymbolGlyph(this.rangeExpanded ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
-          .fontSize(16)
-          .fontColor([$r('app.color.secondary_text')])
-          .onClick(() => { this.onToggleExpand(); })
-          .accessibilityText(this.rangeExpanded
-            ? $r('app.string.graph_a11y_param_collapse', this.name)
-            : $r('app.string.graph_a11y_param_expand', this.name));
+        Button(){
+          SymbolGlyph(this.rangeExpanded ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
+            .fontSize(16)
+            .fontColor([$r('app.color.secondary_text')])
+            .padding({top:4,bottom:4,left:8,right:8})
+            .onClick(() => { this.onToggleExpand(); })
+            .accessibilityText(this.rangeExpanded
+              ? $r('app.string.graph_a11y_param_collapse', this.name)
+              : $r('app.string.graph_a11y_param_expand', this.name));
+        }
+        .borderRadius(6)
+        .buttonStyle(ButtonStyleMode.TEXTUAL)
+        .type(ButtonType.Normal)
       }
       .width('100%')
       .justifyContent(FlexAlign.Center)
@@ -410,7 +422,8 @@ export struct ParameterRow {
     .backgroundColor($r('app.color.function_background'))
     .borderRadius(8)
     .borderWidth(1)
-    .borderColor($r('app.color.button_outline'));
+    .borderColor($r('app.color.button_outline'))
+    .onClick(() => { this.onToggleExpand(); });
   }
 }
 
