@@ -50,10 +50,24 @@ export class FunctionPlotterEngine {
   private isValid: boolean = false;
   private parseError: string = '';
   private syntaxError: boolean = false;
+  /** 自定义参数取值表：方程中除 x/y 外的单字母（如 y=ax+b 的 a、b） */
+  private parameterValues: Map<string, number> = new Map<string, number>();
+
+  /** 更新自定义参数取值（页面在参数滑块变化 / 方程改动后调用） */
+  setParameterValues(values: Map<string, number>): void {
+    this.parameterValues = values;
+  }
+
+  /** 参数当前值；未登记时按默认值 1 处理（新参数首次绘制即有效） */
+  private parameterValue(name: string): number {
+    const value: number | undefined = this.parameterValues.get(name);
+    return value === undefined ? 1 : value;
+  }
 
   /**
    * 解析表达式字符串
    * 支持：+ - * / ^ ( ) x 数字 sin cos tan ln log sqrt abs exp π e
+   * 以及自定义参数（除 x/y 外的单字母，如 ax+b 的 a、b）
    * 自动剥离 "y=" 或 "f(x)=" 前缀
    */
   parseExpression(expr: string): boolean {
@@ -190,7 +204,7 @@ export class FunctionPlotterEngine {
         continue;
       }
 
-      // 函数名（字母序列，可带 ⁻¹ 后缀）
+      // 函数名或自定义参数（字母序列，可带 ⁻¹ 后缀）
       if (/[a-zA-Z]/.test(char)) {
         let func = '';
         while (i < expr.length && /[a-zA-Z]/.test(expr[i])) {
@@ -209,18 +223,39 @@ export class FunctionPlotterEngine {
           name = 'a' + name.substring(3);
         }
         // 兼容 sin⁻¹ / sinh⁻¹ 这类带 Unicode 上标的反函数写法
-        if (expr.substring(i, i + 2) === '⁻¹') {
+        const inverse: boolean = expr.substring(i, i + 2) === '⁻¹';
+        if (inverse) {
           i += 2;
           name = 'a' + name;
         }
-        if (!SUPPORTED_FUNCTIONS.includes(name) && name !== 'pi') {
-          throw new Error(`Unknown function: ${func}`);
+        if (SUPPORTED_FUNCTIONS.includes(name)) {
+          tokens.push(new Token('function', name));
+          continue;
         }
         if (name === 'pi') {
           tokens.push(new Token('constant', 'π'));
           continue;
         }
-        tokens.push(new Token('function', name));
+        if (inverse) {
+          throw new Error(`Unknown function: ${func}⁻¹`);
+        }
+        // 未识别的字母序列按单字母拆分：ax → a × x，ab → a × b。
+        // x/y 仍是坐标变量，e 仍是自然常数，其余字母都是自定义参数。
+        for (let k = 0; k < func.length; k++) {
+          const letter: string = func[k].toLowerCase();
+          if (letter === 'x') {
+            tokens.push(new Token('variable', 'x'));
+          } else if (letter === 'y') {
+            tokens.push(new Token('variable', 'y'));
+          } else if (letter === 'e') {
+            tokens.push(new Token('constant', 'e'));
+          } else if (letter === 'i') {
+            // 原版实数绘图不允许虚数单位 i
+            throw new Error('CannotUseIInReal');
+          } else {
+            tokens.push(new Token('parameter', letter));
+          }
+        }
         continue;
       }
 
@@ -259,8 +294,8 @@ export class FunctionPlotterEngine {
       if (i + 1 >= tokens.length) break;
       const curr = tokens[i];
       const next = tokens[i + 1];
-      const currNeedsMul = curr.type === 'number' || curr.type === 'constant' || curr.type === 'variable' || (curr.type === 'parenthesis' && curr.value === ')');
-      const nextNeedsMul = next.type === 'variable' || next.type === 'constant' || next.type === 'function' || (next.type === 'parenthesis' && next.value === '(');
+      const currNeedsMul = curr.type === 'number' || curr.type === 'constant' || curr.type === 'variable' || curr.type === 'parameter' || (curr.type === 'parenthesis' && curr.value === ')');
+      const nextNeedsMul = next.type === 'variable' || next.type === 'parameter' || next.type === 'constant' || next.type === 'function' || (next.type === 'parenthesis' && next.value === '(');
       // sin^2(x)：幂次后的括号是参数列表，不是隐式乘法
       const powerArgument = next.type === 'parenthesis' && next.value === '('
         && curr.type === 'number' && i >= 2
@@ -367,6 +402,11 @@ export class FunctionPlotterEngine {
     // 变量 x
     if (token.type === 'variable') {
       return new EvalResult(x, pos + 1);
+    }
+
+    // 自定义参数（如 y=ax+b 的 a、b）
+    if (token.type === 'parameter') {
+      return new EvalResult(this.parameterValue(token.value), pos + 1);
     }
 
     // 常量
@@ -724,6 +764,10 @@ export class FunctionPlotterEngine {
       }
     }
 
+    if (token.type === 'parameter') {
+      return new EvalResult(this.parameterValue(token.value), pos + 1);
+    }
+
     if (token.type === 'constant') {
       if (token.value === 'π') {
         return new EvalResult(Math.PI, pos + 1);
@@ -857,11 +901,16 @@ export class FunctionPlotterEngine {
         expr[eqIdx + 1] === '=') return false;
     const clean = expr.replace(/^y\s*=/i, '').replace(/^f\(x\)\s*=/i, '');
     if (clean.indexOf('=') < 0) return false;
-    // 两侧都包含 y 变量 → 隐式等式（如 x=y, x^2+y^2=1）
+    // 两侧都包含 y 变量 → 隐式等式（如 x=y, x^2+y^2=1）；
+    // x = 含字母的右端（如 x=a）也是隐式等式，画出受参数控制的竖线；
+    // 纯常数右端仍走 detectVerticalLine，保持固定竖线的分类。
     const left = clean.substring(0, clean.indexOf('='));
     const right = clean.substring(clean.indexOf('=') + 1);
     const hasY = (s: string): boolean => /[yY]/.test(s.replace(/[^a-zA-Z]/g, ''));
-    return hasY(left) || hasY(right);
+    if (hasY(left) || hasY(right)) {
+      return true;
+    }
+    return left.trim().toLowerCase() === 'x' && /[a-zA-Z]/.test(right);
   }
 
   /**
@@ -891,12 +940,12 @@ export class FunctionPlotterEngine {
     return this.parseConstant(right);
   }
 
-  /** 解析常数表达式（不含变量），返回数值；含变量或解析失败返回 NaN */
+  /** 解析常数表达式（不含变量），返回数值；含变量/参数或解析失败返回 NaN */
   private parseConstant(expr: string): number {
     if (expr.length === 0) return NaN;
     const tokens = this.tokenize(expr);
-    // 含变量则不是常数
-    if (tokens.some(t => t.type === 'variable')) return NaN;
+    // 含变量或自定义参数则不是常数（参数应在绘图参数面板调节）
+    if (tokens.some(t => t.type === 'variable' || t.type === 'parameter')) return NaN;
     try {
       const result = this.evalAddSub(tokens, 0, 1);
       return isFinite(result.value) && !isNaN(result.value) ? result.value : NaN;

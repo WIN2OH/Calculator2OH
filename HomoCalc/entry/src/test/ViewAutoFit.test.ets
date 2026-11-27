@@ -223,6 +223,24 @@ export default function viewAutoFitTest() {
       expect(between(vp.yMax, 105, 120)).assertTrue();
     });
 
+    it('fits implicit contours that use custom parameters', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      const values: Map<string, number> = new Map<string, number>();
+      values.set('a', 25);
+      engine.setParameterValues(values);
+      const eq = new FitEquation();
+      eq.kind = EquationKind.Equality;
+      eq.isEquality = true;
+      eq.eqLeftTokens = engine.parseToTokens('x^2+y^2');
+      eq.eqRightTokens = engine.parseToTokens('a');
+      const vp = ViewAutoFit.fit(engine, [eq]);
+      // 参数 a=25 → 半径 5 的圆，包围盒 ±5 加 10% 边距 → 约 ±6
+      expect(between(vp.xMin, -7, -5)).assertTrue();
+      expect(between(vp.xMax, 5, 7)).assertTrue();
+      expect(between(vp.yMin, -7, -5)).assertTrue();
+      expect(between(vp.yMax, 5, 7)).assertTrue();
+    });
+
     it('fits the implicit boundary of inequalities', 0, () => {
       const engine = new FunctionPlotterEngine();
       const vp = ViewAutoFit.fit(engine, [inequalityOf(engine, 'x^2+y^2', '1', '<=')]);

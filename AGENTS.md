@@ -102,10 +102,26 @@ Two-layer architecture:
   interface. Equation kinds are explicit constants (`EquationKind.Curve/VerticalLine/…`) — never
   infer curve type from NaN sentinels. They are class static members rather than a TS `enum`
   because the Node test harness runs in strip-only mode, which cannot compile enums.
-  The graphing session (equations, active row, viewport, angle unit, line width, auto-fit)
+  The graphing session (equations, active row, viewport, angle unit, line width, auto-fit, custom
+  parameter states)
   lives in `pages/graph/GraphSession.ets`, owned by `Index`; `GraphingView` writes it back in
   `aboutToDisappear` and restores it in `aboutToAppear`, so leaving the mode and coming back keeps
   the entered functions. It is memory-only — do not persist it to Preferences.
+  Custom parameters mirror the original variable sliders: `model/graph/Parameters.ets` owns the
+  pure model (`ParameterState`, `collectParameterNames`, `syncParameterStates`,
+  `clampParameterValue`, `parameterValueMap`; default value 1, range −5..5, step 0.1) and
+  `pages/graph/ParameterPanel.ets` renders one row per parameter (value input, slider,
+  min/step/max). `FunctionPlotterEngine` tokenizes unknown letters as `parameter` tokens
+  (`ax` → a·x; `i` is rejected like the original), and `setParameterValues(Map)` feeds the graph,
+  auto-fit and implicit contours. Parameters are collected in first-appearance order across all
+  equations of all kinds, shared by name, and dropped when no equation references them.
+  `ParameterRow` keeps its own `sliderValue`/`sliderMin`/`sliderMax`/`sliderStep` state because
+  `ForEach` keyed by name does not refresh an existing row's `@Prop`s when the parent replaces the
+  array — do not make the row a pure `@Prop` mirror again. Value input commits on submit/blur;
+  out-of-range values expand the corresponding bound, and crossing min/max auto-adjusts the other
+  end by ±10 (original behavior). Parameter changes redraw only — they must not re-run auto-fit.
+  Equations containing parameters skip symbolic analysis with
+  `app.string.graph_analysis_parameter_unsupported`.
   The analysis panel, the trig/inequality/function flyouts and the drawing-options panel live in
   `pages/graph/` (`AnalysisPanel.ets`, `GraphCategoryMenu.ets`, `GraphSettingsPanel.ets`). The
   settings panel owns its four range inputs (they need `$$` two-way bindings in the same component),
@@ -123,7 +139,9 @@ Implemented:
 - Programmer mode: HEX/DEC/OCT/BIN, QWORD/DWORD/WORD/BYTE, clickable bit-flip panel,
   And/Or/Xor/Not/Nand/Nor, Rol/Ror/Lsh/Rsh.
 - Graphing: multiple equations with per-equation color/visibility/delete, inequalities and
-  `y`-bearing equations, graph/expression view toggle, grid range and zoom controls; the analysis
+  `y`-bearing equations, custom parameter sliders (`y=ax+b` → a/b rows, shared by name across
+  equations, values/ranges editable, session-preserved), graph/expression view toggle, grid range
+  and zoom controls; the analysis
   panel uses `SymbolicAnalysisProvider` (exact domain/zeros/parity/asymptotes, derivative-based
   extrema/inflections/monotonics, and exact range from monotone-branch limits for rational functions;
   exact radical/log/inverse-trig domain constraints; `Simplifier` folds exact constants, combines
@@ -181,7 +199,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 50 suites, 568 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 51 suites, 580 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic

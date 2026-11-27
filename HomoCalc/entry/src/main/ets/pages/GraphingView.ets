@@ -14,6 +14,14 @@ import { presentAnalysis, presentAnalysisError, presentTooComplexNotice } from '
 import { initializeInputMode, markTouchInput, shouldPersistRowActions } from '../utils/InputMode';
 import { EQUATION_COLORS, EquationItem, MAX_EQUATIONS } from './graph/EquationModel';
 import { GraphSession } from './graph/GraphSession';
+import { ParameterPanel } from './graph/ParameterPanel';
+import {
+  clampParameterValue,
+  collectParameterNames,
+  ParameterState,
+  parameterValueMap,
+  syncParameterStates
+} from '../model/graph/Parameters';
 import { EquationRow } from './graph/EquationRow';
 import { GraphSettingsPanel } from './graph/GraphSettingsPanel';
 import { AnalysisPanel } from './graph/AnalysisPanel';
@@ -53,6 +61,8 @@ export struct GraphingView {
   /** 缩放命令通道：Index 生成唯一请求串（'in-序号'/'out-序号'），@Watch 触发画布缩放 */
   @Prop @Watch('onZoomRequest') zoomRequest: string = '';
   @State equations: EquationItem[] = [];
+  /** 自定义参数（y=ax+b 的 a、b 等），由方程 token 推导、用户可调 */
+  @State parameters: ParameterState[] = [];
   @State activeEquationId: number = 0;
   @State analysisEquationId: number = -1;
   @State analysisItems: AnalysisItem[] = [];
@@ -112,7 +122,10 @@ export struct GraphingView {
       // 初始一行：供输入
       this.addEquation('');
       this.activeEquationId = this.equations[0].id;
+      this.parameters = [];
     }
+    // 恢复或新建后按方程重建参数集合，并把取值交给引擎
+    this.syncParameters();
     // 先按安全策略常驻，查询到鼠标后（且未发生过触摸）再恢复 hover
     this.persistentRowActions = shouldPersistRowActions();
     initializeInputMode().then(() => {
@@ -148,12 +161,14 @@ export struct GraphingView {
     this.lineWidth = this.session.lineWidth;
     this.matchAppTheme = this.session.matchAppTheme;
     this.autoFitView = this.session.autoFitView;
+    this.parameters = this.session.parameters;
     return true;
   }
 
   /** 把当前的绘图会话写回 Index（只存内存，不做 Preferences 持久化） */
   private syncSession(): void {
     this.session.equations = this.equations;
+    this.session.parameters = this.parameters;
     this.session.nextId = this.nextId;
     this.session.activeEquationId = this.activeEquationId;
     this.session.viewport = this.viewport;
@@ -446,9 +461,104 @@ export struct GraphingView {
 
   /** 方程变化后的重绘：自动刷新视图开启时按方程自动适配视口 */
   private redrawEquations(): void {
+    this.syncParameters();
     if (this.autoFitView) {
       this.viewport = ViewAutoFit.fit(this.engine, this.equations);
     }
+    this.drawGraph();
+  }
+
+  // ============ 自定义参数 ============
+
+  /** 单条方程使用的参数名 */
+  private equationParameterNames(item: EquationItem): string[] {
+    const lists: Token[][] = [];
+    if (item.tokens.length > 0) {
+      lists.push(item.tokens);
+    }
+    if (item.leftTokens.length > 0) {
+      lists.push(item.leftTokens);
+    }
+    if (item.rightTokens.length > 0) {
+      lists.push(item.rightTokens);
+    }
+    if (item.eqLeftTokens.length > 0) {
+      lists.push(item.eqLeftTokens);
+    }
+    if (item.eqRightTokens.length > 0) {
+      lists.push(item.eqRightTokens);
+    }
+    return collectParameterNames(lists);
+  }
+
+  /** 收集当前所有方程使用的参数名（按首次出现顺序） */
+  private currentParameterNames(): string[] {
+    const lists: Token[][] = [];
+    for (let i = 0; i < this.equations.length; i++) {
+      const eq: EquationItem = this.equations[i];
+      if (eq.tokens.length > 0) {
+        lists.push(eq.tokens);
+      }
+      if (eq.leftTokens.length > 0) {
+        lists.push(eq.leftTokens);
+      }
+      if (eq.rightTokens.length > 0) {
+        lists.push(eq.rightTokens);
+      }
+      if (eq.eqLeftTokens.length > 0) {
+        lists.push(eq.eqLeftTokens);
+      }
+      if (eq.eqRightTokens.length > 0) {
+        lists.push(eq.eqRightTokens);
+      }
+    }
+    return collectParameterNames(lists);
+  }
+
+  /** 参数集合与当前方程对齐，并把取值写入引擎（绘制/拟合/追踪共用） */
+  private syncParameters(): void {
+    const names: string[] = this.currentParameterNames();
+    const next: ParameterState[] = syncParameterStates(this.parameters, names);
+    if (next !== this.parameters) {
+      this.parameters = next;
+    }
+    this.engine.setParameterValues(parameterValueMap(this.parameters));
+  }
+
+  /** 单个参数值变化：限制在滑块范围内，重建数组并重绘 */
+  private onParameterValueChange(name: string, value: number): void {
+    const next: ParameterState[] = [];
+    for (let i = 0; i < this.parameters.length; i++) {
+      const p: ParameterState = this.parameters[i];
+      if (p.name === name) {
+        next.push(new ParameterState(p.name, clampParameterValue(value, p.min, p.max), p.min, p.max, p.step));
+      } else {
+        next.push(p);
+      }
+    }
+    this.parameters = next;
+    // 参数变化只重绘、不重新解析、不自动适配视图（对齐原版）
+    this.syncParameters();
+    this.drawGraph();
+  }
+
+  /** 参数滑块范围变化：仅在合法范围（min<max、step>0）内生效，并夹紧当前值 */
+  private onParameterRangeChange(name: string, min: number, max: number, step: number): void {
+    if (!(step > 0) || !(min < max)) {
+      return;
+    }
+    const next: ParameterState[] = [];
+    for (let i = 0; i < this.parameters.length; i++) {
+      const p: ParameterState = this.parameters[i];
+      if (p.name === name) {
+        next.push(new ParameterState(p.name, clampParameterValue(p.value, min, max), min, max, step));
+      } else {
+        next.push(p);
+      }
+    }
+    this.parameters = next;
+    // 参数变化只重绘、不重新解析、不自动适配视图（对齐原版）
+    this.syncParameters();
     this.drawGraph();
   }
 
@@ -959,6 +1069,11 @@ export struct GraphingView {
     if (!item) {
       return;
     }
+    // 含自定义参数的方程不做符号分析（参数随滑块变化，分析结果没有固定含义）
+    if (this.equationParameterNames(item).length > 0) {
+      this.analysisError = this.res($r('app.string.graph_analysis_parameter_unsupported'));
+      return;
+    }
     try {
       const mgr = getContext(this).resourceManager;
       const options = new AnalysisOptions();
@@ -1005,27 +1120,41 @@ export struct GraphingView {
       });
     } else {
       Column({ space: 8 }) {
-      // 方程行列表
-      ForEach(this.equations, (item: EquationItem) => {
-        EquationRow({
-          item: item,
-          isActive: item.id === this.activeEquationId,
-          isLast: this.equations.length > 0 && item.id === this.equations[this.equations.length - 1].id,
-          persistentActions: this.persistentRowActions,
-          exitEditingToken: this.exitEditingToken,
-          onEdited: (id: number) => { this.onEquationEdited(id); },
-          onCaretChange: (id: number, caret: number) => { this.onEquationCaret(id, caret); },
-          onToggleVisible: (id: number) => { this.onEquationToggleVisible(id); },
-          onAnalyze: (id: number) => { this.onAnalyzeEquation(id); },
-          onStyleChanged: () => { this.drawGraph(); },
-          onRowFocus: (id: number) => { this.onEquationFocus(id); },
-          onRowBlur: (id: number) => { this.onEquationBlur(id); },
-          onDelete: (id: number) => { this.onEquationDelete(id); }
-        })
-      }, (item: EquationItem) => item.id.toString());
-    }
+        // 方程行列表
+        Column({ space: 8 }) {
+          ForEach(this.equations, (item: EquationItem) => {
+            EquationRow({
+              item: item,
+              isActive: item.id === this.activeEquationId,
+              isLast: this.equations.length > 0 && item.id === this.equations[this.equations.length - 1].id,
+              persistentActions: this.persistentRowActions,
+              exitEditingToken: this.exitEditingToken,
+              onEdited: (id: number) => { this.onEquationEdited(id); },
+              onCaretChange: (id: number, caret: number) => { this.onEquationCaret(id, caret); },
+              onToggleVisible: (id: number) => { this.onEquationToggleVisible(id); },
+              onAnalyze: (id: number) => { this.onAnalyzeEquation(id); },
+              onStyleChanged: () => { this.drawGraph(); },
+              onRowFocus: (id: number) => { this.onEquationFocus(id); },
+              onRowBlur: (id: number) => { this.onEquationBlur(id); },
+              onDelete: (id: number) => { this.onEquationDelete(id); }
+            })
+          }, (item: EquationItem) => item.id.toString());
+        }
+        .width('100%')
+        .padding({ left: 12, right: 12, top: 12, bottom: 4 });
+
+        // 自定义参数滑块（对齐原版：方程列表下方、键盘上方）
+        if (this.parameters.length > 0) {
+          ParameterPanel({
+            parameters: this.parameters,
+            onValueChange: (name: string, value: number) => { this.onParameterValueChange(name, value); },
+            onRangeChange: (name: string, min: number, max: number, step: number) => {
+              this.onParameterRangeChange(name, min, max, step);
+            }
+          })
+        }
+      }
       .width('100%')
-      .padding({ left: 12, right: 12, top: 12, bottom: 4 });
     }
   }
 

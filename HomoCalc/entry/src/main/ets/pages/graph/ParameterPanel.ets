@@ -1,0 +1,345 @@
+/**
+ * 绘图自定义参数面板（对齐 Windows 计算器参数滑块）。
+ *
+ * 每个参数一行：名称 + 数值输入 + 滑块 + 最小值/步骤/最大值。
+ * 数值与范围由 GraphingView 持有（并写入引擎），本组件只负责输入草稿与校验；
+ * 参数值变化经回调上抛，父组件重建数组后通过 @Prop 回流。
+ *
+ * 注意：ArkUI 的 ForEach 以参数名为 key，父组件替换数组时不会重建已存在的行，
+ * 因此本行以本地 sliderValue/sliderMin/sliderMax/sliderStep 为渲染源，
+ * 仅在创建（aboutToAppear）或显式外部刷新时从 @Prop 回填，避免输入被旧 @Prop 覆盖。
+ */
+
+import { ParameterState } from '../../model/graph/Parameters';
+
+@Component
+export struct ParameterRow {
+  @Prop name: string = '';
+  @Prop @Watch('syncFromProps') value: number = 1;
+  @Prop @Watch('syncFromProps') min: number = -5;
+  @Prop @Watch('syncFromProps') max: number = 5;
+  @Prop @Watch('syncFromProps') step: number = 0.1;
+  onValueChange: (name: string, value: number) => void = (_name: string, _value: number) => {};
+  onRangeChange: (name: string, min: number, max: number, step: number) => void =
+    (_name: string, _min: number, _max: number, _step: number) => {};
+
+  @State valueText: string = '1';
+  @State minText: string = '-5';
+  @State maxText: string = '5';
+  @State stepText: string = '0.1';
+  @State sliderValue: number = 1;
+  @State sliderMin: number = -5;
+  @State sliderMax: number = 5;
+  @State sliderStep: number = 0.1;
+  /** 当前编辑中的字段：0=值 1=最小值 2=步骤 3=最大值；-1 表示无 */
+  @State focusedField: number = -1;
+  @State rangeError: boolean = false;
+
+  aboutToAppear(): void {
+    this.resetFromProps();
+  }
+
+  /** @Prop 变化（通常是组件重建）时整体回填 */
+  private syncFromProps(): void {
+    if (this.focusedField === -1) {
+      this.resetFromProps();
+    }
+  }
+
+  private resetFromProps(): void {
+    this.sliderMin = this.min;
+    this.sliderMax = this.max;
+    this.sliderStep = this.step;
+    this.sliderValue = this.clampToRange(this.value);
+    this.valueText = this.formatNumber(this.sliderValue);
+    this.minText = this.formatNumber(this.min);
+    this.stepText = this.formatNumber(this.step);
+    this.maxText = this.formatNumber(this.max);
+    this.rangeError = false;
+  }
+
+  private clampToRange(v: number): number {
+    if (isNaN(v) || !isFinite(v)) {
+      return this.sliderMin;
+    }
+    return Math.min(Math.max(v, this.sliderMin), this.sliderMax);
+  }
+
+  private formatNumber(v: number): string {
+    if (Number.isInteger(v)) {
+      return v.toString();
+    }
+    return parseFloat(v.toFixed(6)).toString();
+  }
+
+  /** 输入框数值解析：空串/非法输入返回 NaN（Number('') 会变成 0，必须显式排除） */
+  private parseNumber(text: string): number {
+    const trimmed: string = text.trim();
+    if (trimmed === '') {
+      return NaN;
+    }
+    return Number(trimmed);
+  }
+
+  /**
+   * 数值输入：合法即生效；超出滑块范围时把对应边界扩到该值（对齐原版，
+   * 原版不会拒绝越界输入，而是扩展 Min/Max）。
+   */
+  private commitValue(): boolean {
+    const v: number = this.parseNumber(this.valueText);
+    if (isNaN(v) || !isFinite(v)) {
+      return false;
+    }
+    let nextMin: number = this.sliderMin;
+    let nextMax: number = this.sliderMax;
+    if (v < nextMin) {
+      nextMin = v;
+    }
+    if (v > nextMax) {
+      nextMax = v;
+    }
+    if (nextMin !== this.sliderMin || nextMax !== this.sliderMax) {
+      this.sliderMin = nextMin;
+      this.sliderMax = nextMax;
+      this.minText = this.formatNumber(nextMin);
+      this.maxText = this.formatNumber(nextMax);
+      this.onRangeChange(this.name, nextMin, nextMax, this.sliderStep);
+    }
+    this.sliderValue = v;
+    this.onValueChange(this.name, v);
+    return true;
+  }
+
+  /**
+   * 范围输入：step > 0 且三值都是数字才生效；最小值与最大值互相越界时
+   * 按原版规则自动调整另一端（Min ≥ Max → Max = Min + 10，反之 Min = Max − 10）。
+   * field：1=最小值 2=步骤 3=最大值。
+   */
+  private commitRange(field: number): boolean {
+    const min: number = this.parseNumber(this.minText);
+    const max: number = this.parseNumber(this.maxText);
+    const step: number = this.parseNumber(this.stepText);
+    const valid: boolean = !isNaN(min) && !isNaN(max) && !isNaN(step) &&
+      isFinite(min) && isFinite(max) && isFinite(step) && step > 0;
+    this.rangeError = !valid;
+    if (!valid) {
+      return false;
+    }
+    let nextMin: number = min;
+    let nextMax: number = max;
+    if (nextMin >= nextMax) {
+      if (field === 3) {
+        nextMin = nextMax - 10;
+      } else {
+        nextMax = nextMin + 10;
+      }
+    }
+    this.sliderMin = nextMin;
+    this.sliderMax = nextMax;
+    this.sliderStep = step;
+    this.minText = this.formatNumber(nextMin);
+    this.maxText = this.formatNumber(nextMax);
+    this.stepText = this.formatNumber(step);
+    this.onRangeChange(this.name, nextMin, nextMax, step);
+    // 新范围可能夹紧当前值：同步本地滑块并回传，保持与父组件一致
+    const clamped: number = this.clampToRange(this.sliderValue);
+    if (clamped !== this.sliderValue) {
+      this.sliderValue = clamped;
+      this.valueText = this.formatNumber(clamped);
+      this.onValueChange(this.name, clamped);
+    }
+    return true;
+  }
+
+  private restoreRangeText(): void {
+    this.minText = this.formatNumber(this.sliderMin);
+    this.stepText = this.formatNumber(this.sliderStep);
+    this.maxText = this.formatNumber(this.sliderMax);
+    this.rangeError = false;
+  }
+
+  private inputBorderColor(field: number): ResourceColor {
+    if (this.rangeError && field > 0) {
+      return Color.Red;
+    }
+    return this.focusedField === field ? $r('app.color.accent_color') : $r('app.color.button_outline');
+  }
+
+  private inputBackground(field: number): ResourceColor {
+    return this.focusedField === field ? $r('app.color.key_background') : $r('app.color.function_background');
+  }
+
+  @Builder
+  rangeField(label: Resource, field: number) {
+    Column({ space: 2 }) {
+      Text(label)
+        .fontSize(11)
+        .fontColor($r('app.color.secondary_text'))
+        .width('100%');
+      if (field === 1) {
+        TextInput({ text: $$this.minText })
+          .fontSize(13)
+          .fontColor($r('app.color.primary_text'))
+          .height(32)
+          .width('100%')
+          .padding({ left: 8, right: 8 })
+          .backgroundColor(this.inputBackground(field))
+          .borderRadius(6)
+          .borderWidth(1)
+          .borderColor(this.inputBorderColor(field))
+          .onSubmit(() => { if (!this.commitRange(1)) { this.restoreRangeText(); } })
+          .onFocus(() => { this.focusedField = 1; })
+          .onBlur(() => {
+            if (this.focusedField === 1) {
+              this.focusedField = -1;
+              if (!this.commitRange(1)) {
+                this.restoreRangeText();
+              }
+            }
+          })
+          .accessibilityText(label);
+      } else if (field === 2) {
+        TextInput({ text: $$this.stepText })
+          .fontSize(13)
+          .fontColor($r('app.color.primary_text'))
+          .height(32)
+          .width('100%')
+          .padding({ left: 8, right: 8 })
+          .backgroundColor(this.inputBackground(field))
+          .borderRadius(6)
+          .borderWidth(1)
+          .borderColor(this.inputBorderColor(field))
+          .onSubmit(() => { if (!this.commitRange(2)) { this.restoreRangeText(); } })
+          .onFocus(() => { this.focusedField = 2; })
+          .onBlur(() => {
+            if (this.focusedField === 2) {
+              this.focusedField = -1;
+              if (!this.commitRange(2)) {
+                this.restoreRangeText();
+              }
+            }
+          })
+          .accessibilityText(label);
+      } else {
+        TextInput({ text: $$this.maxText })
+          .fontSize(13)
+          .fontColor($r('app.color.primary_text'))
+          .height(32)
+          .width('100%')
+          .padding({ left: 8, right: 8 })
+          .backgroundColor(this.inputBackground(field))
+          .borderRadius(6)
+          .borderWidth(1)
+          .borderColor(this.inputBorderColor(field))
+          .onSubmit(() => { if (!this.commitRange(3)) { this.restoreRangeText(); } })
+          .onFocus(() => { this.focusedField = 3; })
+          .onBlur(() => {
+            if (this.focusedField === 3) {
+              this.focusedField = -1;
+              if (!this.commitRange(3)) {
+                this.restoreRangeText();
+              }
+            }
+          })
+          .accessibilityText(label);
+      }
+    }
+    .layoutWeight(1);
+  }
+
+  build() {
+    Column({ space: 8 }) {
+      Row({ space: 8 }) {
+        Text(this.name)
+          .fontSize(16)
+          .fontStyle(FontStyle.Italic)
+          .fontColor($r('app.color.primary_text'))
+          .width(20);
+        Text('=')
+          .fontSize(16)
+          .fontColor($r('app.color.secondary_text'));
+        TextInput({ text: $$this.valueText })
+          .fontSize(15)
+          .fontColor($r('app.color.primary_text'))
+          .height(32)
+          .width(96)
+          .padding({ left: 8, right: 8 })
+          .backgroundColor(this.inputBackground(0))
+          .borderRadius(6)
+          .borderWidth(1)
+          .borderColor(this.focusedField === 0 ? $r('app.color.accent_color') : $r('app.color.button_outline'))
+          .onSubmit(() => {
+            this.commitValue();
+            this.valueText = this.formatNumber(this.sliderValue);
+          })
+          .onFocus(() => { this.focusedField = 0; })
+          .onBlur(() => {
+            if (this.focusedField === 0) {
+              this.focusedField = -1;
+              // 非法输入回退到最近一次生效的值；合法输入规范化显示
+              this.commitValue();
+              this.valueText = this.formatNumber(this.sliderValue);
+            }
+          })
+          .accessibilityText($r('app.string.graph_a11y_param_value', this.name));
+        Blank();
+      }
+      .width('100%');
+
+      Slider({ value: this.sliderValue, min: this.sliderMin, max: this.sliderMax, step: this.sliderStep, style: SliderStyle.OutSet })
+        .width('100%')
+        .height(28)
+        .trackThickness(4)
+        .selectedColor($r('app.color.accent_color'))
+        .blockColor($r('app.color.accent_color'))
+        .trackColor($r('app.color.divider_color'))
+        .onChange((v: number, _mode: SliderChangeMode) => {
+          this.sliderValue = v;
+          this.valueText = this.formatNumber(v);
+          this.onValueChange(this.name, v);
+        })
+        .accessibilityText($r('app.string.graph_a11y_param_slider', this.name));
+
+      Row({ space: 8 }) {
+        this.rangeField($r('app.string.graph_param_min'), 1);
+        this.rangeField($r('app.string.graph_param_step'), 2);
+        this.rangeField($r('app.string.graph_param_max'), 3);
+      }
+      .width('100%');
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+    .backgroundColor($r('app.color.function_background'))
+    .borderRadius(8)
+    .borderWidth(1)
+    .borderColor($r('app.color.button_outline'));
+  }
+}
+
+@Component
+export struct ParameterPanel {
+  @Prop parameters: ParameterState[] = [];
+  onValueChange: (name: string, value: number) => void = (_name: string, _value: number) => {};
+  onRangeChange: (name: string, min: number, max: number, step: number) => void =
+    (_name: string, _min: number, _max: number, _step: number) => {};
+
+  build() {
+    Column({ space: 10 }) {
+      ForEach(this.parameters, (param: ParameterState) => {
+        ParameterRow({
+          name: param.name,
+          value: param.value,
+          min: param.min,
+          max: param.max,
+          step: param.step,
+          onValueChange: (name: string, value: number) => { this.onValueChange(name, value); },
+          onRangeChange: (name: string, min: number, max: number, step: number) => {
+            this.onRangeChange(name, min, max, step);
+          }
+        })
+      }, (param: ParameterState) => param.name);
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, bottom: 8 });
+  }
+}

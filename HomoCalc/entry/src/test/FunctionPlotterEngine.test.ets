@@ -18,8 +18,9 @@ export default function functionPlotterEngineTest() {
       expect(Math.abs(engine.evaluateAt(0.25) - 1) < 1e-10).assertTrue();
       expect(engine.parseExpression('pi*x')).assertTrue();
       expect(Math.abs(engine.evaluateAt(1) - Math.PI) < 1e-12).assertTrue();
-      // 未知名字仍应报错，pi 的兼容不能放宽函数名校验
-      expect(engine.parseExpression('pix(x)')).assertFalse();
+      // 引入自定义参数后，任意字母序列按单字母拆分（pix → p·i·x），
+      // 不再以“未知函数名”报错；语法错误仍应失败
+      expect(engine.parseExpression('sin(2*pi*x')).assertFalse();
     });
 
     it('evaluates polynomial with coefficients', 0, () => {

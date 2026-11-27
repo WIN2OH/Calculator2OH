@@ -1,4 +1,5 @@
 import { EquationItem } from './EquationModel';
+import { ParameterState } from '../../model/graph/Parameters';
 import { Viewport } from '../../model/graph/Viewport';
 
 /**
@@ -10,6 +11,8 @@ import { Viewport } from '../../model/graph/Viewport';
  */
 export class GraphSession {
   equations: EquationItem[] = [];
+  /** 自定义参数（值 + 滑块范围），与方程一起跨模式保留 */
+  parameters: ParameterState[] = [];
   nextId: number = 1;
   activeEquationId: number = 0;
   viewport: Viewport = new Viewport(-10, 10, -10, 10);
