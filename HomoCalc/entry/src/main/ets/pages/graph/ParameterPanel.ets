@@ -10,7 +10,7 @@
  * 仅在创建（aboutToAppear）或显式外部刷新时从 @Prop 回填，避免输入被旧 @Prop 覆盖。
  */
 
-import { ParameterState } from '../../model/graph/Parameters';
+import { formatParameterNumber, ParameterState, snapParameterValue } from '../../model/graph/Parameters';
 
 @Component
 export struct ParameterRow {
@@ -69,10 +69,7 @@ export struct ParameterRow {
   }
 
   private formatNumber(v: number): string {
-    if (Number.isInteger(v)) {
-      return v.toString();
-    }
-    return parseFloat(v.toFixed(6)).toString();
+    return formatParameterNumber(v);
   }
 
   /** 输入框数值解析：空串/非法输入返回 NaN（Number('') 会变成 0，必须显式排除） */
@@ -168,28 +165,23 @@ export struct ParameterRow {
     return this.focusedField === field ? $r('app.color.accent_color') : $r('app.color.button_outline');
   }
 
-  private inputBackground(field: number): ResourceColor {
-    return this.focusedField === field ? $r('app.color.key_background') : $r('app.color.function_background');
-  }
-
   @Builder
   rangeField(label: Resource, field: number) {
-    Column({ space: 2 }) {
+    Row({ space: 2 }) {
       Text(label)
         .fontSize(11)
         .fontColor($r('app.color.secondary_text'))
-        .width('100%');
       if (field === 1) {
         TextInput({ text: $$this.minText })
           .fontSize(13)
           .fontColor($r('app.color.primary_text'))
           .height(32)
-          .width('100%')
+          .width("auto")
           .padding({ left: 8, right: 8 })
-          .backgroundColor(this.inputBackground(field))
-          .borderRadius(6)
+          .backgroundColor(Color.Transparent)
+          .borderRadius(0)
           .borderWidth(1)
-          .borderColor(this.inputBorderColor(field))
+          .borderColor({bottom:this.inputBorderColor(field),top:Color.Transparent,left:Color.Transparent,right:Color.Transparent})
           .onSubmit(() => { if (!this.commitRange(1)) { this.restoreRangeText(); } })
           .onFocus(() => { this.focusedField = 1; })
           .onBlur(() => {
@@ -206,12 +198,12 @@ export struct ParameterRow {
           .fontSize(13)
           .fontColor($r('app.color.primary_text'))
           .height(32)
-          .width('100%')
+          .width("auto")
           .padding({ left: 8, right: 8 })
-          .backgroundColor(this.inputBackground(field))
-          .borderRadius(6)
+          .backgroundColor(Color.Transparent)
+          .borderRadius(0)
           .borderWidth(1)
-          .borderColor(this.inputBorderColor(field))
+          .borderColor({bottom:this.inputBorderColor(field),top:Color.Transparent,left:Color.Transparent,right:Color.Transparent})
           .onSubmit(() => { if (!this.commitRange(2)) { this.restoreRangeText(); } })
           .onFocus(() => { this.focusedField = 2; })
           .onBlur(() => {
@@ -228,12 +220,12 @@ export struct ParameterRow {
           .fontSize(13)
           .fontColor($r('app.color.primary_text'))
           .height(32)
-          .width('100%')
+          .width("auto")
           .padding({ left: 8, right: 8 })
-          .backgroundColor(this.inputBackground(field))
-          .borderRadius(6)
+          .backgroundColor(Color.Transparent)
+          .borderRadius(0)
           .borderWidth(1)
-          .borderColor(this.inputBorderColor(field))
+          .borderColor({bottom:this.inputBorderColor(field),top:Color.Transparent,left:Color.Transparent,right:Color.Transparent})
           .onSubmit(() => { if (!this.commitRange(3)) { this.restoreRangeText(); } })
           .onFocus(() => { this.focusedField = 3; })
           .onBlur(() => {
@@ -247,7 +239,9 @@ export struct ParameterRow {
           .accessibilityText(label);
       }
     }
-    .layoutWeight(1);
+    .align(Alignment.Center)
+    .justifyContent(field === 1 ? FlexAlign.Start : field === 3 ? FlexAlign.End : FlexAlign.Center)
+    .width("auto")
   }
 
   build() {
@@ -262,15 +256,16 @@ export struct ParameterRow {
           .fontSize(16)
           .fontColor($r('app.color.secondary_text'));
         TextInput({ text: $$this.valueText })
+          .fontStyle(FontStyle.Italic)
           .fontSize(15)
           .fontColor($r('app.color.primary_text'))
           .height(32)
           .width(96)
           .padding({ left: 8, right: 8 })
-          .backgroundColor(this.inputBackground(0))
-          .borderRadius(6)
+          .backgroundColor(Color.Transparent)
+          .borderRadius(0)
           .borderWidth(1)
-          .borderColor(this.focusedField === 0 ? $r('app.color.accent_color') : $r('app.color.button_outline'))
+          .borderColor({bottom:this.inputBorderColor(0),top:Color.Transparent,left:Color.Transparent,right:Color.Transparent})
           .onSubmit(() => {
             this.commitValue();
             this.valueText = this.formatNumber(this.sliderValue);
@@ -304,17 +299,21 @@ export struct ParameterRow {
         .blockColor($r('app.color.accent_color'))
         .trackColor($r('app.color.divider_color'))
         .onChange((v: number, _mode: SliderChangeMode) => {
-          this.sliderValue = v;
-          this.valueText = this.formatNumber(v);
-          this.onValueChange(this.name, v);
+          // 吸附到 step 网格，避免 5.400001 这类浮点尾差写进数值框和引擎
+          const snapped: number = snapParameterValue(v, this.sliderMin, this.sliderStep);
+          this.sliderValue = snapped;
+          this.valueText = this.formatNumber(snapped);
+          this.onValueChange(this.name, snapped);
         })
         .accessibilityText($r('app.string.graph_a11y_param_slider', this.name));
 
       // 范围设置：默认收起，点击右侧 chevron 展开（原版一次只展开一个参数）
       if (this.rangeExpanded) {
-        Row({ space: 8 }) {
+        Row({ space: 0 }) {
           this.rangeField($r('app.string.graph_param_min'), 1);
+          Blank()
           this.rangeField($r('app.string.graph_param_step'), 2);
+          Blank()
           this.rangeField($r('app.string.graph_param_max'), 3);
         }
         .width('100%');

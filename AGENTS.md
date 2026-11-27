@@ -121,9 +121,14 @@ Two-layer architecture:
   behind the row's chevron; only one row may be open at a time. `ParameterPanel` owns
   `expandedName` and appends `:open` to that row's `ForEach` key, so the toggled row is recreated with
   the right `rangeExpanded` prop (per-row `@Prop` updates are unreliable for reused ForEach children);
-  do not move that state into the row or drop the key marker. Value input commits on submit/blur;
-  out-of-range values expand the corresponding bound, and crossing min/max auto-adjusts the other
-  end by ±10 (original behavior). Parameter changes redraw only — they must not re-run auto-fit.
+  do not move that state into the row or drop the key marker. Value and range inputs use the
+  original underlined-field style (labels inline, value italic), not boxed inputs. Slider output
+  goes through `snapParameterValue(value, min, step)` before it reaches the row state, parent array
+  and engine, and numbers display via `formatParameterNumber`; this keeps values on the step grid
+  and strips binary tails (`5.400001` → `5.4`, `0.30000000000000004` → `0.3`). Value input commits on
+  submit/blur; typed values are kept as entered (not force-snapped); out-of-range typed values
+  expand the corresponding bound, and crossing min/max auto-adjusts the other end by ±10 (original
+  behavior). Parameter changes redraw only — they must not re-run auto-fit.
   Equations containing parameters skip symbolic analysis with
   `app.string.graph_analysis_parameter_unsupported`.
   The analysis panel, the trig/inequality/function flyouts and the drawing-options panel live in
@@ -203,7 +208,7 @@ Implemented:
   `isUltraWide` at WIDTH_LG/XL (60% vs 68% keypad split).
 - Theming (system/light/dark, `resources/dark` + Preferences `app_settings`/`app_theme`),
   language (`utils/LanguageManager.ets`, auto/zh/en), accessibility labels (`pages/A11yLabels.ets`).
-- hypium unit tests in `entry/src/test/` — 51 suites, 581 `it()` cases wired by `List.test.ets`.
+- hypium unit tests in `entry/src/test/` — 51 suites, 583 `it()` cases wired by `List.test.ets`.
 
 Known gaps: currency rate staleness labeling uses the bundled snapshot until first refresh,
 full GraphControl parity (point tracing, parametric equations). Function analysis is symbolic

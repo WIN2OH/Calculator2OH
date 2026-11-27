@@ -101,6 +101,50 @@ export function clampParameterValue(value: number, min: number, max: number): nu
   return value;
 }
 
+/** 数值的小数位数（用于按 step 取整；支持 1e-7 这类指数写法） */
+export function parameterDecimalPlaces(value: number): number {
+  if (!isFinite(value)) {
+    return 0;
+  }
+  const text: string = value.toString();
+  const exponentIndex: number = text.indexOf('e-');
+  if (exponentIndex >= 0) {
+    const exponent: number = Number(text.substring(exponentIndex + 2));
+    return isNaN(exponent) ? 6 : Math.min(12, exponent);
+  }
+  const dotIndex: number = text.indexOf('.');
+  if (dotIndex < 0) {
+    return 0;
+  }
+  return Math.min(12, text.length - dotIndex - 1);
+}
+
+/**
+ * 把滑块数值吸附到 step 网格并消除二进制浮点尾差。
+ * 网格以 min 为原点（与原版 Slider 一致），例如 min=-5、step=0.1 时
+ * 5.400000000000001 / 5.400001 都会回到 5.4。
+ */
+export function snapParameterValue(value: number, min: number, step: number): number {
+  if (isNaN(value) || !isFinite(value) || !(step > 0) || !isFinite(step)) {
+    return value;
+  }
+  const steps: number = Math.round((value - min) / step);
+  const snapped: number = min + steps * step;
+  const decimals: number = Math.min(12, Math.max(parameterDecimalPlaces(min), parameterDecimalPlaces(step)));
+  return Number(snapped.toFixed(decimals));
+}
+
+/** 参数数值显示文本：最多保留 10 位小数，并去掉 0.30000000000000004 这类尾差 */
+export function formatParameterNumber(value: number): string {
+  if (isNaN(value) || !isFinite(value)) {
+    return '0';
+  }
+  if (Number.isInteger(value)) {
+    return value.toString();
+  }
+  return Number(value.toFixed(10)).toString();
+}
+
 /** 参数状态 → 引擎求值用的 name → value 映射 */
 export function parameterValueMap(states: ParameterState[]): Map<string, number> {
   const map: Map<string, number> = new Map<string, number>();

@@ -5,8 +5,11 @@ import {
   collectParameterNames,
   DEFAULT_PARAMETER_STEP,
   DEFAULT_PARAMETER_VALUE,
+  formatParameterNumber,
   ParameterState,
+  parameterDecimalPlaces,
   parameterValueMap,
+  snapParameterValue,
   syncParameterStates
 } from '../main/ets/model/graph/Parameters';
 
@@ -68,6 +71,28 @@ export default function parametersTest() {
       expect(clampParameterValue(-12, -5, 5)).assertEqual(-5);
       expect(clampParameterValue(1.5, -5, 5)).assertEqual(1.5);
       expect(clampParameterValue(NaN, -5, 5)).assertEqual(-5);
+    });
+
+    it('snaps slider values to the step grid and removes float noise', 0, () => {
+      // 5.400000000000001 与更明显的 5.400001 都应回到 5.4
+      expect(snapParameterValue(5.400000000000001, -5, 0.1)).assertEqual(5.4);
+      expect(snapParameterValue(5.400001, -5, 0.1)).assertEqual(5.4);
+      expect(snapParameterValue(0.30000000000000004, 0, 0.01)).assertEqual(0.3);
+      expect(snapParameterValue(-4.999999999, -5, 0.1)).assertEqual(-5);
+      // min 自身带小数时应保留其精度（网格以 min 为原点）
+      expect(snapParameterValue(-4.930000001, -5.03, 0.1)).assertEqual(-4.93);
+      // 非法 step 不吸附
+      expect(snapParameterValue(1.5, -5, 0)).assertEqual(1.5);
+    });
+
+    it('formats parameter numbers without binary tails', 0, () => {
+      expect(formatParameterNumber(5.400000000000001)).assertEqual('5.4');
+      expect(formatParameterNumber(0.1 + 0.2)).assertEqual('0.3');
+      expect(formatParameterNumber(15)).assertEqual('15');
+      expect(formatParameterNumber(-5.03)).assertEqual('-5.03');
+      expect(parameterDecimalPlaces(0.1)).assertEqual(1);
+      expect(parameterDecimalPlaces(0.01)).assertEqual(2);
+      expect(parameterDecimalPlaces(1e-7)).assertEqual(7);
     });
 
     it('builds an engine value map from parameter states', 0, () => {
