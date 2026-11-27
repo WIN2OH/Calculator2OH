@@ -118,14 +118,18 @@ Two-layer architecture:
   `ParameterRow` keeps its own `sliderValue`/`sliderMin`/`sliderMax`/`sliderStep` state because
   `ForEach` keyed by name does not refresh an existing row's `@Prop`s when the parent replaces the
   array — do not make the row a pure `@Prop` mirror again. Range fields (min/step/max) are collapsed
-  behind the row's chevron; only one row may be open at a time. `ParameterPanel` owns
+  behind a chevron centered below the slider; only one row may be open at a time. `ParameterPanel` owns
   `expandedName` and appends `:open` to that row's `ForEach` key, so the toggled row is recreated with
   the right `rangeExpanded` prop (per-row `@Prop` updates are unreliable for reused ForEach children);
   do not move that state into the row or drop the key marker. Value and range inputs use the
   original underlined-field style (labels inline, value italic), not boxed inputs. Slider output
   goes through `snapParameterValue(value, min, step)` before it reaches the row state, parent array
   and engine, and numbers display via `formatParameterNumber`; this keeps values on the step grid
-  and strips binary tails (`5.400001` → `5.4`, `0.30000000000000004` → `0.3`). Value input commits on
+  and strips binary tails (`5.400001` → `5.4`, `0.30000000000000004` → `0.3`). While dragging the
+  slider a self-drawn value bubble follows the thumb (`sliderWidth`/`tipVisible`/`tipText` +
+  `sliderTipLeft`; the system slider showTips style is not customizable) and lingers 600 ms after
+  release. Position it from the measured **track** width plus the 15 vp block/border inset — using the
+  Slider node bounds puts the bubble about 15 vp to the left of the thumb. Value input commits on
   submit/blur; typed values are kept as entered (not force-snapped); out-of-range typed values
   expand the corresponding bound, and crossing min/max auto-adjusts the other end by ±10 (original
   behavior). Parameter changes redraw only — they must not re-run auto-fit.

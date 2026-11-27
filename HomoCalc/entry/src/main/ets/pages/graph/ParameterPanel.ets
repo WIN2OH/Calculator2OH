@@ -37,6 +37,38 @@ export struct ParameterRow {
   /** 当前编辑中的字段：0=值 1=最小值 2=步骤 3=最大值；-1 表示无 */
   @State focusedField: number = -1;
   @State rangeError: boolean = false;
+  /** 滑块拖动的悬浮气泡：自带 showTips 无法调整样式，这里自绘 */
+  @State sliderWidth: number = 0;
+  @State tipVisible: boolean = false;
+  @State tipText: string = '1';
+  /** 松手后短暂保留气泡，避免抬手瞬间闪烁消失 */
+  private tipTimer: number = -1;
+
+  aboutToDisappear(): void {
+    if (this.tipTimer >= 0) {
+      clearTimeout(this.tipTimer);
+      this.tipTimer = -1;
+    }
+  }
+
+  private showTip(text: string): void {
+    if (this.tipTimer >= 0) {
+      clearTimeout(this.tipTimer);
+      this.tipTimer = -1;
+    }
+    this.tipText = text;
+    this.tipVisible = true;
+  }
+
+  private scheduleHideTip(): void {
+    if (this.tipTimer >= 0) {
+      clearTimeout(this.tipTimer);
+    }
+    this.tipTimer = setTimeout(() => {
+      this.tipVisible = false;
+      this.tipTimer = -1;
+    }, 600);
+  }
 
   aboutToAppear(): void {
     this.resetFromProps();
@@ -165,6 +197,17 @@ export struct ParameterRow {
     return this.focusedField === field ? $r('app.color.accent_color') : $r('app.color.button_outline');
   }
 
+  /** 滑块气泡的水平位置：跟随滑块圆心，并限制在轨道宽度内 */
+  private sliderTipLeft(): number {
+    // onAreaChange 返回的是滑轨宽度；圆心相对轨道两端还有 block/2 + 边框的偏移
+    const inset: number = 15;
+    const span: number = this.sliderMax - this.sliderMin;
+    const ratio: number = span > 0 ? (this.sliderValue - this.sliderMin) / span : 0;
+    const center: number = inset + this.sliderWidth * ratio;
+    const nodeWidth: number = this.sliderWidth + inset * 2;
+    return Math.max(0, Math.min(Math.max(0, nodeWidth - 64), center - 32));
+  }
+
   @Builder
   rangeField(label: Resource, field: number) {
     Row({ space: 2 }) {
@@ -280,7 +323,64 @@ export struct ParameterRow {
             }
           })
           .accessibilityText($r('app.string.graph_a11y_param_value', this.name));
-        Blank();
+      }
+      .width('100%');
+
+      Stack({ alignContent: Alignment.TopStart }) {
+        Slider({ value: this.sliderValue, min: this.sliderMin, max: this.sliderMax, step: this.sliderStep, style: SliderStyle.OutSet })
+          .width('100%')
+          .height(28)
+          .trackThickness(4)
+          .selectedColor($r('app.color.accent_color'))
+          .blockColor($r('app.color.accent_color'))
+          .trackColor($r('app.color.divider_color'))
+          .blockBorderColor($r('sys.color.comp_common_contrary'))
+          .blockBorderWidth(3)
+          .onTouch((event: TouchEvent) => {
+            if (event.type === TouchType.Down) {
+              this.showTip(this.formatNumber(this.sliderValue));
+            } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+              this.scheduleHideTip();
+            }
+          })
+          .onChange((v: number, mode: SliderChangeMode) => {
+            // 吸附到 step 网格，避免 5.400001 这类浮点尾差写进数值框和引擎
+            const snapped: number = snapParameterValue(v, this.sliderMin, this.sliderStep);
+            this.sliderValue = snapped;
+            this.valueText = this.formatNumber(snapped);
+            this.onValueChange(this.name, snapped);
+            if (mode === SliderChangeMode.End) {
+              this.scheduleHideTip();
+            } else {
+              this.showTip(this.formatNumber(snapped));
+            }
+          })
+          .accessibilityText($r('app.string.graph_a11y_param_slider', this.name));
+
+        // 拖动/点按滑块时的数值气泡（替代样式不可控的系统 showTips）
+        if (this.tipVisible) {
+          Text(this.tipText)
+            .fontSize(13)
+            .fontColor($r('app.color.primary_text'))
+            .backgroundColor($r('app.color.card_background'))
+            .borderRadius(6)
+            .borderWidth(1)
+            .borderColor($r('app.color.button_outline'))
+            .shadow({ radius: 6, color: 'rgba(0, 0, 0, 0.18)', offsetY: 2 })
+            .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+            .position({ x: this.sliderTipLeft(), y: -30 })
+            .hitTestBehavior(HitTestMode.None);
+        }
+      }
+      .width('100%')
+      .height(28)
+      // 以整条滑块的宽度（而非滑轨内容宽）计算滑块圆心，气泡才能对准滑块
+      .onAreaChange((_oldValue: Area, newValue: Area) => {
+        this.sliderWidth = Number(newValue.width);
+      });
+
+      // 折叠/展开范围：chevron 居中放在滑块下方（对齐原版）
+      Row() {
         SymbolGlyph(this.rangeExpanded ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
           .fontSize(16)
           .fontColor([$r('app.color.secondary_text')])
@@ -289,25 +389,11 @@ export struct ParameterRow {
             ? $r('app.string.graph_a11y_param_collapse', this.name)
             : $r('app.string.graph_a11y_param_expand', this.name));
       }
-      .width('100%');
+      .width('100%')
+      .justifyContent(FlexAlign.Center)
+      .margin({ top: -4, bottom: -2 });
 
-      Slider({ value: this.sliderValue, min: this.sliderMin, max: this.sliderMax, step: this.sliderStep, style: SliderStyle.OutSet })
-        .width('100%')
-        .height(28)
-        .trackThickness(4)
-        .selectedColor($r('app.color.accent_color'))
-        .blockColor($r('app.color.accent_color'))
-        .trackColor($r('app.color.divider_color'))
-        .onChange((v: number, _mode: SliderChangeMode) => {
-          // 吸附到 step 网格，避免 5.400001 这类浮点尾差写进数值框和引擎
-          const snapped: number = snapParameterValue(v, this.sliderMin, this.sliderStep);
-          this.sliderValue = snapped;
-          this.valueText = this.formatNumber(snapped);
-          this.onValueChange(this.name, snapped);
-        })
-        .accessibilityText($r('app.string.graph_a11y_param_slider', this.name));
-
-      // 范围设置：默认收起，点击右侧 chevron 展开（原版一次只展开一个参数）
+      // 范围设置：默认收起，点击滑块下方的 chevron 展开（原版一次只展开一个参数）
       if (this.rangeExpanded) {
         Row({ space: 0 }) {
           this.rangeField($r('app.string.graph_param_min'), 1);
