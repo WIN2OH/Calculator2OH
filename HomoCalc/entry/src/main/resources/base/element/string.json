@@ -14,7 +14,7 @@
     {"name": "history_title", "value": "历史记录"},
     {"name": "memory_title", "value": "记忆"},
     {"name": "history_empty", "value": "尚无历史记录。"},
-    {"name": "memory_empty", "value": "尚无记忆。"},
+    {"name": "memory_empty", "value": "内存中未保存任何内容。"},
     {"name": "history_clear", "value": "清空历史记录"},
     {"name": "history_clear_all", "value": "清除所有历史记录"},
     {"name": "memory_clear_all", "value": "清除所有记忆"},
