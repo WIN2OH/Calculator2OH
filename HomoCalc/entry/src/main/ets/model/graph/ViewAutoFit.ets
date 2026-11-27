@@ -11,14 +11,23 @@
  * - y 轴：对每条可见曲线在各自 x 窗口内采样取范围；含间断（NaN/±∞）或相邻采样
  *   跳变远超中位跳变（渐近线，如 tan、1/(x−a)）的曲线回退默认 [−10, 10]；
  *   保留最小可读跨度，采样得到的范围四周加边距。
- * - 隐式等式（f(x,y)=0）无法线性拟合，不参与拟合，保持默认窗口。
+ * - 隐式方程（f(x,y)=0，或无法写成 y=f(x) 的隐式不等式边界）：在候选尺度窗口内
+ *   用网格符号变化定位零等值线上的点，按这些点的包围盒拟合；某个尺度内找不到
+ *   曲线时依次尝试更大/更小的窗口（覆盖大圆、小圆等不同尺度特征），全部失败
+ *   才保持默认窗口。
  *
  * 纯 TypeScript，不依赖 ArkUI，可在 Node 下直接测试。
  */
 
 import { FunctionPlotterEngine, Token } from '../FunctionPlotterEngine';
 import { EquationKind, PlottableEquation } from './PlottableEquation';
-import { inequalityBoundaryTokens } from './InequalityBoundary';
+import {
+  BOUNDARY_FUNCTION,
+  BOUNDARY_IMPLICIT,
+  BOUNDARY_VERTICAL,
+  InequalityBoundaryPlan,
+  planInequalityBoundary
+} from './InequalityBoundary';
 import { Viewport } from './Viewport';
 
 /**
@@ -142,6 +151,17 @@ class CurveFit {
   }
 }
 
+/** 隐式曲线来源：f(x,y) = leftTokens − rightTokens = 0 */
+class ImplicitSource {
+  leftTokens: Token[];
+  rightTokens: Token[];
+
+  constructor(leftTokens: Token[], rightTokens: Token[]) {
+    this.leftTokens = leftTokens;
+    this.rightTokens = rightTokens;
+  }
+}
+
 export class ViewAutoFit {
   /** 默认半跨度：无可拟合信息时回到原版初始视图 (±10, ±10) */
   static readonly DEFAULT_HALF_SPAN: number = 10;
@@ -172,6 +192,9 @@ export class ViewAutoFit {
   static readonly CORE_Y_RATIO: number = 20;
   static readonly CORE_PAD_RATIO: number = 0.15;
   static readonly CORE_PAD_MIN: number = 1;
+  /** 隐式曲线包围盒扫描：网格单元数（每边）与候选半跨度，由大到小尝试不同尺度特征 */
+  static readonly IMPLICIT_CELLS: number = 64;
+  static readonly IMPLICIT_SCALES: number[] = [10, 100, 1000, 1, 0.1, 0.01];
 
   /**
    * 按当前可见且有效的方程自动适配视图。
@@ -183,6 +206,7 @@ export class ViewAutoFit {
     let xMax: number = NaN;
     const curves: Token[][] = [];
     const yConstants: number[] = [];
+    const implicitSources: ImplicitSource[] = [];
 
     for (let i = 0; i < equations.length; i++) {
       const eq: PlottableEquation = equations[i];
@@ -194,33 +218,36 @@ export class ViewAutoFit {
           curves.push(eq.tokens);
         }
       } else if (eq.kind === EquationKind.Inequality) {
-        // y > f(x) / f(x) < y：用可写成 y=f(x) 的一侧作边界曲线参与拟合；
-        // 其余隐式不等式无法线性拟合，保持默认窗口
-        const boundary: Token[] = inequalityBoundaryTokens(eq.leftTokens, eq.rightTokens);
-        if (boundary.length > 0) {
-          curves.push(boundary);
+        // 函数边界参与曲线拟合；x=c 边界按竖线居中；隐式边界（如 x²+y²≤1）走隐式包围盒
+        const plan: InequalityBoundaryPlan = planInequalityBoundary(eq.leftTokens, eq.rightTokens);
+        if (plan.mode === BOUNDARY_FUNCTION) {
+          curves.push(plan.tokens);
+        } else if (plan.mode === BOUNDARY_VERTICAL) {
+          const constantX: number = engine.evaluateTokensAt(plan.tokens, 0);
+          if (isFinite(constantX) && !isNaN(constantX)) {
+            const window: number[] = ViewAutoFit.applyVerticalLine(constantX, xMin, xMax);
+            xMin = window[0];
+            xMax = window[1];
+          }
+        } else if (plan.mode === BOUNDARY_IMPLICIT) {
+          implicitSources.push(new ImplicitSource(eq.leftTokens, eq.rightTokens));
         }
       } else if (eq.kind === EquationKind.VerticalLine) {
         if (isFinite(eq.verticalX) && !isNaN(eq.verticalX)) {
-          if (isNaN(xMin)) {
-            // 独立垂直线：以常数为中心取原版默认宽度 20
-            xMin = eq.verticalX - ViewAutoFit.DEFAULT_HALF_SPAN;
-            xMax = eq.verticalX + ViewAutoFit.DEFAULT_HALF_SPAN;
-          } else {
-            // 常数落在窗口外时外扩，使线位于 10% 内缩位置
-            if (eq.verticalX < xMin) {
-              xMin = eq.verticalX - ViewAutoFit.PAD_RATIO * (xMax - eq.verticalX);
-            } else if (eq.verticalX > xMax) {
-              xMax = eq.verticalX + ViewAutoFit.PAD_RATIO * (eq.verticalX - xMin);
-            }
-          }
+          const window: number[] = ViewAutoFit.applyVerticalLine(eq.verticalX, xMin, xMax);
+          xMin = window[0];
+          xMax = window[1];
         }
       } else if (eq.kind === EquationKind.HorizontalLine) {
         if (isFinite(eq.horizontalY) && !isNaN(eq.horizontalY)) {
           yConstants.push(eq.horizontalY);
         }
+      } else if (eq.kind === EquationKind.Equality) {
+        // 隐式等式 f(x,y)=0：按零等值线的包围盒拟合
+        if (eq.eqLeftTokens.length > 0 && eq.eqRightTokens.length > 0) {
+          implicitSources.push(new ImplicitSource(eq.eqLeftTokens, eq.eqRightTokens));
+        }
       }
-      // EquationKind.Equality（隐式等式）不参与线性拟合：保持默认窗口
     }
 
     let yMin: number = NaN;
@@ -247,6 +274,24 @@ export class ViewAutoFit {
         yMax = ViewAutoFit.unionHi(yMax, fit.yMax);
         yPadded = true;
       }
+    }
+
+    for (let i = 0; i < implicitSources.length; i++) {
+      const source: ImplicitSource = implicitSources[i];
+      const fit: CurveFit | null = ViewAutoFit.fitImplicit(engine, source.leftTokens, source.rightTokens);
+      if (fit === null) {
+        // 找不到零等值线（空集/单点/超出所有候选尺度）：保持默认窗口
+        xMin = ViewAutoFit.unionLo(xMin, -ViewAutoFit.DEFAULT_HALF_SPAN);
+        xMax = ViewAutoFit.unionHi(xMax, ViewAutoFit.DEFAULT_HALF_SPAN);
+        yMin = ViewAutoFit.unionLo(yMin, -ViewAutoFit.DEFAULT_HALF_SPAN);
+        yMax = ViewAutoFit.unionHi(yMax, ViewAutoFit.DEFAULT_HALF_SPAN);
+        continue;
+      }
+      xMin = ViewAutoFit.unionLo(xMin, fit.xMin);
+      xMax = ViewAutoFit.unionHi(xMax, fit.xMax);
+      yMin = ViewAutoFit.unionLo(yMin, fit.yMin);
+      yMax = ViewAutoFit.unionHi(yMax, fit.yMax);
+      yPadded = true;
     }
 
     for (let i = 0; i < yConstants.length; i++) {
@@ -398,6 +443,130 @@ export class ViewAutoFit {
       }
     }
     return new CurveFit(xMin, xMax, lo, hi, false);
+  }
+
+  /**
+   * 拟合隐式曲线 f(x,y)=0：按候选尺度从大到小扫描零等值线包围盒。
+   * 大尺度优先，保证双曲线/大圆等先拿到完整形状；小尺度兜底原点附近的小圆。
+   */
+  private static fitImplicit(engine: FunctionPlotterEngine, leftTokens: Token[],
+    rightTokens: Token[]): CurveFit | null {
+    for (let i = 0; i < ViewAutoFit.IMPLICIT_SCALES.length; i++) {
+      const bounds: number[] | null = ViewAutoFit.implicitBounds(
+        engine, leftTokens, rightTokens, ViewAutoFit.IMPLICIT_SCALES[i]);
+      if (bounds === null) {
+        continue;
+      }
+      let xMin: number = bounds[0];
+      let xMax: number = bounds[1];
+      const yMin: number = bounds[2];
+      const yMax: number = bounds[3];
+      // x 轴：保留最小可读跨度，再加与曲线一致的比例边距
+      if (xMax - xMin < ViewAutoFit.MIN_SPAN) {
+        const mid: number = (xMin + xMax) / 2;
+        xMin = mid - ViewAutoFit.MIN_SPAN / 2;
+        xMax = mid + ViewAutoFit.MIN_SPAN / 2;
+      }
+      const pad: number = Math.max(ViewAutoFit.PAD_MIN, (xMax - xMin) * ViewAutoFit.PAD_RATIO);
+      return new CurveFit(xMin - pad, xMax + pad, yMin, yMax, false);
+    }
+    return null;
+  }
+
+  /**
+   * 在 [-scale, scale]² 网格上找 f(x,y)=left-right 的零等值线点，返回包围盒
+   * [xMin, xMax, yMin, yMax]；没有符号变化（空集/单点/特征小于网格）返回 null。
+   */
+  private static implicitBounds(engine: FunctionPlotterEngine, leftTokens: Token[],
+    rightTokens: Token[], scale: number): number[] | null {
+    const cells: number = ViewAutoFit.IMPLICIT_CELLS;
+    const size: number = cells + 1;
+    const step: number = (scale * 2) / cells;
+    const grid: number[] = [];
+    for (let r = 0; r < size; r++) {
+      const wy: number = -scale + r * step;
+      for (let c = 0; c < size; c++) {
+        const wx: number = -scale + c * step;
+        const f: number = engine.evaluateEqualityAt(leftTokens, rightTokens, wx, wy);
+        grid.push((isFinite(f) && !isNaN(f)) ? f : NaN);
+      }
+    }
+
+    let xMin: number = NaN;
+    let xMax: number = NaN;
+    let yMin: number = NaN;
+    let yMax: number = NaN;
+    let found: boolean = false;
+    const record = (x: number, y: number): void => {
+      found = true;
+      if (isNaN(xMin) || x < xMin) {
+        xMin = x;
+      }
+      if (isNaN(xMax) || x > xMax) {
+        xMax = x;
+      }
+      if (isNaN(yMin) || y < yMin) {
+        yMin = y;
+      }
+      if (isNaN(yMax) || y > yMax) {
+        yMax = y;
+      }
+    };
+    const lerpCoord = (a: number, b: number, fa: number, fb: number): number => {
+      return a + (fa / (fa - fb)) * (b - a);
+    };
+
+    for (let r = 0; r < cells; r++) {
+      const y0: number = -scale + r * step;
+      const y1: number = y0 + step;
+      for (let c = 0; c < cells; c++) {
+        const index: number = r * size + c;
+        const f00: number = grid[index];
+        const f10: number = grid[index + 1];
+        const f01: number = grid[index + size];
+        const f11: number = grid[index + size + 1];
+        if (isNaN(f00) || isNaN(f10) || isNaN(f01) || isNaN(f11)) {
+          continue;
+        }
+        const x0: number = -scale + c * step;
+        const x1: number = x0 + step;
+        // 上边 f00-f10、右边 f10-f11、下边 f01-f11、左边 f00-f01
+        if ((f00 < 0) !== (f10 < 0)) {
+          record(lerpCoord(x0, x1, f00, f10), y0);
+        }
+        if ((f10 < 0) !== (f11 < 0)) {
+          record(x1, lerpCoord(y0, y1, f10, f11));
+        }
+        if ((f01 < 0) !== (f11 < 0)) {
+          record(lerpCoord(x0, x1, f01, f11), y1);
+        }
+        if ((f00 < 0) !== (f01 < 0)) {
+          record(x0, lerpCoord(y0, y1, f00, f01));
+        }
+      }
+    }
+    if (!found) {
+      return null;
+    }
+    return [xMin, xMax, yMin, yMax];
+  }
+
+  /**
+   * 将竖线常数并入 x 窗口：首个来源以常数为中心取默认宽度，后续来源落在窗外时
+   * 外扩到 10% 内缩位置。
+   */
+  private static applyVerticalLine(x: number, currentMin: number, currentMax: number): number[] {
+    if (isNaN(currentMin)) {
+      return [x - ViewAutoFit.DEFAULT_HALF_SPAN, x + ViewAutoFit.DEFAULT_HALF_SPAN];
+    }
+    let lo: number = currentMin;
+    let hi: number = currentMax;
+    if (x < lo) {
+      lo = x - ViewAutoFit.PAD_RATIO * (hi - x);
+    } else if (x > hi) {
+      hi = x + ViewAutoFit.PAD_RATIO * (x - lo);
+    }
+    return [lo, hi];
   }
 
   /** 宽窗口 [-W, W] 内最大连续有限段的世界坐标 [a, b]；无有效采样返回 [] */

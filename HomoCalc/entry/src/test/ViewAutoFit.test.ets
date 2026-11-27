@@ -193,7 +193,7 @@ export default function viewAutoFitTest() {
       expect(vp.yMin <= 0).assertTrue();
     });
 
-    it('keeps the default window for implicit equalities', 0, () => {
+    it('fits implicit equalities to the contour bounding box', 0, () => {
       const engine = new FunctionPlotterEngine();
       const eq = new FitEquation();
       eq.kind = EquationKind.Equality;
@@ -201,10 +201,73 @@ export default function viewAutoFitTest() {
       eq.eqLeftTokens = engine.parseToTokens('x^2+y^2');
       eq.eqRightTokens = engine.parseToTokens('25');
       const vp = ViewAutoFit.fit(engine, [eq]);
+      // 半径 5 的圆：包围盒 ±5 再加 10% 边距 → 约 ±6
+      expect(between(vp.xMin, -7, -5)).assertTrue();
+      expect(between(vp.xMax, 5, 7)).assertTrue();
+      expect(between(vp.yMin, -7, -5)).assertTrue();
+      expect(between(vp.yMax, 5, 7)).assertTrue();
+    });
+
+    it('fits large implicit contours by probing wider windows', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      const eq = new FitEquation();
+      eq.kind = EquationKind.Equality;
+      eq.isEquality = true;
+      eq.eqLeftTokens = engine.parseToTokens('x^2+y^2');
+      eq.eqRightTokens = engine.parseToTokens('10000');
+      const vp = ViewAutoFit.fit(engine, [eq]);
+      // 半径 100 的圆：±10/±100 探测窗口 → ±100 加 10% 边距
+      expect(between(vp.xMin, -120, -105)).assertTrue();
+      expect(between(vp.xMax, 105, 120)).assertTrue();
+      expect(between(vp.yMin, -120, -105)).assertTrue();
+      expect(between(vp.yMax, 105, 120)).assertTrue();
+    });
+
+    it('fits the implicit boundary of inequalities', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      const vp = ViewAutoFit.fit(engine, [inequalityOf(engine, 'x^2+y^2', '1', '<=')]);
+      expect(between(vp.xMin, -3, -1.5)).assertTrue();
+      expect(between(vp.xMax, 1.5, 3)).assertTrue();
+      expect(between(vp.yMin, -3, -1.5)).assertTrue();
+      expect(between(vp.yMax, 1.5, 3)).assertTrue();
+    });
+
+    it('keeps the default window when an implicit equation has no contour', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      const emptySet = new FitEquation();
+      emptySet.kind = EquationKind.Equality;
+      emptySet.isEquality = true;
+      emptySet.eqLeftTokens = engine.parseToTokens('x^2+y^2');
+      emptySet.eqRightTokens = engine.parseToTokens('0');
+      const vp = ViewAutoFit.fit(engine, [emptySet]);
       expect(vp.xMin).assertEqual(-10);
       expect(vp.xMax).assertEqual(10);
       expect(vp.yMin).assertEqual(-10);
       expect(vp.yMax).assertEqual(10);
+
+      const negative = new FitEquation();
+      negative.kind = EquationKind.Equality;
+      negative.isEquality = true;
+      negative.eqLeftTokens = engine.parseToTokens('x^2+y^2');
+      negative.eqRightTokens = engine.parseToTokens('-1');
+      const fallback = ViewAutoFit.fit(engine, [negative]);
+      expect(fallback.xMin).assertEqual(-10);
+      expect(fallback.xMax).assertEqual(10);
+    });
+
+    it('unions implicit contour bounds with other curves', 0, () => {
+      const engine = new FunctionPlotterEngine();
+      const circle = new FitEquation();
+      circle.kind = EquationKind.Equality;
+      circle.isEquality = true;
+      circle.eqLeftTokens = engine.parseToTokens('x^2+y^2');
+      circle.eqRightTokens = engine.parseToTokens('25');
+      const vp = ViewAutoFit.fit(engine, [circle, curveOf(engine, 'x^2')]);
+      // 圆给出 x ≈ ±6、y ≈ ±6；抛物线保留默认 x 并把 y 扩到 100 以上
+      expect(vp.xMin).assertEqual(-10);
+      expect(vp.xMax).assertEqual(10);
+      expect(vp.yMax >= 100).assertTrue();
+      expect(vp.yMin <= -5).assertTrue();
     });
 
     it('shrinks polynomial tail windows to the extrema core', 0, () => {
