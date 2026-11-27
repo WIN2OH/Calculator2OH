@@ -64,11 +64,11 @@ export struct CurrencyConverterView {
   @Builder
   currencyValue(isFrom: boolean) {
     Column({ space: 4 }) {
-      Row({ space: 8 }) {
+      Row({ space: 16 }) {
         Text(isFrom ? this.fromCurrencyInfo().symbol : this.toCurrencyInfo().symbol)
-          .fontSize(32)
-          .fontWeight(FontWeight.Bold)
-          .fontColor($r('app.color.muted_text'));
+          .fontSize(24)
+          .fontWeight(FontWeight.Lighter)
+          .fontColor($r('app.color.primary_text'));
         Text(converterDisplayValue(isFrom ? this.currencyInput : this.currencyOutput))
           .fontSize(40)
           .fontWeight(isFrom ? FontWeight.Bold : FontWeight.Regular)
@@ -81,6 +81,7 @@ export struct CurrencyConverterView {
           .hitTestBehavior(HitTestMode.Transparent)
           .layoutWeight(1);
       }
+      .alignItems(VerticalAlign.Bottom)
       .width('100%');
 
       Row({ space: 8 }) {
