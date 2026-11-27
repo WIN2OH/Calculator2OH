@@ -175,6 +175,8 @@
     {"name": "graph_param_step", "value": "Step"},
     {"name": "graph_a11y_param_value", "value": "Value of parameter %1$s"},
     {"name": "graph_a11y_param_slider", "value": "Adjust parameter %1$s"},
+    {"name": "graph_a11y_param_expand", "value": "Expand range settings for parameter %1$s"},
+    {"name": "graph_a11y_param_collapse", "value": "Collapse range settings for parameter %1$s"},
     {"name": "graph_analysis_parameter_unsupported", "value": "Analysis is not available for equations with parameters."},
     {"name": "graph_grid", "value": "Grid"},
     {"name": "graph_units", "value": "Units"},

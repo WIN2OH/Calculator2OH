@@ -175,6 +175,8 @@
     {"name": "graph_param_step", "value": "步骤"},
     {"name": "graph_a11y_param_value", "value": "参数 %1$s 的值"},
     {"name": "graph_a11y_param_slider", "value": "调整参数 %1$s"},
+    {"name": "graph_a11y_param_expand", "value": "展开参数 %1$s 的范围"},
+    {"name": "graph_a11y_param_collapse", "value": "收起参数 %1$s 的范围"},
     {"name": "graph_analysis_parameter_unsupported", "value": "含参数的方程暂不支持函数分析。"},
     {"name": "graph_grid", "value": "网格"},
     {"name": "graph_units", "value": "单位"},

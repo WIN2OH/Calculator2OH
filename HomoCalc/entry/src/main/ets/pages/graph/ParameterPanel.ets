@@ -19,9 +19,12 @@ export struct ParameterRow {
   @Prop @Watch('syncFromProps') min: number = -5;
   @Prop @Watch('syncFromProps') max: number = 5;
   @Prop @Watch('syncFromProps') step: number = 0.1;
+  /** 范围字段是否展开（默认收起，对齐原版 chevron；由 ParameterPanel 单开管理） */
+  @Prop rangeExpanded: boolean = false;
   onValueChange: (name: string, value: number) => void = (_name: string, _value: number) => {};
   onRangeChange: (name: string, min: number, max: number, step: number) => void =
     (_name: string, _min: number, _max: number, _step: number) => {};
+  onToggleExpand: () => void = () => {};
 
   @State valueText: string = '1';
   @State minText: string = '-5';
@@ -283,6 +286,13 @@ export struct ParameterRow {
           })
           .accessibilityText($r('app.string.graph_a11y_param_value', this.name));
         Blank();
+        SymbolGlyph(this.rangeExpanded ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
+          .fontSize(16)
+          .fontColor([$r('app.color.secondary_text')])
+          .onClick(() => { this.onToggleExpand(); })
+          .accessibilityText(this.rangeExpanded
+            ? $r('app.string.graph_a11y_param_collapse', this.name)
+            : $r('app.string.graph_a11y_param_expand', this.name));
       }
       .width('100%');
 
@@ -300,12 +310,15 @@ export struct ParameterRow {
         })
         .accessibilityText($r('app.string.graph_a11y_param_slider', this.name));
 
-      Row({ space: 8 }) {
-        this.rangeField($r('app.string.graph_param_min'), 1);
-        this.rangeField($r('app.string.graph_param_step'), 2);
-        this.rangeField($r('app.string.graph_param_max'), 3);
+      // 范围设置：默认收起，点击右侧 chevron 展开（原版一次只展开一个参数）
+      if (this.rangeExpanded) {
+        Row({ space: 8 }) {
+          this.rangeField($r('app.string.graph_param_min'), 1);
+          this.rangeField($r('app.string.graph_param_step'), 2);
+          this.rangeField($r('app.string.graph_param_max'), 3);
+        }
+        .width('100%');
       }
-      .width('100%');
     }
     .width('100%')
     .padding({ left: 12, right: 12, top: 10, bottom: 10 })
@@ -319,9 +332,15 @@ export struct ParameterRow {
 @Component
 export struct ParameterPanel {
   @Prop parameters: ParameterState[] = [];
+  /** 当前展开范围字段的参数名（空 = 全部收起；一次只展开一个，对齐原版 chevron） */
+  @State expandedName: string = '';
   onValueChange: (name: string, value: number) => void = (_name: string, _value: number) => {};
   onRangeChange: (name: string, min: number, max: number, step: number) => void =
     (_name: string, _min: number, _max: number, _step: number) => {};
+
+  private toggleExpanded(name: string): void {
+    this.expandedName = this.expandedName === name ? '' : name;
+  }
 
   build() {
     Column({ space: 10 }) {
@@ -332,12 +351,14 @@ export struct ParameterPanel {
           min: param.min,
           max: param.max,
           step: param.step,
+          rangeExpanded: this.expandedName === param.name,
           onValueChange: (name: string, value: number) => { this.onValueChange(name, value); },
           onRangeChange: (name: string, min: number, max: number, step: number) => {
             this.onRangeChange(name, min, max, step);
-          }
+          },
+          onToggleExpand: () => { this.toggleExpanded(param.name); }
         })
-      }, (param: ParameterState) => param.name);
+      }, (param: ParameterState) => param.name + (this.expandedName === param.name ? ':open' : ''));
     }
     .width('100%')
     .padding({ left: 12, right: 12, bottom: 8 });
