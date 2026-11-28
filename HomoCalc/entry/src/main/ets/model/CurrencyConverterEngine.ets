@@ -295,12 +295,13 @@ export class CurrencyConverterEngine implements NegateGate {
   }
 
   /**
-   * 格式化货币金额（保留 2 位小数；千分位由视图层统一分组，
-   * 引擎文本保持无分隔符以便继续编辑）
+   * 格式化货币金额（对齐原版 ConvertToLocalizedString：整数金额不补小数位，
+   * 含小数的金额保留 2 位；千分位由视图层统一分组，引擎文本保持无分隔符以便继续编辑）
    */
   private formatCurrency(value: number): string {
     if (!isFinite(value)) return 'ERR_INVALID_INPUT';
     const rounded = Math.round(value * 100) / 100;
+    if (Number.isInteger(rounded)) return rounded.toFixed(0);
     return rounded.toFixed(2);
   }
 

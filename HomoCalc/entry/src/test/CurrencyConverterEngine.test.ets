@@ -41,7 +41,7 @@ export default function currencyConverterEngineTest() {
       engine.pressDigit('0');
       engine.pressDigit('0');
       expect(engine.getSnapshot().output).assertEqual('100');
-      expect(engine.getSnapshot().input).assertEqual('724.00');
+      expect(engine.getSnapshot().input).assertEqual('724');
       engine.backspace();
       expect(engine.getSnapshot().output).assertEqual('10');
       expect(engine.getSnapshot().input).assertEqual('72.40');
@@ -54,7 +54,7 @@ export default function currencyConverterEngineTest() {
       engine.setActiveSide('from');
       const snapshot = engine.getSnapshot();
       expect(snapshot.activeSide).assertEqual('from');
-      expect(snapshot.output).assertEqual('5.00');
+      expect(snapshot.output).assertEqual('5');
       expect(snapshot.input).assertEqual('36.20');
     });
 
@@ -91,16 +91,16 @@ export default function currencyConverterEngineTest() {
       expect(engine.getSnapshot().output).assertEqual('-7');
       engine.clearInput();
       expect(engine.getSnapshot().output).assertEqual('0');
-      expect(engine.getSnapshot().input).assertEqual('0.00');
+      expect(engine.getSnapshot().input).assertEqual('0');
     });
 
     it('does not negate a formatted zero result', 0, () => {
       const engine = new CurrencyConverterEngine();
       engine.pressDigit('0');
-      expect(engine.getSnapshot().output).assertEqual('0.00');
+      expect(engine.getSnapshot().output).assertEqual('0');
       engine.setActiveSide('to');
       engine.negate();
-      expect(engine.getSnapshot().output).assertEqual('0.00');
+      expect(engine.getSnapshot().output).assertEqual('0');
     });
 
     it('recomputes from the active bottom side when rates update', 0, () => {
@@ -117,7 +117,7 @@ export default function currencyConverterEngineTest() {
         rates.set('USD', 1);
         engine.applyRates(rates, '2026-11-28T00:00:00Z');
         expect(engine.getSnapshot().output).assertEqual('10');
-        expect(engine.getSnapshot().input).assertEqual('100.00');
+        expect(engine.getSnapshot().input).assertEqual('100');
       } finally {
         CURRENCIES.forEach((currency: CurrencyInfo) => {
           const rate = original.get(currency.code);
