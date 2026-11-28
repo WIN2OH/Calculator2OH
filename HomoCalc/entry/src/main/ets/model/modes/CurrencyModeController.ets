@@ -36,6 +36,11 @@ export class CurrencyModeController {
     this.engine.selectToCurrency(code);
   }
 
+  /** 切换活跃输入侧（点击顶部/底部数值）：方向随活跃侧翻转 */
+  setActiveSide(side: string): void {
+    this.engine.setActiveSide(side);
+  }
+
   /** 应用在线/缓存汇率（code → 兑 USD），并重算当前输入 */
   applyRates(rates: Map<string, number>, updatedAt: string): void {
     this.engine.applyRates(rates, updatedAt);

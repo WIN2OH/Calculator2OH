@@ -8,6 +8,8 @@ export interface CurrencySnapshotState {
   output: string;
   updatedAt: string;
   isOffline: boolean;
+  /** 当前正在编辑的一侧：'from'（上方）或 'to'（下方） */
+  activeSide: string;
 }
 
 export class CurrencyConverterEngine implements NegateGate {
@@ -15,6 +17,9 @@ export class CurrencyConverterEngine implements NegateGate {
   private toCurrencyValue: CurrencyInfo;
   private inputBuffer: InputBuffer;
   private outputValue: string = '0';
+  private activeSideValue: string = 'from';
+  // 原版 SwitchActive 后首个数字/退格键先清空两侧再输入
+  private freshInputValue: boolean = false;
   // 汇率快照状态：初始为打包快照，在线更新后切换为 online
   private snapshotUpdatedAtValue: string = CURRENCY_SNAPSHOT.updatedAt;
   private snapshotSourceValue: 'bundled' | 'online' = 'bundled';
@@ -47,6 +52,25 @@ export class CurrencyConverterEngine implements NegateGate {
     return this.outputValue;
   }
 
+  get activeSide(): string {
+    return this.activeSideValue;
+  }
+
+  /**
+   * 切换活跃输入侧（对齐原版 UnitConverter::SwitchActive）：
+   * 数值留在原位、换算方向随活跃侧翻转；被切走的底部收尾成货币格式，
+   * 下一次数字/退格键按原版先清空两侧再输入，避免接着旧结果追加。
+   */
+  setActiveSide(side: string): void {
+    if (side !== 'from' && side !== 'to') return;
+    if (side === this.activeSideValue) return;
+    if (side === 'from') {
+      this.outputValue = this.formatCurrencyText(this.outputValue);
+    }
+    this.activeSideValue = side;
+    this.freshInputValue = true;
+  }
+
   getSnapshot(): CurrencySnapshotState {
     return {
       fromCurrency: this.fromCurrencyValue,
@@ -54,7 +78,8 @@ export class CurrencyConverterEngine implements NegateGate {
       input: this.inputBuffer.value,
       output: this.outputValue,
       updatedAt: this.snapshotUpdatedAtValue,
-      isOffline: this.snapshotSourceValue === 'bundled'
+      isOffline: this.snapshotSourceValue === 'bundled',
+      activeSide: this.activeSideValue
     };
   }
 
@@ -72,7 +97,7 @@ export class CurrencyConverterEngine implements NegateGate {
     });
     this.snapshotUpdatedAtValue = updatedAt;
     this.snapshotSourceValue = 'online';
-    this.convert();
+    this.recalculateFromActiveSide();
   }
 
   /** 从缓存 JSON（code→汇率映射）恢复上次在线结果 */
@@ -107,41 +132,104 @@ export class CurrencyConverterEngine implements NegateGate {
     const found = findCurrencyByCode(code);
     if (!found) return;
     this.fromCurrencyValue = found;
-    this.convert();
+    // 与 Windows 一致：换币种不改变活跃输入侧的数值，只按该侧重算另一侧
+    this.recalculateFromActiveSide();
   }
 
   selectToCurrency(code: string): void {
     const found = findCurrencyByCode(code);
     if (!found) return;
     this.toCurrencyValue = found;
-    this.convert();
+    this.recalculateFromActiveSide();
   }
 
   swapCurrencies(): void {
     const temp = this.fromCurrencyValue;
     this.fromCurrencyValue = this.toCurrencyValue;
     this.toCurrencyValue = temp;
-    this.convert();
+    this.recalculateFromActiveSide();
   }
 
   pressDigit(digit: string): void {
-    this.inputBuffer.pressDigit(digit);
-    this.convert();
+    this.consumeFreshInput();
+    if (this.activeSideValue === 'to') {
+      // 编辑底部数值，反向换算顶部
+      this.applyToSideEdit(digit);
+    } else {
+      this.inputBuffer.pressDigit(digit);
+      this.convert();
+    }
   }
 
   backspace(): void {
-    this.inputBuffer.backspace();
-    this.convert();
+    this.consumeFreshInput();
+    if (this.activeSideValue === 'to') {
+      this.applyToSideEdit('backspace');
+    } else {
+      this.inputBuffer.backspace();
+      this.convert();
+    }
   }
 
   clearInput(): void {
     this.inputBuffer.clear();
-    this.convert();
+    this.outputValue = '0';
+    this.freshInputValue = false;
+    this.recalculateFromActiveSide();
   }
 
   negate(): void {
-    this.inputBuffer.negate();
-    this.convert();
+    if (this.activeSideValue === 'to') {
+      this.applyToSideEdit('negate');
+    } else {
+      this.inputBuffer.negate();
+      this.convert();
+    }
+  }
+
+  /** 切换活跃侧后的首个数字/退格键：先清空两侧，避免接着旧结果追加（原版 SendCommand） */
+  private consumeFreshInput(): void {
+    if (!this.freshInputValue) return;
+    this.freshInputValue = false;
+    this.inputBuffer.clear();
+    this.outputValue = '0';
+  }
+
+  /** 底部编辑：以 output 为被编辑串按同一套输入规则变更，再反向换算写回顶部 */
+  private applyToSideEdit(action: string): void {
+    let next = this.outputValue;
+    if (!isFinite(Number(next))) next = '0';
+    if (action === 'backspace') {
+      if (next.length <= 1) {
+        next = '0';
+      } else {
+        next = next.slice(0, -1);
+        if (next === '-') next = '0';
+      }
+    } else if (action === 'negate') {
+      // 零的任意写法（'0' / '0.00'）取反仍为 0，避免出现 '-0.00'
+      if (Number(next) === 0) return;
+      next = next.startsWith('-') ? next.slice(1) : '-' + next;
+    } else {
+      // 数字/小数点输入
+      if (next === '0') {
+        next = action === '.' ? '0.' : action;
+      } else {
+        if (action === '.' && next.includes('.')) return;
+        next += action;
+      }
+    }
+    this.outputValue = next;
+    this.convertBack();
+  }
+
+  /** 按活跃输入侧重算：active='to' 时以底部值为源反算，否则以顶部值为源正算 */
+  private recalculateFromActiveSide(): void {
+    if (this.activeSideValue === 'to') {
+      this.convertBack();
+    } else {
+      this.convert();
+    }
   }
 
   /**
@@ -182,15 +270,38 @@ export class CurrencyConverterEngine implements NegateGate {
     this.outputValue = this.formatCurrency(result);
   }
 
+  /** 底部为源时反算顶部（与 convert 相反方向），结果保留两位小数 */
+  private convertBack(): void {
+    const value = Number(this.outputValue);
+    if (isNaN(value)) {
+      this.inputBuffer.set('ERR_INVALID_INPUT');
+      return;
+    }
+    const fromRate = this.fromCurrencyValue.rateToUsd;
+    const toRate = this.toCurrencyValue.rateToUsd;
+    const result = value * (fromRate / toRate);
+    if (!isFinite(result)) {
+      this.inputBuffer.set('ERR_INVALID_INPUT');
+      return;
+    }
+    this.inputBuffer.set(this.formatCurrency(result));
+  }
+
+  /** 结果文本 → 货币格式（错误令牌原样保留） */
+  private formatCurrencyText(text: string): string {
+    const value = Number(text);
+    if (!isFinite(value)) return text;
+    return this.formatCurrency(value);
+  }
+
   /**
-   * 格式化货币金额（保留 2 位小数 + 千分位）
+   * 格式化货币金额（保留 2 位小数；千分位由视图层统一分组，
+   * 引擎文本保持无分隔符以便继续编辑）
    */
   private formatCurrency(value: number): string {
+    if (!isFinite(value)) return 'ERR_INVALID_INPUT';
     const rounded = Math.round(value * 100) / 100;
-    const parts = rounded.toString().split('.');
-    const integerPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    const decimalPart = parts.length > 1 ? '.' + parts[1].padEnd(2, '0') : '.00';
-    return integerPart + decimalPart;
+    return rounded.toFixed(2);
   }
 
   /**

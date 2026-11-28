@@ -1,6 +1,7 @@
 import calculatorEngineTest from './CalculatorEngine.test';
 import decimalTest from './Decimal.test';
 import unitConverterEngineTest from './UnitConverterEngine.test';
+import currencyConverterEngineTest from './CurrencyConverterEngine.test';
 import dateCalcEngineTest from './DateCalcEngine.test';
 import programmerEngineTest from './ProgrammerEngine.test';
 import numberDisplayTest from './NumberDisplay.test';
@@ -54,6 +55,7 @@ export default function testsuite() {
   calculatorEngineTest();
   decimalTest();
   unitConverterEngineTest();
+  currencyConverterEngineTest();
   dateCalcEngineTest();
   programmerEngineTest();
   numberDisplayTest();

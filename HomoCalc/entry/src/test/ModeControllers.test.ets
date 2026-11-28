@@ -116,6 +116,20 @@ export default function modeControllersTest() {
       expect(controller.getSnapshot().fromCurrency.code).assertEqual('EUR');
     });
 
+    it('currency: 点击切换活跃侧后按底部值换算', 0, () => {
+      const controller = new CurrencyModeController();
+      controller.handleKey('5', 'number');
+      expect(controller.getSnapshot().output).assertEqual('0.69');
+      controller.setActiveSide('to');
+      controller.handleKey('1', 'number');
+      const snapshot = controller.getSnapshot();
+      expect(snapshot.activeSide).assertEqual('to');
+      expect(snapshot.output).assertEqual('1');
+      expect(snapshot.input).assertEqual('7.24');
+      controller.handleKey('⌫', 'operator');
+      expect(controller.getSnapshot().output).assertEqual('0');
+    });
+
     it('date: 结果读取经控制器', 0, () => {
       const controller = new DateModeController();
       controller.setFromDate(new Date(2024, 0, 1));

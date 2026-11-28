@@ -24,6 +24,8 @@ export struct CurrencyPane {
   @State toCurrencyCode: string = 'USD';
   @State currencyInput: string = '0';
   @State currencyOutput: string = '0';
+  /** 当前活跃输入侧（顶部/底部），点击数值切换，切模式回来仍保持 */
+  @State currencyActiveSide: string = 'from';
   @State exchangeRateText: string = '';
   @State currencyUpdatedAt: string = '';
   @State isCurrencyOffline: boolean = true;
@@ -46,6 +48,7 @@ export struct CurrencyPane {
     this.toCurrencyCode = snapshot.toCurrency.code;
     this.currencyInput = snapshot.input;
     this.currencyOutput = snapshot.output;
+    this.currencyActiveSide = snapshot.activeSide;
     this.exchangeRateText = this.controller.exchangeRateText();
     this.currencyUpdatedAt = this.controller.formattedTimestamp();
     this.isCurrencyOffline = snapshot.isOffline;
@@ -94,6 +97,7 @@ export struct CurrencyPane {
       toCurrencyCode: this.toCurrencyCode,
       currencyInput: this.currencyInput,
       currencyOutput: this.currencyOutput,
+      activeSide: this.currencyActiveSide,
       exchangeRateText: this.exchangeRateText,
       currencyUpdatedAt: this.currencyUpdatedAt,
       isCurrencyOffline: this.isCurrencyOffline,
@@ -125,7 +129,11 @@ export struct CurrencyPane {
         this.showToPicker = !this.showToPicker;
       },
       onCloseFromPicker: () => { this.showFromPicker = false; },
-      onCloseToPicker: () => { this.showToPicker = false; }
+      onCloseToPicker: () => { this.showToPicker = false; },
+      onToggleActiveSide: (side: string) => {
+        this.controller.setActiveSide(side);
+        this.syncFromController();
+      }
     })
   }
 }

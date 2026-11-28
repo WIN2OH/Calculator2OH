@@ -16,6 +16,8 @@ export struct CurrencyConverterView {
   @Prop exchangeRateText: string = '';
   @Prop showFromPicker: boolean = false;
   @Prop showToPicker: boolean = false;
+  /** 当前活跃输入侧：'from'（顶部）或 'to'（底部），点击数值切换 */
+  @Prop activeSide: string = 'from';
   @Prop isDocked: boolean = false;
   @Prop isRefreshing: boolean = false;
   @Prop accentColor: Resource = $r('app.color.accent_color');
@@ -27,6 +29,7 @@ export struct CurrencyConverterView {
   onToggleToPicker: () => void = () => {};
   onCloseFromPicker: () => void = () => {};
   onCloseToPicker: () => void = () => {};
+  onToggleActiveSide: (side: string) => void = (_side: string) => {};
 
   private currentLang(): string {
     // 货币名数据表覆盖全部七语，取具体语言而非 zh/en 双表 key
@@ -61,6 +64,16 @@ export struct CurrencyConverterView {
     }
   }
 
+  /** 当前侧是否为活跃输入侧（活跃侧数值加粗，与单位转换一致） */
+  private isActiveSide(isFrom: boolean): boolean {
+    return this.activeSide === (isFrom ? 'from' : 'to');
+  }
+
+  /** 点击数值切换换算方向：把该侧设为输入源，另一侧变成结果 */
+  private activateSide(isFrom: boolean): void {
+    this.onToggleActiveSide(isFrom ? 'from' : 'to');
+  }
+
   @Builder
   currencyValue(isFrom: boolean) {
     Column({ space: 4 }) {
@@ -71,7 +84,7 @@ export struct CurrencyConverterView {
           .fontColor($r('app.color.primary_text'));
         Text(converterDisplayValue(isFrom ? this.currencyInput : this.currencyOutput))
           .fontSize(40)
-          .fontWeight(isFrom ? FontWeight.Bold : FontWeight.Regular)
+          .fontWeight(this.isActiveSide(isFrom) ? FontWeight.Bold : FontWeight.Regular)
           .fontColor($r('app.color.primary_text'))
           .textAlign(TextAlign.Start)
           .maxLines(1)
@@ -79,7 +92,8 @@ export struct CurrencyConverterView {
           .draggable(true)
           .copyOption(CopyOptions.LocalDevice)
           .hitTestBehavior(HitTestMode.Transparent)
-          .layoutWeight(1);
+          .layoutWeight(1)
+          .onClick(() => { this.activateSide(isFrom); });
       }
       .alignItems(VerticalAlign.Bottom)
       .width('100%');
@@ -121,7 +135,8 @@ export struct CurrencyConverterView {
     .layoutWeight(1)
     .alignItems(HorizontalAlign.Start)
     .justifyContent(FlexAlign.Center)
-    .padding({ left: 8, right: 8 });
+    .padding({ left: 8, right: 8 })
+    .onClick(() => { this.activateSide(isFrom); });
   }
 
   @Builder
