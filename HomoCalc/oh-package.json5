@@ -1,6 +1,7 @@
 {
   "modelVersion": "26.0.0",
   "description": "Please describe the basic information.",
+  "license": "MIT",
   "dependencies": {
   },
   "devDependencies": {

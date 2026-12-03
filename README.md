@@ -12,6 +12,7 @@ HarmonyOS 上的 Windows 计算器复刻。视觉与行为以 [Microsoft Calcula
 | 目标 SDK | HarmonyOS `26.0.0`（compatible = target） |
 | 设备类型 | `phone` / `tablet` / `2in1` |
 | 参考实现 | `calculator/`（Windows Calculator 源码，只读保留） |
+| 开源许可 | [MIT](LICENSE)（`calculator/` 保留 Microsoft 原始 MIT 许可） |
 
 ## 模式一览
 
@@ -169,4 +170,8 @@ bump app.json5 → devecocli check lint + devecocli build → commit & push main
 
 ## 许可
 
-本仓库中的 HarmonyOS 移植代码随项目提供；`calculator/` 目录保留 Microsoft 的 MIT 许可与 `NOTICE.txt`，仅作只读参考。请勿提交任何签名私钥、证书或 `.env`/token 文件。
+本仓库采用 [MIT License](LICENSE)，版权归 BUGP Association 所有（`Copyright (c) 2026 BUGP Association`）。
+
+- HarmonyOS 移植代码（`HomoCalc/`、`docs/` 及仓库根目录的文档）按上述 MIT 许可发布。
+- `calculator/` 目录是 Microsoft Windows Calculator 的源码，仅作只读参考，保留其原始 MIT 许可与版权声明（`calculator/LICENSE`）以及第三方声明（`calculator/NOTICE.txt`）。该目录的代码不随本项目的 MIT 许可重新授权。
+- 请勿提交任何签名私钥、证书或 `.env`/token 文件。
