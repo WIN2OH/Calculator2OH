@@ -6,18 +6,34 @@
 //   devecocli signature generate   # fills in signingConfigs and products[].signingConfig
 //
 // Build outputs:
-//   devecocli build                              -> HAP only (assembleHap)
-//   devecocli build --product default            -> HAP + APP (assembleApp)
-//   devecocli build --product default --build-mode release   -> release HAP + APP
+//   devecocli build                                -> default product, HAP only (assembleHap)
+//   node tools/build-release.mjs                   -> release product, HAP + APP (assembleApp)
+//   devecocli build --product release --build-mode release   -> same, without the check
 //
-// Both artifacts are signed with products[].signingConfig, so a product build needs a
-// valid signingConfig entry. Publish with your own release certificate/profile — the
-// generated debug certificate only installs on the machine that created it.
+// Keep two products over the same codebase: `default` bound to the local debug certificate
+// (devecocli build / run / emulator installs) and `release` bound to your publish certificate.
+// Never point `default` at the publish certificate — that profile does not cover local devices
+// and `hdc install` fails with "install sign info inconsistent".
 {
   "app": {
     "products": [
       {
         "name": "default",
+        "signingConfig": "default",
+        "targetSdkVersion": "26.0.0",
+        "compatibleSdkVersion": "26.0.0",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "nativeCompiler": "BiSheng",
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      },
+      {
+        "name": "release",
+        "signingConfig": "release",
         "targetSdkVersion": "26.0.0",
         "compatibleSdkVersion": "26.0.0",
         "runtimeOS": "HarmonyOS",
@@ -47,7 +63,8 @@
         {
           "name": "default",
           "applyToProducts": [
-            "default"
+            "default",
+            "release"
           ]
         }
       ]

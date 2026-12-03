@@ -75,12 +75,12 @@ set -euo pipefail
 OWNER="system_administrator"
 REPO="homocalc"
 TAG="v1.0.0"
-HAP="HomoCalc/entry/build/default/outputs/default/entry-default-signed.hap"
-APP="HomoCalc/build/outputs/default/HomoCalc-default-signed.app"
+HAP="HomoCalc/entry/build/release/outputs/default/entry-default-signed.hap"
+APP="HomoCalc/build/outputs/release/HomoCalc-release-signed.app"
 NOTES="Release notes for $TAG"
 
 # 0) Build BOTH artifacts first — a plain `devecocli build` only emits the HAP
-(cd HomoCalc && devecocli build --product default --build-mode release)
+(cd HomoCalc && node tools/build-release.mjs)
 test -f "$HAP" && test -f "$APP"
 
 # 1) Tag + push code and tag (creates the tag Gitee Release will point at)
@@ -114,9 +114,18 @@ for distribution/store submission). Both are produced by the product build; the 
 ## Certificates
 
 Signing material is never in the repository. `HomoCalc/build-profile.json5` is Git-ignored and holds
-the machine-local `signingConfigs` (certificate, profile, keystore and encrypted passwords). A debug
-certificate only installs on its own machine — publish with your own release certificate/profile and
-point the product's `signingConfig` at it before building.
+the machine-local `signingConfigs` (certificate, profile, keystore and encrypted passwords).
+
+`build-profile.json5` defines two products over the same codebase:
+
+| Product | Signing config | Use |
+|---|---|---|
+| `default` | local debug certificate | `devecocli build` / `run`, emulator installs |
+| `release` | publish certificate | release builds only |
+
+Do **not** point `default` at the publish certificate. A publish-signed HAP cannot be installed on a
+local device — its profile is not provisioned for it, and `hdc install` fails with
+`install sign info inconsistent`. Keep the split: debug for local work, `release` for publishing.
 
 ## Edge cases
 

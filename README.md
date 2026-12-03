@@ -85,12 +85,10 @@ devecocli signature generate
 # 安装依赖（oh_modules 不入库）
 ohpm install
 
-# 构建（默认只产出 HAP）
+# 构建（debug product，本机调试用，只产出 HAP）
 devecocli build
 
-# 构建 App Pack（一次产出 HAP + APP 两种产物，发布用）
-devecocli build --product default --build-mode release
-# 等价封装：构建后自动校验两个产物是否都在
+# 构建发布包（release product，一次产出 HAP + APP 两种产物）
 node tools/build-release.mjs
 
 # ArkTS 代码检查（可传目录做全量检查）
@@ -151,7 +149,7 @@ node HomoCalc/tools/run-tests.mjs
 发布到 Gitee（`.dsh/skills/gitee-release.md` 描述了完整 API 流程，全程无需浏览器）：
 
 ```
-bump app.json5 → devecocli check lint → devecocli build --product default --build-mode release
+bump app.json5 → devecocli check lint → node tools/build-release.mjs
 → commit & push main
 → git tag -a v<versionName> && git push tag
 → 创建 Release 并上传签名产物（HAP + APP 两个）
@@ -161,13 +159,14 @@ bump app.json5 → devecocli check lint → devecocli build --product default --
 
 | 产物 | 路径 | 用途 |
 |---|---|---|
-| HAP | `HomoCalc/entry/build/default/outputs/default/entry-default-signed.hap` | 单模块安装包，`hdc install` 直接安装 |
-| APP | `HomoCalc/build/outputs/default/HomoCalc-default-signed.app` | App Pack，上架/分发用，内含已签名的 HAP |
+| HAP | `HomoCalc/entry/build/release/outputs/default/entry-default-signed.hap` | 单模块安装包，`hdc install` 直接安装 |
+| APP | `HomoCalc/build/outputs/release/HomoCalc-release-signed.app` | App Pack，上架/分发用，内含已签名的 HAP |
 
 注意：
 
-- 不带 `--product` 时 `devecocli build` 只走 `assembleHap`，只产出 HAP，**不会**生成 APP；需要 APP 时必须带 `--product default`（可选 `--build-mode release`）。
-- 发布证书需自备：`HomoCalc/build-profile.json5` 的 `signingConfigs` 指向本机证书（`.p12`/`.cer`/`.p7b` 与加密口令），该文件 Git 忽略、不入库。正式发布应使用自己的发布证书与 profile，并把产品的 `signingConfig` 指过去；调试证书签出的包只能本机安装，不能用于上架。
+- 项目有两个 product，共用同一份代码，只有签名不同：`default` 绑本机调试证书（日常 `devecocli build` / `run` / 装模拟器），`release` 绑发布证书（出正式包）。发布必须用 `release`。
+- 不带 `--product` 时 `devecocli build` 只走 `assembleHap`，只产出 HAP，**不会**生成 APP；需要 APP 时必须带 `--product`（发布即 `node tools/build-release.mjs`，内部固定 `--product release --build-mode release`）。
+- 发布证书需自备：`HomoCalc/build-profile.json5` 的 `signingConfigs` 指向本机证书（`.p12`/`.cer`/`.p7b` 与加密口令），该文件 Git 忽略、不入库。调试证书签出的包只能本机安装，不能用于上架。
 - `HomoCalc/build/` 整个目录被 `.gitignore` 的 `**/build` 排除，APP 产物不要提交进仓库，只作为 Release 附件上传。
 
 环境变量 `GITEE_TOKEN`（Windows 用户级）必须存在。仓库：`https://gitee.com/system_administrator/homocalc.git`，默认分支 `main`。

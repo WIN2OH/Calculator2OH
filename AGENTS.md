@@ -324,9 +324,9 @@ bilingual data tables (units, currencies, key a11y labels) that views pick by
 Run commands from `HomoCalc/`:
 
 ```bash
-devecocli build                                                 # HAP only (assembleHap)
-devecocli build --product default --build-mode release          # HAP + APP (assembleApp)
-node tools/build-release.mjs                                    # same, plus artifact check
+devecocli build                                                 # default product: HAP only (assembleHap)
+node tools/build-release.mjs                                    # release product: HAP + APP + check
+devecocli build --product release --build-mode release          # same, without the artifact check
 devecocli check lint entry/src/main/ets                         # ArkTS lint (whole ets tree)
 devecocli device list
 devecocli run --device <device-serial-or-name>                  # build + install + launch
@@ -334,15 +334,23 @@ devecocli ui screenshot --device <serial> --path ./preview.png  # destination mu
 devecocli ui layout --device <serial>                           # node bounds in device space
 ```
 
+There are two products in `build-profile.json5`, sharing one codebase and differing only in signing:
+`default` (local debug certificate — `devecocli build` / `run` / emulator installs) and `release`
+(publish certificate — release builds only). **Never point `default` at the publish certificate**:
+the release profile is not provisioned for local devices, so `hdc install` of such a HAP fails with
+`install sign info inconsistent`.
+
 `devecocli build` without `--product` takes the module path (`assembleHap` per module) and emits
 only the HAP. Passing `--product <name>` switches to the product path (`assembleApp`), which emits
-both the signed HAP and the signed App Pack. `node tools/build-release.mjs` wraps that product build
-and fails loudly if either artifact is missing. Artifacts after a product build:
+both the signed HAP and the signed App Pack. `node tools/build-release.mjs` wraps the `release`
+product build and fails loudly if either artifact is missing. Artifacts (product name is part of the
+output path):
 
-| Artifact | Path |
-|---|---|
-| HAP | `HomoCalc/entry/build/default/outputs/default/entry-default-signed.hap` |
-| APP | `HomoCalc/build/outputs/default/HomoCalc-default-signed.app` |
+| Product | Artifact | Path |
+|---|---|---|
+| `default` | HAP | `HomoCalc/entry/build/default/outputs/default/entry-default-signed.hap` |
+| `release` | HAP | `HomoCalc/entry/build/release/outputs/default/entry-default-signed.hap` |
+| `release` | APP | `HomoCalc/build/outputs/release/HomoCalc-release-signed.app` |
 
 The `.app` is a zip containing the signed HAP plus `pack.info` / `pac.json`; `HomoCalc/build/` is
 Git-ignored by `**/build`, so never commit it — it is a Release attachment only.
@@ -423,29 +431,30 @@ When bumping on the same day, increment `NNN` and the trailing three digits of `
 
 Releases are published to Gitee through the `.dsh/skills/gitee-release.md` skill (OpenAPI, no
 browser). The tag is `v<versionName>` (e.g. `v26.11.17.001`) and **both** signed artifacts are
-attached to the release:
+attached to the release — they come from the `release` product, not `default`:
 
 | Asset | Path |
 |---|---|
-| HAP | `HomoCalc/entry/build/default/outputs/default/entry-default-signed.hap` |
-| APP | `HomoCalc/build/outputs/default/HomoCalc-default-signed.app` |
+| HAP | `HomoCalc/entry/build/release/outputs/default/entry-default-signed.hap` |
+| APP | `HomoCalc/build/outputs/release/HomoCalc-release-signed.app` |
 
 Only a product build produces the `.app`, so the release build must pass `--product`:
 
 ```bash
 cd HomoCalc
-devecocli build --product default --build-mode release   # emits HAP + APP
+node tools/build-release.mjs   # == devecocli build --product release --build-mode release
 ```
 
-Flow: bump `app.json5` → lint + `devecocli build --product default --build-mode release` → commit and
-push `main` → `git tag -a v<version>` and push the tag → `POST /repos/{owner}/{repo}/releases` →
+Flow: bump `app.json5` → lint + `node tools/build-release.mjs` → commit and push `main` →
+`git tag -a v<version>` and push the tag → `POST /repos/{owner}/{repo}/releases` →
 `POST .../releases/{id}/attach_files` once per asset.
 `GITEE_TOKEN` must be present in the environment (Windows user-level variable).
 
 Release certificates are **not** in the repository. `HomoCalc/build-profile.json5` is Git-ignored and
-holds machine-local `signingConfigs`; publish with your own release certificate/profile and point the
-product's `signingConfig` at it. Debug-signed artifacts install only on the signing machine — they are
-not publishable.
+holds machine-local `signingConfigs`; publish with your own release certificate/profile bound to the
+`release` product. Debug-signed artifacts install only on the signing machine — they are not
+publishable, and a publish-signed HAP cannot be installed on a local emulator (its profile does not
+cover that device).
 
 ## UI migration guidance
 
@@ -553,7 +562,7 @@ The Git root is the repository root, not `HomoCalc/`.
 
 - Default branch: `main`.
 - Remote: `origin` → `https://gitee.com/system_administrator/homocalc.git`.
-- Released tags: `v26.11.14.001` … `v26.11.28.001`.
+- Released tags: `v26.11.14.001` … `v26.12.03.002`.
 
 Typical workflow:
 
