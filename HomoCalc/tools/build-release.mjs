@@ -3,15 +3,16 @@
  * 发布构建：一次产出 HAP 与 APP 两种签名产物。
  *
  * 用法（仓库根或 HomoCalc 均可用）：
- *   node HomoCalc/tools/build-release.mjs              # release 模式（默认）
- *   node HomoCalc/tools/build-release.mjs --debug      # debug 模式
+ *   node HomoCalc/tools/build-release.mjs            # release product + release 模式
+ *   node HomoCalc/tools/build-release.mjs --debug    # release product + debug 模式
  *
  * 为什么要这个脚本：`devecocli build` 不带 `--product` 时只走模块路径（assembleHap），
  * 只产出 HAP；只有带 `--product` 才走产品路径（assembleApp），额外产出 App Pack。
- * 发布需要两个产物，所以固定传 `--product`，并在构建后校验两个文件都存在。
+ * 发布需要两个产物，所以固定传 `--product release`，并在构建后校验两个文件都存在。
  *
- * 前置条件：本机 `build-profile.json5` 已配置 signingConfigs（发布应使用自己的发布证书，
- * 调试证书签出的包只能本机安装）。详见 AGENTS.md「Build and validation」。
+ * 为什么用 `release` 而不是 `default` product：`default` 绑的是本机调试证书，
+ * 用于日常 devecocli run / 装模拟器；`release` 绑发布证书，签出的包才能上架。
+ * 两者共用同一份代码，只有签名不同。签名配置在 Git 忽略的 build-profile.json5 里。
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -22,13 +23,17 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(here, '..'); // HomoCalc/
 
 const buildMode = process.argv.includes('--debug') ? 'debug' : 'release';
-const product = 'default';
+const product = 'release';
 
+// 产物目录按 product 名分：entry/build/<product>/… 与 build/outputs/<product>/…
 const hap = path.join(
   projectRoot,
-  'entry/build/default/outputs/default/entry-default-signed.hap',
+  `entry/build/${product}/outputs/default/entry-default-signed.hap`,
 );
-const app = path.join(projectRoot, 'build/outputs/default/HomoCalc-default-signed.app');
+const app = path.join(
+  projectRoot,
+  `build/outputs/${product}/HomoCalc-${product}-signed.app`,
+);
 
 const command = `devecocli build --product ${product} --build-mode ${buildMode}`;
 console.log(`build-release: ${command}  (cwd ${projectRoot})`);
@@ -50,7 +55,7 @@ if (result.status !== 0) {
 
 const missing = [hap, app].filter((file) => !fs.existsSync(file));
 if (missing.length > 0) {
-  console.error('\n构建成功但产物缺失（检查 build-profile.json5 是否配了 signingConfigs）：');
+  console.error('\n构建成功但产物缺失（检查 build-profile.json5 的 release product 是否配了 signingConfigs）：');
   for (const file of missing) {
     console.error(`  missing: ${file}`);
   }
