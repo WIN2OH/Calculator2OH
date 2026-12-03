@@ -90,6 +90,8 @@ devecocli build
 
 # 构建 App Pack（一次产出 HAP + APP 两种产物，发布用）
 devecocli build --product default --build-mode release
+# 等价封装：构建后自动校验两个产物是否都在
+node tools/build-release.mjs
 
 # ArkTS 代码检查（可传目录做全量检查）
 devecocli check lint entry/src/main/ets

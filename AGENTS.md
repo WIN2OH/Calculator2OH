@@ -326,6 +326,7 @@ Run commands from `HomoCalc/`:
 ```bash
 devecocli build                                                 # HAP only (assembleHap)
 devecocli build --product default --build-mode release          # HAP + APP (assembleApp)
+node tools/build-release.mjs                                    # same, plus artifact check
 devecocli check lint entry/src/main/ets                         # ArkTS lint (whole ets tree)
 devecocli device list
 devecocli run --device <device-serial-or-name>                  # build + install + launch
@@ -335,7 +336,8 @@ devecocli ui layout --device <serial>                           # node bounds in
 
 `devecocli build` without `--product` takes the module path (`assembleHap` per module) and emits
 only the HAP. Passing `--product <name>` switches to the product path (`assembleApp`), which emits
-both the signed HAP and the signed App Pack. Artifacts after a product build:
+both the signed HAP and the signed App Pack. `node tools/build-release.mjs` wraps that product build
+and fails loudly if either artifact is missing. Artifacts after a product build:
 
 | Artifact | Path |
 |---|---|
