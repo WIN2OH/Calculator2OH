@@ -75,15 +75,20 @@ set -euo pipefail
 OWNER="system_administrator"
 REPO="homocalc"
 TAG="v1.0.0"
-ARTIFACT="HomoCalc/entry/build/default/outputs/default/entry-default-signed.hap"
+HAP="HomoCalc/entry/build/default/outputs/default/entry-default-signed.hap"
+APP="HomoCalc/build/outputs/default/HomoCalc-default-signed.app"
 NOTES="Release notes for $TAG"
 
-# 0) Tag + push code and tag (creates the tag Gitee Release will point at)
+# 0) Build BOTH artifacts first — a plain `devecocli build` only emits the HAP
+(cd HomoCalc && devecocli build --product default --build-mode release)
+test -f "$HAP" && test -f "$APP"
+
+# 1) Tag + push code and tag (creates the tag Gitee Release will point at)
 git tag -a "$TAG" -m "$NOTES"
 git push origin "$TAG"
 git push origin main
 
-# 1) Create the release, capture the id
+# 2) Create the release, capture the id
 RESP=$(curl -sS -X POST "https://gitee.com/api/v5/repos/$OWNER/$REPO/releases" \
   -H "Authorization: token $GITEE_TOKEN" \
   -d "tag_name=$TAG" \
@@ -94,11 +99,24 @@ RESP=$(curl -sS -X POST "https://gitee.com/api/v5/repos/$OWNER/$REPO/releases" \
 RELEASE_ID=$(echo "$RESP" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
 echo "release id: $RELEASE_ID"
 
-# 2) Upload the artifact
-curl -sS -X POST "https://gitee.com/api/v5/repos/$OWNER/$REPO/releases/$RELEASE_ID/attach_files" \
-  -H "Authorization: token $GITEE_TOKEN" \
-  -F "file=@$ARTIFACT"
+# 3) Upload both artifacts (one call per file)
+for ARTIFACT in "$HAP" "$APP"; do
+  curl -sS -X POST "https://gitee.com/api/v5/repos/$OWNER/$REPO/releases/$RELEASE_ID/attach_files" \
+    -H "Authorization: token $GITEE_TOKEN" \
+    -F "file=@$ARTIFACT"
+done
 ```
+
+Every release ships two assets: the HAP (single-module install package) and the APP (App Pack used
+for distribution/store submission). Both are produced by the product build; the `.app` lives under
+`HomoCalc/build/` which is Git-ignored, so it is a release attachment only.
+
+## Certificates
+
+Signing material is never in the repository. `HomoCalc/build-profile.json5` is Git-ignored and holds
+the machine-local `signingConfigs` (certificate, profile, keystore and encrypted passwords). A debug
+certificate only installs on its own machine — publish with your own release certificate/profile and
+point the product's `signingConfig` at it before building.
 
 ## Edge cases
 

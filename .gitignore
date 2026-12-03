@@ -10,6 +10,7 @@ HomoCalc/**/node_modules/
 HomoCalc/local.properties
 HomoCalc/**/local.properties
 HomoCalc/**/*.hap
+HomoCalc/**/*.app
 HomoCalc/**/*.hsp
 HomoCalc/**/*.hqf
 HomoCalc/entry/.preview/

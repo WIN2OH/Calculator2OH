@@ -324,13 +324,26 @@ bilingual data tables (units, currencies, key a11y labels) that views pick by
 Run commands from `HomoCalc/`:
 
 ```bash
-devecocli build                                                 # build
+devecocli build                                                 # HAP only (assembleHap)
+devecocli build --product default --build-mode release          # HAP + APP (assembleApp)
 devecocli check lint entry/src/main/ets                         # ArkTS lint (whole ets tree)
 devecocli device list
 devecocli run --device <device-serial-or-name>                  # build + install + launch
 devecocli ui screenshot --device <serial> --path ./preview.png  # destination must not exist
 devecocli ui layout --device <serial>                           # node bounds in device space
 ```
+
+`devecocli build` without `--product` takes the module path (`assembleHap` per module) and emits
+only the HAP. Passing `--product <name>` switches to the product path (`assembleApp`), which emits
+both the signed HAP and the signed App Pack. Artifacts after a product build:
+
+| Artifact | Path |
+|---|---|
+| HAP | `HomoCalc/entry/build/default/outputs/default/entry-default-signed.hap` |
+| APP | `HomoCalc/build/outputs/default/HomoCalc-default-signed.app` |
+
+The `.app` is a zip containing the signed HAP plus `pack.info` / `pac.json`; `HomoCalc/build/` is
+Git-ignored by `**/build`, so never commit it — it is a Release attachment only.
 
 Always rerun lint and build after modifying ArkTS or project configuration. `SDK/`,
 `command_line_tools/`, `oh_modules/`, `local.properties` and build outputs are Git-ignored
@@ -407,13 +420,30 @@ When bumping on the same day, increment `NNN` and the trailing three digits of `
 ### Publishing a release
 
 Releases are published to Gitee through the `.dsh/skills/gitee-release.md` skill (OpenAPI, no
-browser). The tag is `v<versionName>` (e.g. `v26.11.17.001`) and the attached asset is the signed HAP:
+browser). The tag is `v<versionName>` (e.g. `v26.11.17.001`) and **both** signed artifacts are
+attached to the release:
 
-`HomoCalc/entry/build/default/outputs/default/entry-default-signed.hap`
+| Asset | Path |
+|---|---|
+| HAP | `HomoCalc/entry/build/default/outputs/default/entry-default-signed.hap` |
+| APP | `HomoCalc/build/outputs/default/HomoCalc-default-signed.app` |
 
-Flow: bump `app.json5` → lint + `devecocli build` → commit and push `main` → `git tag -a v<version>`
-and push the tag → `POST /repos/{owner}/{repo}/releases` → `POST .../releases/{id}/attach_files`.
+Only a product build produces the `.app`, so the release build must pass `--product`:
+
+```bash
+cd HomoCalc
+devecocli build --product default --build-mode release   # emits HAP + APP
+```
+
+Flow: bump `app.json5` → lint + `devecocli build --product default --build-mode release` → commit and
+push `main` → `git tag -a v<version>` and push the tag → `POST /repos/{owner}/{repo}/releases` →
+`POST .../releases/{id}/attach_files` once per asset.
 `GITEE_TOKEN` must be present in the environment (Windows user-level variable).
+
+Release certificates are **not** in the repository. `HomoCalc/build-profile.json5` is Git-ignored and
+holds machine-local `signingConfigs`; publish with your own release certificate/profile and point the
+product's `signingConfig` at it. Debug-signed artifacts install only on the signing machine — they are
+not publishable.
 
 ## UI migration guidance
 
@@ -521,7 +551,7 @@ The Git root is the repository root, not `HomoCalc/`.
 
 - Default branch: `main`.
 - Remote: `origin` → `https://gitee.com/system_administrator/homocalc.git`.
-- Released tags: `v26.11.14.001` … `v26.11.26.001`.
+- Released tags: `v26.11.14.001` … `v26.11.28.001`.
 
 Typical workflow:
 

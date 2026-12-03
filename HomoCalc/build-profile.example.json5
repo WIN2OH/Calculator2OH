@@ -4,6 +4,15 @@
 // Usage:
 //   cp build-profile.example.json5 build-profile.json5
 //   devecocli signature generate   # fills in signingConfigs and products[].signingConfig
+//
+// Build outputs:
+//   devecocli build                              -> HAP only (assembleHap)
+//   devecocli build --product default            -> HAP + APP (assembleApp)
+//   devecocli build --product default --build-mode release   -> release HAP + APP
+//
+// Both artifacts are signed with products[].signingConfig, so a product build needs a
+// valid signingConfig entry. Publish with your own release certificate/profile — the
+// generated debug certificate only installs on the machine that created it.
 {
   "app": {
     "products": [
